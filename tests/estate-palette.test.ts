@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  ESTATE_PALETTE, MATERIAL_ROLES, PALETTE_SIZE, buildPaletteTable, extraSlot, paletteEntry, paletteSlot,
+  ESTATE_PALETTE, MATERIAL_ROLES, PACK_SLOTS, PALETTE_SIZE, buildPaletteTable, extraSlot, paletteEntry, paletteSlot,
   paletteTokens, parseCssColour, resolveSceneColours, srgbToLinear, type EstatePalette, type MaterialRole,
 } from '../lib/estate/palette';
 
@@ -103,9 +103,46 @@ describe('estate palette coverage', () => {
     for (const m of ESTATE_PALETTE.materials) expect(m.sourceRGBA, m.material).toEqual(UPSTREAM[m.material]);
   });
 
-  it('gives every slot 0–31 to exactly one entry', () => {
+  it('gives every pack slot 0–31 to exactly one entry, and the engine-side extras the slots after them', () => {
+    expect(PALETTE_SIZE).toBe(64);
+    expect(PACK_SLOTS).toBe(32);
     const slots = [...ESTATE_PALETTE.materials, ...ESTATE_PALETTE.extras].map((e) => e.slot).sort((a, b) => a - b);
-    expect(slots).toEqual(Array.from({ length: PALETTE_SIZE }, (_, i) => i));
+    // Contiguous from 0, no slot twice; 41–63 are spare (zero in the table).
+    expect(slots).toEqual(Array.from({ length: 41 }, (_, i) => i));
+    // Materials are baked into pack vertices, so they stay under PACK_SLOTS.
+    for (const m of ESTATE_PALETTE.materials) expect(m.slot, m.material).toBeLessThan(PACK_SLOTS);
+  });
+
+  it('keeps the slots 0–31 the pack bakes where they were before the table grew', () => {
+    // parsePack compares slot ↔ material, and the pack tool writes extras 29–31
+    // into vertices: none of them may move.
+    expect(ESTATE_PALETTE.materials.map((m) => m.slot)).toEqual(Array.from({ length: 29 }, (_, i) => i));
+    expect([extraSlot('glass-interior'), extraSlot('edge'), extraSlot('cut')]).toEqual([29, 30, 31]);
+  });
+
+  it('draws the illustration inks from Estate-only tokens, at slots 32 and up', () => {
+    const ILLUSTRATION: Record<string, string> = {
+      'foliage-300': '--color-estate-foliage-300',
+      'foliage-400': '--color-estate-foliage-400',
+      'foliage-500': '--color-estate-foliage-500',
+      'foliage-600': '--color-estate-foliage-600',
+      'roof-a': '--color-estate-roof-a',
+      'roof-b': '--color-estate-roof-b',
+      'roof-c': '--color-estate-roof-c',
+    };
+    for (const [key, token] of Object.entries(ILLUSTRATION)) {
+      const extra = ESTATE_PALETTE.extras.find((e) => e.key === key);
+      expect(extra, key).toMatchObject({ token, alpha: 1 });
+      expect(extra?.slot, key).toBeGreaterThanOrEqual(PACK_SLOTS);
+    }
+    // No material token is an Estate-only one, and no Estate-only token is used by site CSS: only by the
+    // Estate window's own rules (.wb-estate*: the illustration style's paper wash).
+    for (const m of ESTATE_PALETTE.materials) expect(m.token.startsWith('--color-estate-'), m.material).toBe(false);
+    const rules = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)];
+    const uses = rules.filter(([, selector]) => !/\.wb-estate/.test(selector))
+      .flatMap(([, , body]) => [...body.matchAll(/var\(\s*(--color-estate-[a-z0-9-]+)/g)].map((m) => m[1]));
+    expect(uses).toEqual([]);
+    expect(css).toMatch(/\.wb-estate[^{}]*\{[^{}]*var\(--color-estate-paper\)/);
   });
 
   it('tokens each material by its role, per the plan\'s table', () => {
@@ -200,7 +237,7 @@ describe('parseCssColour', () => {
 describe('palette table', () => {
   const table = buildPaletteTable(RESOLVED);
 
-  it('is 32 RGBA texels of floats', () => {
+  it('is 64 RGBA texels of floats', () => {
     expect(table).toBeInstanceOf(Float32Array);
     expect(table.length).toBe(PALETTE_SIZE * 4);
   });
@@ -221,6 +258,12 @@ describe('palette table', () => {
     expect(Array.from(table.slice(4 * 29, 4 * 30))).toEqual(Array.from(new Float32Array([lin(r), lin(g), lin(b), 0.35])));
     expect(table[4 * 30 + 3]).toBe(1);
     expect(table[4 * 31 + 3]).toBe(1);
+    // The illustration inks past the pack's slots, and the spare slots after them zero.
+    const [fr, fg, fb] = hexToRgb(ROOT['--color-estate-foliage-400']);
+    expect(Array.from(table.slice(4 * extraSlot('foliage-400'), 4 * extraSlot('foliage-400') + 4)))
+      .toEqual(Array.from(new Float32Array([lin(fr), lin(fg), lin(fb), 1])));
+    expect(table[4 * extraSlot('roof-c') + 3]).toBe(1);
+    expect(Array.from(table.slice(4 * 41))).toEqual(new Array(4 * (PALETTE_SIZE - 41)).fill(0));
   });
 
   it('reads the same from hex, rgb() or a lookup function', () => {
@@ -250,7 +293,7 @@ describe('palette table', () => {
     expect(buildPaletteTable(RESOLVED, sparse, out)).toBe(out);
     expect(out[3]).toBe(1);
     expect(Array.from(out.slice(8))).toEqual(new Array(PALETTE_SIZE * 4 - 8).fill(0));
-    expect(() => buildPaletteTable(RESOLVED, ESTATE_PALETTE, new Float32Array(8))).toThrow(/128 floats/);
+    expect(() => buildPaletteTable(RESOLVED, ESTATE_PALETTE, new Float32Array(8))).toThrow(/256 floats/);
   });
 
   it('resolves the scene colours from the same tokens, linear', () => {

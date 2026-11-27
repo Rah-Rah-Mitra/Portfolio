@@ -190,7 +190,7 @@ export function EstateSettingsPanel({ id, settings, live, aspect, onChange, onRe
           id={`${id}-toon`}
           label="Toon shading"
           on={s.toon}
-          help="Three flat tones per colour, outlined at every detail level"
+          help="A hand-drawn look: flat pale tones, inked outlines, green trees, a few coloured roofs"
           disabled={off}
           onToggle={(on) => onChange({ toon: on })}
         />

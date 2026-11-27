@@ -225,8 +225,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
      on the stage at most twice a second.
      - `engine/core.ts` draws, with `renderer`, `clip`, `loaders`, `materials`,
        `scene`, `streaming`, `loop`, `governor`, `levels`, `stats` and
-       `lifecycle` beside it: one token palette (`lib/estate/palette.json`, read
-       at start through `shellDom.readTokenColours`; six programs, every switch a
+       lifecycle` beside it: one token palette (`lib/estate/palette.json`, a 64×1
+       texture read at start through `shellDom.readTokenColours`; six programs, every switch a
        uniform — toon shading too: one `uToon` IUniform shared by every material
        of the kit snaps a Lambert surface's lit ratio to three bands
        (`uToonCuts`/`uToonLevels` from `lib/estate/toon.ts toonBands` over the
@@ -235,7 +235,57 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        the massing's storey lines read the cut slot, accent-900; Plan's room
        marker, a lit surface in the edge slot, keeps accent-700), with the
        program key unchanged — no colour in
-       engine code; the façade's edges are **ink quads** (`engine/ink.ts`, the
+       engine code. Toon is also the **illustration style** (render-quality
+       P3–P4, `lib/estate/illustration.ts`; `core.ts applyStyle` sets `uToon`,
+       `uStyle` and the ink's wobble together and writes
+       `data-estate-style="illustrated"` on the stage, a `READOUT_ATTRIBUTES`
+       key, so a release clears it): under `uStyle` the bands are redrawn as a
+       hand-drawn aerial (`toon.ts illustratedColour`, which the shader mirrors:
+       a lit face its token washed toward the palette's `paper` slot, shaded ones
+       times `uStyleLevels` tinted toward `shade`; façade glass washed too,
+       interior glass untouched); foliage reads a four-step green ramp shifted
+       by the tree's tone, grass a pale green wash; three buildings
+       (`accentRoofs`: NC_514, then farthest-point BLK_512 and BLK_504; never
+       the car park) draw their up-facing "Roof waterproofing" faces
+       (`ROOF_UP_MIN` against a face normal from screen derivatives, so parapet
+       sides keep neutral-400) in an accent token through one `uRoofSlot` per
+       building that its massing, F, D and interior uniforms share; tree crowns
+       carry an ellipsoid-fit smooth normal (octahedral bytes in `_meta.y/.w`,
+       `scene.ts prepareCrownNormals`; the pack writes 0 there, harness-checked)
+       that lights them under the style, and the near set (`_STOREY.w = 1`) gets
+       an ink rim from N·V against its own `fwidth`, widened to
+       `CROWN_RIM_FACET` within `CROWN_RIM_MAX_PX`, in CSS pixels
+       (`uPixelScale`, written by `setInk`, so DPR 2 and a governor notch keep
+       its weight), faded out below `CROWN_RIM_MIN_PX`. **Known gap:** the
+       rim is broken on the pack's low-poly crowns (an interpolated normal meets
+       N·V = 0 only at outline vertices; P7's crowns or a subdivision would fix
+       it), the far 12-triangle crowns get none, and where a lobe meets its
+       crown nothing is inked. The style's derivatives sit under uniform
+       `if`s, so the default look pays nothing for them. `index.css` multiplies
+       a paper wash (warm `--color-estate-paper`, two pools, static grain) over
+       the canvas while live or frozen: no frame of its own, but a compositor
+       blend every frame the canvas draws, unmeasured on a hardware GPU. Toon
+       without the style (the old flat bands, `uToonLevels`, "the top band the
+       token itself") is reachable from the kit only, kept as its fallback.
+       The palette's slots 0–31 are the pack's (`PACK_SLOTS`; materials stay
+       under it), 32–40 engine-only extras — `--color-estate-foliage-{300…600}`,
+       `--color-estate-roof-{a,b,c}`, then `paper` (neutral-100) and `shade`
+       (accent-300) — and the `--color-estate-*` tokens are read by the engine
+       and the `.wb-estate*` rules only, never site UI
+       (`tests/estate-palette.test.ts`). **Tree variation** (P5, not gated by
+       the style: the default look has it too): `lib/estate/treeVariant.ts`
+       hashes each tree's quantised position and species into a scale
+       0.85–1.15 about its foot, an aspect, a heading, a tone (0–3,
+       `_STOREY.y` = tone + 1) and 0–2 lobes (crown copies reaching 1.0–1.15 of
+       its half-width, trunk collapsed by `_STOREY.z`); the full tree and its far
+       crown take the same varied matrix, and both draws carry the lobes, so a
+       tree keeps its outline across the swap — instances only (capacity
+       count × 3, a re-partition uploads `mesh.count`'s range), each booked at
+       its mesh's whole triangle count, which the renderer counts; the
+       partition still reads the pack's translations, and
+       `tests/estate-tree-clearance.test.ts` proves no varied crown reaches a
+       building footprint (on v1.2 the nearest leaves stay ~4 m off a wall);
+       the façade's edges are **ink quads** (`engine/ink.ts`, the
        sixth program in place of the old `LineBasicMaterial`): `facadeParts`
        turns each F file's LINES primitive into a plain Mesh over an
        InstancedBufferGeometry (one quad a segment, 16 B: the 16-bit ends, the
@@ -245,8 +295,9 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        caps blended every joint twice and beaded a fading line), clipped at the
        camera's near plane (`uInkNear`), and faded by distance to nothing at the
        ink's reach (`inkReachFade`; `uInkWobble`, a static sin-free 2-D offset
-       per stored end, so segments sharing a vertex stay joined, is 0 until P3
-       and clamped to `INK_WOBBLE_MAX_PX`); blended, no depth write,
+       per stored end, so segments sharing a vertex stay joined, is 0 unless
+       the illustration style is on, `STYLE_INK_WOBBLE_PX`, and clamped to
+       `INK_WOBBLE_MAX_PX`); blended, no depth write,
        `forceSinglePass`, `DRAW_ORDER.ink` (0.5) in the transparent list after
        Plan's depth-writing interior (0; drawn after the ink it painted over
        half of each overhanging line) and before the interior glass (1), each
@@ -653,9 +704,12 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   interior, walk and nav file), checked by estate:check and
   `tests/estate-pack.test.ts`: the P5 real-data suites skip without them, so
   the gate is what fails. The engine pins are a tripwire at measured + 5 %
-  (942,000 B for the engine chunk since P5, which measures 920,031 B with the
-  viewer settings, toon shading and the ink quads; 278,000 B gzip for the Load
-  click since P7, which measures 271,866 B with the SETTINGS panel and the ink); the plan's 950,000 / 307,200 B are the hard ceiling. The chunk the engine shares with its HUD is named
+  (942,000 B for the engine chunk since P5, which measures 931,946 B with the
+  viewer settings, the ink quads, the illustration style and tree variation;
+  278,000 B gzip for the Load click since P7, which measures 276,244 B: no
+  longer measured + 5 %, 1,756 B left, so the render-quality plan's P6 must
+  re-pin `engineGzip` with a reason, or trim, first); the plan's 950,000 /
+  307,200 B are the hard ceiling. The chunk the engine shares with its HUD is named
   `estate-shared-<hash>.js` in `vite.config.ts` (Rollup otherwise names it after
   whichever pure module it lists first), and the engine chunk is found by the
   module it holds, not by its facade, which Rollup drops once the bench chunk

@@ -8,6 +8,7 @@ import type { EstateNav } from '../../../../lib/estate/nav';
 import type { GpuRole } from '../../../../lib/estate/scheduler';
 import type { PackStorey } from '../../../../lib/estate/schema';
 import { BAND_CAPACITY } from '../../../../lib/estate/storeys';
+import { TREE_LOBES_MAX } from '../../../../lib/estate/treeVariant';
 import type { WalkFile } from '../../../../lib/estate/walk';
 import { inkFromLines } from './ink';
 
@@ -172,6 +173,29 @@ export const massingParts = (root: Object3D): MassingParts => {
   return { kind: 'massing', parts, bySite };
 };
 
+/**
+ * Room for a tree set's per-instance data (render-quality plan P5): the
+ * instance matrices grown to `capacity` (the first `count` kept, the pack's
+ * own) and a `_STOREY` u8 × 4 instance attribute the scene fills (trees.ts
+ * gatherTreeBytes: tone and the lobe flag; x stays 0, the site's storey). At
+ * decode, so the part's GPU bytes count both. Both sets hold their lobes too
+ * (scene.ts): up to TREE_LOBES_MAX more instances a tree, in the same draw.
+ */
+export const prepareTreeInstances = (mesh: InstancedMesh, capacity: number): void => {
+  const count = mesh.count;
+  const old = mesh.instanceMatrix;
+  if (old.count < capacity) {
+    const array = new Float32Array(16 * capacity);
+    array.set((old.array as Float32Array).subarray(0, 16 * count));
+    const grown = new InstancedBufferAttribute(array, 16);
+    grown.setUsage(old.usage);
+    mesh.instanceMatrix = grown;
+  }
+  if (!mesh.geometry.getAttribute(STOREY_ATTRIBUTE)) {
+    mesh.geometry.setAttribute(STOREY_ATTRIBUTE, new InstancedBufferAttribute(new Uint8Array(4 * capacity), 4));
+  }
+};
+
 export const siteParts = (root: Object3D): SiteParts => {
   const quadrants: Part[] = [];
   const speciesByName = new Map<string, SiteSpecies>();
@@ -185,10 +209,12 @@ export const siteParts = (root: Object3D): SiteParts => {
   for (const object of drawables(root)) {
     const name = object.name;
     if (name.startsWith('tree_') && (object as InstancedMesh).isInstancedMesh) {
+      prepareTreeInstances(object as InstancedMesh, (object as InstancedMesh).count * (1 + TREE_LOBES_MAX));
       const p = part(object, 'trees');
       lookup(name.slice('tree_'.length)).full = p;
       full.push(p);
     } else if (name.startsWith('crown_') && (object as InstancedMesh).isInstancedMesh) {
+      prepareTreeInstances(object as InstancedMesh, (object as InstancedMesh).count * (1 + TREE_LOBES_MAX));
       const p = part(object, 'site');
       lookup(name.slice('crown_'.length)).crown = p;
       crowns.push(p);

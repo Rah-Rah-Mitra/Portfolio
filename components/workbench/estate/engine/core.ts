@@ -2,6 +2,7 @@ import { Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { threeToEstate, type Vec3 } from '../../../../lib/estate/frames';
 import { ESTATE_SITE_IDS, type EstateSiteId } from '../../../../lib/estate/ids';
+import { STYLE_ATTRIBUTE_VALUE, STYLE_INK_WOBBLE_PX } from '../../../../lib/estate/illustration';
 import { stepInkReach } from '../../../../lib/estate/inkFade';
 import { LOD_MASSING, modeVfov, sseScale } from '../../../../lib/estate/lod';
 import { EstateScheduler, type PlanContext } from '../../../../lib/estate/scheduler';
@@ -56,7 +57,8 @@ import { posterPose, resumePose, type ThreePose } from './views';
 //
 // The viewer's settings (applySettings, lib/estate/settings.ts) reach the core
 // as: the first-person lens detail selection reads (modeVfov), toon shading
-// (one uniform, materials.ts), edge lines, the frame-stats readout, and the
+// with the illustration style (uniforms, the ink's wobble and the stage's
+// data-estate-style; applyStyle), edge lines, the frame-stats readout, and the
 // detail level. Auto is the governor's ladder from the probed (or overridden)
 // start tier; a fixed level holds its tier at that tier's full pixel ratio, the
 // governor neither sampled nor moved (a second "meter" governor keeps the
@@ -390,8 +392,8 @@ export class EstateCore {
     if (!pack || !streaming) return;
 
     const kit = createMaterialKit(createPalette(options.colours));
-    kit.setToon(this.settings.toon);
     this.kit = kit;
+    this.applyStyle(this.settings.toon);
     // A detail level chosen while pack.json loaded: the tier and its ratio now, before the governor is built.
     const heldTier = this.detail === 'auto' ? this.startTier : this.detail;
     if (heldTier !== this.tier) {
@@ -799,6 +801,21 @@ export class EstateCore {
   }
 
   /**
+   * Toon shading and the illustration style are one setting (lib/estate/
+   * illustration.ts): toon's bands, the style's redrawn bands, accent roofs and
+   * crown rims, the ink's static wobble, and the stage attribute index.css's
+   * paper wash reads. Uniform writes and one attribute: no program, no frame.
+   */
+  private applyStyle(on: boolean): void {
+    const kit = this.kit;
+    if (!kit) return;
+    kit.setToon(on);
+    kit.setStyle(on);
+    kit.setInkWobble(on ? STYLE_INK_WOBBLE_PX : 0);
+    writeReadouts(this.options.host, { [READOUT_ATTRIBUTES.style]: on ? STYLE_ATTRIBUTE_VALUE : null });
+  }
+
+  /**
    * The viewer's settings (lib/estate/settings.ts, already sanitised by the
    * handle). Applied before start too: boot reads the lens, toon and detail.
    * One frame redraws; a level or ratio change owes its own settle frames.
@@ -807,7 +824,7 @@ export class EstateCore {
     if (this.isDisposed) return;
     const before = this.settings;
     this.settings = settings;
-    if (settings.toon !== before.toon) this.kit?.setToon(settings.toon);
+    if (settings.toon !== before.toon) this.applyStyle(settings.toon);
     this.setDetail(settings.detail);
     if (this.frozen) return;
     this.invalidate();

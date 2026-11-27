@@ -1,24 +1,30 @@
 import {
-  Frustum, Group, Scene, Sphere, Vector3, type InstancedMesh, type Material, type Matrix4, type Mesh,
-  type Object3D,
+  BufferAttribute, Frustum, Group, Scene, Sphere, Vector3, type BufferGeometry, type InstancedBufferAttribute, type InstancedMesh,
+  type Material, type Matrix4, type Mesh, type Object3D,
 } from 'three';
 import { ESTATE_STOREY_FFL } from '../../../../lib/estate/ids';
+import { FOLIAGE_SLOT, ROOF_SLOT_OFF, accentRoofs, crownNormalBytes } from '../../../../lib/estate/illustration';
 import { LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../../../../lib/estate/lod';
 import type { EstateScheduler, Eviction } from '../../../../lib/estate/scheduler';
 import type { EstatePack, PackBuilding } from '../../../../lib/estate/schema';
-import { DRAW_ORDER, createStoreyUniforms, setMassingLines, setPlanSides, setStoreyMask, type MaterialKit, type StoreyUniforms } from './materials';
+import { treeLobe, treeVariant } from '../../../../lib/estate/treeVariant';
+import { DRAW_ORDER, createRoofUniform, createStoreyUniforms, setMassingLines, setPlanSides, setStoreyMask, type MaterialKit, type StoreyUniforms } from './materials';
 import {
-  isGlass, type DecodedParts, type DetailParts, type FacadeParts, type InteriorParts, type MassingNode, type Part, type SiteParts,
+  isGlass, STOREY_ATTRIBUTE, type DecodedParts, type DetailParts, type FacadeParts, type InteriorParts, type MassingNode, type Part, type SiteParts,
   type SiteSpecies,
 } from './parts';
-import { createTreePartition, gatherMatrices, partitionTrees, TREE_REPARTITION_M, type TreePartition } from './trees';
+import {
+  countLobes, createTreePartition, gatherNearTrees, gatherTreeBytes, lobeMatrix, partitionTrees, TREE_REPARTITION_M,
+  varyAboutFoot, type TreeLobes, type TreePartition,
+} from './trees';
 
 // The scene graph (plan §7.2). Every object has matrixAutoUpdate = false and
 // the scene matrixWorldAutoUpdate = false: nothing moves after it is placed, so
 // world matrices are computed once, when a file is attached.
 //
 //   scene ─ groundGrid (1 quad)                                         1 draw
-//         ─ site: 4 quadrant Meshes · per species near (full) + far (crown) InstancedMesh
+//         ─ site: 4 quadrant Meshes · per species near (full trees, then their
+//           lobes, one draw) + far (crowns, then their lobes) InstancedMesh
 //         └ building ×14: Group at (at.x, 0, −at.y), turned by rot about +Y
 //             ├ massing  Mesh                         (stage 0)
 //             ├ facade   node (dequant TRS) › Mesh + ink Mesh (ink.ts quads)
@@ -79,11 +85,24 @@ interface Species {
   name: string;
   full: Part | null;
   crown: Part | null;
+  /** Each tree's varied matrix (lib/estate/treeVariant.ts, trees.ts varyAboutFoot), full and far crown alike. */
   fullSource: Float32Array | null;
   crownSource: Float32Array | null;
+  /** The pack's translations (x, z): the partition and the variation's hash read these, never the varied matrices. */
   centres: Float32Array;
   count: number;
+  /** Each tree's foliage tone (0…3), written per instance as _STOREY.y = tone + 1. */
+  tones: Uint8Array;
+  /** The full trees' and the far crowns' lobes, the same trees and counts in each (null without that mesh, foliage in it, or a tree with lobes). */
+  lobes: TreeLobes | null;
+  crownLobes: TreeLobes | null;
+  /** The near and far draws' _STOREY instance bytes (parts.ts prepareTreeInstances made them). */
+  fullBytes: InstancedBufferAttribute | null;
+  crownBytes: InstancedBufferAttribute | null;
   partition: TreePartition;
+  /** Lobes the near and far sets carry, drawn after their trees in the same draw. */
+  nearLobes: number;
+  farLobes: number;
   fullTris: number;
   crownTris: number;
 }
@@ -113,9 +132,92 @@ const replaceMaterial = (object: Mesh | InstancedMesh, material: Material) => {
   object.material = material;
 };
 
+/**
+ * Writes a tree geometry's crown normals into _meta.y and _meta.w (the
+ * illustration style's smooth crown lighting and ink rim, materials.ts header:
+ * crowns; lib/estate/illustration.ts crownNormalBytes). The pack's _meta
+ * accessor may be shared by geometries with other positions (gltf-transform
+ * dedups identical accessors), so the attribute is replaced by a copy, never
+ * written in place. Same bytes per vertex, so the upload is the same size; at
+ * attach, before any upload. Returns whether the geometry has foliage.
+ */
+export const prepareCrownNormals = (geometry: BufferGeometry): boolean => {
+  if (geometry.userData.estateCrownNormals !== undefined) return geometry.userData.estateCrownNormals as boolean;
+  const position = geometry.getAttribute('position');
+  const meta = geometry.getAttribute('_meta');
+  let found = false;
+  if (position && meta && meta.itemSize === 4 && position.count === meta.count) {
+    const count = position.count;
+    const positions = new Float32Array(3 * count);
+    const slots = new Float32Array(count);
+    for (let i = 0; i < count; i += 1) {
+      positions[3 * i] = position.getX(i);
+      positions[3 * i + 1] = position.getY(i);
+      positions[3 * i + 2] = position.getZ(i);
+      slots[i] = meta.getX(i);
+    }
+    const bytes = crownNormalBytes(positions, slots, count);
+    if (bytes) {
+      const copy = new Uint8Array(4 * count);
+      for (let i = 0; i < count; i += 1) {
+        copy[4 * i] = meta.getX(i);
+        copy[4 * i + 1] = bytes[2 * i];
+        copy[4 * i + 2] = meta.getZ(i);
+        copy[4 * i + 3] = bytes[2 * i + 1];
+      }
+      geometry.setAttribute('_meta', new BufferAttribute(copy, 4, meta.normalized));
+      found = true;
+    }
+  }
+  geometry.userData.estateCrownNormals = found;
+  return found;
+};
+
+/**
+ * A tree geometry's crown in its own (quantised) frame: the centre and half
+ * extents of its foliage vertices (the pack's Foliage slot), which lobes are
+ * scaled about and set out from. Null without foliage.
+ */
+interface FoliageFrame { cx: number; cy: number; cz: number; hx: number; hy: number; hz: number }
+
+const foliageFrame = (geometry: BufferGeometry): FoliageFrame | null => {
+  const position = geometry.getAttribute('position');
+  const meta = geometry.getAttribute('_meta');
+  if (!position || !meta) return null;
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < position.count; i += 1) {
+    if (meta.getX(i) !== FOLIAGE_SLOT) continue;
+    const v = [position.getX(i), position.getY(i), position.getZ(i)];
+    for (let a = 0; a < 3; a += 1) { lo[a] = Math.min(lo[a], v[a]); hi[a] = Math.max(hi[a], v[a]); }
+  }
+  if (!(hi[0] >= lo[0])) return null;
+  return {
+    cx: (lo[0] + hi[0]) / 2, cy: (lo[1] + hi[1]) / 2, cz: (lo[2] + hi[2]) / 2,
+    hx: (hi[0] - lo[0]) / 2, hy: (hi[1] - lo[1]) / 2, hz: (hi[2] - lo[2]) / 2,
+  };
+};
+
 /** Shows uploaded parts when `on`, hides the rest. Indexed: called per building per frame. */
 const showParts = (parts: readonly Part[], on: boolean) => {
   for (let i = 0; i < parts.length; i += 1) parts[i].object.visible = on && parts[i].uploaded;
+};
+
+/**
+ * A re-partitioned tree draw's instances go up as far as `mesh.count` only:
+ * the buffers are sized for every tree and lobe of the species (parts.ts
+ * prepareTreeInstances), and a re-partition comes every TREE_REPARTITION_M of
+ * travel. Nothing drawn, nothing sent (the next draw sends its own range).
+ */
+const uploadInstances = (mesh: InstancedMesh, bytes: InstancedBufferAttribute | null) => {
+  mesh.boundingSphere = null;
+  if (mesh.count === 0) return;
+  for (const [attribute, size] of [[mesh.instanceMatrix, 16], [bytes, 4]] as const) {
+    if (!attribute) continue;
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, size * mesh.count);
+    attribute.needsUpdate = true;
+  }
 };
 
 /** The building's storey floors above L1, block-local Z: the massing storey lines. */
@@ -143,6 +245,10 @@ export class EstateScene {
     root.fog = kit.fog;
     root.add(kit.gridMesh, kit.hemisphere, kit.sun, this.siteGroup);
     this.siteGroup.name = 'site';
+    // The illustration style's accent roofs (lib/estate/illustration.ts): one
+    // uniform per building, held by its massing, F/D/ink and interior uniforms,
+    // so its roof reads the same at every level of detail and from inside.
+    const accents = accentRoofs(pack.sites);
     this.buildings = pack.sites.map((site, index) => {
       const group = new Group();
       group.name = site.id;
@@ -156,9 +262,10 @@ export class EstateScene {
         new Vector3((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, -(lo[1] + hi[1]) / 2),
         site.radius,
       );
-      const storey = createStoreyUniforms();
-      const massingStorey = createStoreyUniforms();
-      const interiorUniforms = createStoreyUniforms();
+      const roof = createRoofUniform(accents.get(site.id) ?? ROOF_SLOT_OFF);
+      const storey = createStoreyUniforms(roof);
+      const massingStorey = createStoreyUniforms(roof);
+      const interiorUniforms = createStoreyUniforms(roof);
       const interior = new Group();
       interior.name = 'interior';
       interior.visible = false;
@@ -318,17 +425,27 @@ export class EstateScene {
       const sphere = (g.boundingSphere as Sphere).clone();
       this.quadrants.push({ part: p, sphere, tris: trianglesOf(p.object as Mesh), inView: false });
     }
-    for (const s of decoded.species) this.species.push(this.attachSpecies(s, treeMaterial));
+    decoded.species.forEach((s, index) => this.species.push(this.attachSpecies(s, treeMaterial, index)));
     this.siteGroup.updateMatrixWorld(true);
     for (const q of this.quadrants) q.sphere.applyMatrix4(q.part.object.matrixWorld);
   }
 
-  private attachSpecies(s: SiteSpecies, material: Material): Species {
+  /**
+   * One species' near and far sets (render-quality plan P5): every tree varied
+   * about its foot by lib/estate/treeVariant.ts (scale, aspect, heading), the
+   * same world transform for the full tree and its far crown; its tone kept
+   * for the shader; and its lobes (small copies of the tree, trunk dropped by
+   * the shader, scaled about the crown's centre and set out on it) built once
+   * for both meshes, each drawn after its trees in the same draw, so a tree
+   * keeps its outline when it crosses the tree radius.
+   */
+  private attachSpecies(s: SiteSpecies, material: Material, speciesIndex: number): Species {
     const full = s.full;
     const crown = s.crown;
     for (const p of [full, crown]) {
       if (!p) continue;
       replaceMaterial(p.object, material);
+      prepareCrownNormals(p.object.geometry);
       p.object.visible = false;
       p.object.removeFromParent();
       this.siteGroup.add(p.object);
@@ -337,18 +454,80 @@ export class EstateScene {
     const fullMesh = full?.object as InstancedMesh | undefined;
     const crownMesh = crown?.object as InstancedMesh | undefined;
     const count = fullMesh?.count ?? crownMesh?.count ?? 0;
-    const fullSource = fullMesh ? new Float32Array(fullMesh.instanceMatrix.array as Float32Array) : null;
-    const crownSource = crownMesh ? new Float32Array(crownMesh.instanceMatrix.array as Float32Array) : null;
+    // The pack's own matrices (the buffers are longer: prepareTreeInstances).
+    const original = (mesh: InstancedMesh | undefined) => (mesh ? (mesh.instanceMatrix.array as Float32Array).slice(0, 16 * count) : null);
+    const fullPack = original(fullMesh);
+    const crownPack = original(crownMesh);
+    const reference = fullMesh ?? crownMesh;
+    const pack = fullPack ?? crownPack;
     const centres = new Float32Array(2 * count);
-    const source = fullSource ?? crownSource;
-    if (source) {
+    if (pack) {
       for (let i = 0; i < count; i += 1) {
-        centres[2 * i] = source[16 * i + 12];
-        centres[2 * i + 1] = source[16 * i + 14];
+        centres[2 * i] = pack[16 * i + 12];
+        centres[2 * i + 1] = pack[16 * i + 14];
       }
     }
+    // The foot: the reference mesh's bounding-box bottom centre, in its quantised frame.
+    let footX = 0;
+    let footY = 0;
+    let footZ = 0;
+    if (reference) {
+      reference.geometry.computeBoundingBox();
+      const box = reference.geometry.boundingBox;
+      if (box) {
+        footX = (box.min.x + box.max.x) / 2;
+        footY = box.min.y;
+        footZ = (box.min.z + box.max.z) / 2;
+      }
+    }
+    const frame = fullMesh && fullPack ? foliageFrame(fullMesh.geometry) : null;
+    const crownFrame = crownMesh && crownPack ? foliageFrame(crownMesh.geometry) : null;
+    const fullSource = fullPack ? new Float32Array(16 * count) : null;
+    const crownSource = crownPack ? new Float32Array(16 * count) : null;
+    const tones = new Uint8Array(count);
+    const variants: ReturnType<typeof treeVariant>[] = [];
+    const start = new Uint32Array(count + 1);
+    for (let i = 0; i < count; i += 1) {
+      const v = treeVariant(centres[2 * i], centres[2 * i + 1], speciesIndex);
+      variants.push(v);
+      tones[i] = v.tone;
+      start[i + 1] = start[i] + (frame || crownFrame ? v.lobes : 0);
+    }
+    const lobesFor = (f: FoliageFrame | null): TreeLobes | null =>
+      (f && start[count] > 0 ? { start, matrices: new Float32Array(16 * start[count]) } : null);
+    const lobes = lobesFor(frame);
+    const crownLobes = lobesFor(crownFrame);
+    const setLobes = (out: TreeLobes | null, f: FoliageFrame | null, source: Float32Array | null, i: number) => {
+      if (!out || !f || !source) return;
+      for (let l = start[i]; l < start[i + 1]; l += 1) {
+        const lobe = treeLobe(centres[2 * i], centres[2 * i + 1], speciesIndex, l - start[i]);
+        lobeMatrix(
+          source, 16 * i, f.cx, f.cy, f.cz,
+          Math.cos(lobe.angle) * lobe.radial * f.hx, lobe.lift * f.hy, Math.sin(lobe.angle) * lobe.radial * f.hz,
+          lobe.scale, out.matrices, 16 * l,
+        );
+      }
+    };
+    if (pack) {
+      for (let i = 0; i < count; i += 1) {
+        const o = 16 * i;
+        // p = M · (foot, 1), through the reference mesh's own matrix (it carries the dequantisation).
+        const px = pack[o] * footX + pack[o + 4] * footY + pack[o + 8] * footZ + pack[o + 12];
+        const py = pack[o + 1] * footX + pack[o + 5] * footY + pack[o + 9] * footZ + pack[o + 13];
+        const pz = pack[o + 2] * footX + pack[o + 6] * footY + pack[o + 10] * footZ + pack[o + 14];
+        if (fullPack && fullSource) varyAboutFoot(fullPack, o, px, py, pz, variants[i], fullSource, o);
+        if (crownPack && crownSource) varyAboutFoot(crownPack, o, px, py, pz, variants[i], crownSource, o);
+        setLobes(lobes, frame, fullSource, i);
+        setLobes(crownLobes, crownFrame, crownSource, i);
+      }
+    }
+    const bytesOf = (mesh: InstancedMesh | undefined) => (mesh?.geometry.getAttribute(STOREY_ATTRIBUTE) as InstancedBufferAttribute | undefined) ?? null;
     return {
-      name: s.name, full, crown, fullSource, crownSource, centres, count,
+      name: s.name, full, crown, fullSource, crownSource, centres, count, tones, lobes, crownLobes,
+      fullBytes: bytesOf(fullMesh),
+      crownBytes: bytesOf(crownMesh),
+      nearLobes: 0,
+      farLobes: 0,
       partition: createTreePartition(count),
       fullTris: fullMesh ? trianglesOf(fullMesh) : 0,
       crownTris: crownMesh ? trianglesOf(crownMesh) : 0,
@@ -384,19 +563,20 @@ export class EstateScene {
       const r = fullReady ? radius : 0;
       if (!partitionTrees(s.centres, s.count, cx, cz, r, s.partition)) continue;
       changed = true;
+      const p = s.partition;
+      s.nearLobes = s.full && s.fullSource ? countLobes(s.lobes, p.near, p.nearCount) : 0;
+      s.farLobes = s.crown && s.crownSource ? countLobes(s.crownLobes, p.far, p.farCount) : 0;
       if (s.full && s.fullSource) {
         const mesh = s.full.object as InstancedMesh;
-        gatherMatrices(s.fullSource, s.partition.near, s.partition.nearCount, mesh.instanceMatrix.array as Float32Array);
-        mesh.count = s.partition.nearCount;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.boundingSphere = null;
+        mesh.count = gatherNearTrees(s.fullSource, s.lobes, p.near, p.nearCount, mesh.instanceMatrix.array as Float32Array);
+        if (s.fullBytes) gatherTreeBytes(s.tones, s.lobes, p.near, p.nearCount, s.fullBytes.array as Uint8Array, true);
+        uploadInstances(mesh, s.fullBytes);
       }
       if (s.crown && s.crownSource) {
         const mesh = s.crown.object as InstancedMesh;
-        gatherMatrices(s.crownSource, s.partition.far, s.partition.farCount, mesh.instanceMatrix.array as Float32Array);
-        mesh.count = s.partition.farCount;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.boundingSphere = null;
+        mesh.count = gatherNearTrees(s.crownSource, s.crownLobes, p.far, p.farCount, mesh.instanceMatrix.array as Float32Array);
+        if (s.crownBytes) gatherTreeBytes(s.tones, s.crownLobes, p.far, p.farCount, s.crownBytes.array as Uint8Array, false);
+        uploadInstances(mesh, s.crownBytes);
       }
     }
     return changed;
@@ -462,7 +642,12 @@ export class EstateScene {
     material.polygonOffsetUnits = 1;
   }
 
-  /** What the site and grid will draw (lod.ts' reserve): quadrants in view, trees by partition, the grid. */
+  /**
+   * What the site and grid will draw (lod.ts' reserve): quadrants in view,
+   * trees (with their lobes) by partition, the grid. A lobe is booked at its
+   * mesh's whole triangle count: the renderer counts the trunk the shader
+   * collapses (instances × index count), and the caps are checked on that.
+   */
   reserve(out: { tris: number; draws: number }): { tris: number; draws: number } {
     let tris = 2;
     let draws = 1;
@@ -474,8 +659,8 @@ export class EstateScene {
     }
     for (let i = 0; i < this.species.length; i += 1) {
       const s = this.species[i];
-      if (s.full?.uploaded && s.partition.nearCount > 0) { tris += s.partition.nearCount * s.fullTris; draws += 1; }
-      if (s.crown?.uploaded && s.partition.farCount > 0) { tris += s.partition.farCount * s.crownTris; draws += 1; }
+      if (s.full?.uploaded && s.partition.nearCount > 0) { tris += (s.partition.nearCount + s.nearLobes) * s.fullTris; draws += 1; }
+      if (s.crown?.uploaded && s.partition.farCount > 0) { tris += (s.partition.farCount + s.farLobes) * s.crownTris; draws += 1; }
     }
     out.tris = tris;
     out.draws = draws;

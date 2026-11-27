@@ -4,18 +4,23 @@ import {
   type IUniform, type Material, type Object3D, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { PALETTE_SIZE, extraSlot } from '../../../../lib/estate/palette';
+import {
+  CROWN_RADIUS_M, CROWN_RIM_FACET, CROWN_RIM_FULL_PX, CROWN_RIM_INNER, CROWN_RIM_MAX_PX, CROWN_RIM_MIN_PX, CROWN_RIM_OUTER,
+  FOLIAGE_RAMP_BASE, FOLIAGE_RAMP_LIGHT, FOLIAGE_RAMP_SHADE, FOLIAGE_SLOT, FOLIAGE_TONE_SHIFT, GRASS_SLOT, GRASS_STYLE_SLOT,
+  ROOF_SLOT, ROOF_SLOT_OFF, ROOF_UP_MIN,
+} from '../../../../lib/estate/illustration';
 import { MASK_OFF } from '../../../../lib/estate/storeys';
 import {
   BAND_INNER_PX, BAND_OUTER_PX, GRID_FADE_END, GRID_FADE_START, INK_FULL_RATIO, TYPICAL_STOREY_M, glslFloat,
 } from '../../../../lib/estate/inkFade';
-import { ESTATE_LIGHT, toonBands } from '../../../../lib/estate/toon';
-import { INK_WOBBLE_MAX_PX, createInkMaterial, createInkUniforms, inkGeometry, type InkUniforms } from './ink';
+import { ESTATE_LIGHT, ILLUSTRATION, styledLevels, toonBands } from '../../../../lib/estate/toon';
+import { INK_WIDTH_CSS_PX, INK_WOBBLE_MAX_PX, createInkMaterial, createInkUniforms, inkGeometry, type InkUniforms } from './ink';
 import type { EnginePalette } from './palette';
 
 // Materials and lights from the design tokens (plan §7.3, decision C8). Every
 // estate surface is MeshLambertMaterial({ flatShading }) extended by one shared
 // onBeforeCompile: the colour is a lookup of the vertex's palette slot (_META.x)
-// in the 32×1 token texture, and the switches are uniforms, not defines:
+// in the 64×1 token texture, and the switches are uniforms, not defines:
 //   uStoreyMask  vec2   storeys [lo, hi] collapse (the façade mask, §7.5; P5
 //                       drives it, MASK_OFF = (0, −1) hides nothing);
 //   uBand        vec2   only storeys in [lo, hi] draw (interior furniture and
@@ -48,6 +53,69 @@ import type { EnginePalette } from './palette';
 //                       palette's cut slot (--color-accent-900) instead of the
 //                       edge slot; a lit surface drawn in the edge slot (Plan's
 //                       room marker) keeps it.
+//   uStyle       float  the illustration style on (1) or off (0), shared with
+//                       the toon uniforms (one write flips the estate; core.ts
+//                       turns it on with toon). It gates the accent roofs below
+//                       and, inside toon's block, redraws the bands as a
+//                       hand-drawn aerial (lib/estate/toon.ts
+//                       illustratedColour): a lit face its token washed toward
+//                       the palette's paper slot, a shaded one that colour times
+//                       uStyleLevels (toon's levels lifted toward 1) tinted to
+//                       the shade slot's hue; foliage (the pack's Foliage slot)
+//                       reads the foliage ramp instead, FOLIAGE_RAMP_BASE + its
+//                       band, shifted by the tree's own tone (below: trees);
+//                       grass reads GRASS_STYLE_SLOT (a pale green wash).
+//                       The accent roofs are not washed, and the massing's
+//                       storey lines are drawn again over the wash. Façade
+//                       glass (the opaque Glass slot, accent-700) is washed
+//                       like any face, so windows read pale blue; interior
+//                       glass (alpha below 1) is untouched.
+//   crowns              a tree crown's vertices carry a smooth normal in
+//                       _meta.y and _meta.w (octahedral bytes, engine/scene.ts
+//                       prepareCrownNormals; the pack writes 0, 0 there and
+//                       every other vertex keeps it). On an InstancedMesh the
+//                       vertex shader takes it through the instance and normal
+//                       matrices into vEstateCrownN (view space) and sets
+//                       vEstateCrown; under the style that normal lights the
+//                       crown (smooth bands: a lighter top and a darker
+//                       underside, not facets). On the near set only (the
+//                       full trees and their lobes: _STOREY.w = 1, so
+//                       vEstateCrown = 2) an ink rim darkens it where it turns
+//                       away from the eye: N·V under its own fwidth times
+//                       CROWN_RIM_OUTER, widened up to CROWN_RIM_FACET (the
+//                       pack's crowns are low-poly, so their interpolated
+//                       normals rarely reach N·V = 0 on the outline) but never
+//                       past CROWN_RIM_MAX_PX, all in CSS pixels (uPixelScale,
+//                       the device pixels per CSS pixel the ink is drawn at),
+//                       and fading out on crowns a few pixels across
+//                       (CROWN_RIM_MIN_PX), which a pixel rim would ink solid.
+//                       Far crowns (12 triangles: no normal there comes near
+//                       the outline) take the smooth lighting without a rim.
+//                       Plain Meshes never set it (the site's hedges stay
+//                       flat). Where a lobe meets its crown nothing is inked.
+//   trees               per instance, in the _STOREY attribute every instanced
+//                       draw already reads (P5, lib/estate/treeVariant.ts;
+//                       scene.ts and trees.ts gatherTreeBytes write it for the
+//                       site's trees, x stays 0): y is the tree's foliage tone
+//                       + 1, handed on flat as vEstateTone (0, the pack's own
+//                       D, T and furniture bytes: no tone); under the style the
+//                       foliage ramp shifts by FOLIAGE_TONE_SHIFT[tone]
+//                       (illustration.ts foliageRampSlot), a half step mixing
+//                       the two neighbouring tokens. Without the style a tone
+//                       changes nothing. z = 1 marks a lobe (a small copy of
+//                       the tree clustered on its crown, near and far alike,
+//                       scene.ts): its vertices of any slot but Foliage
+//                       collapse, so it draws no trunk. w = 1 marks the near
+//                       set (crown rims, above). Attribute values, not a
+//                       define: no program changes.
+//   uRoofSlot    float  per building, one IUniform its massing, F, D and
+//                       interior uniforms all hold: the palette slot its roof
+//                       faces (the pack's "Roof waterproofing" slot, where the
+//                       face looks up: ROOF_UP_MIN against the face normal from
+//                       screen derivatives, so a parapet side, planter or soffit
+//                       in that slot keeps its colour) are drawn in while uStyle
+//                       is on, or ROOF_SLOT_OFF (−1) to keep its own
+//                       (lib/estate/illustration.ts accentRoofs).
 // A vertex's storey is _META.z on a Mesh and _STOREY.x on an InstancedMesh
 // (D and furniture carry it per instance; P5 gives T its own).
 //
@@ -100,12 +168,18 @@ export interface StoreyUniforms {
   uStoreyMask: IUniform<Vector2>;
   uBand: IUniform<Vector2>;
   uPlanCut: IUniform<number>;
+  /** The accent roof slot (ROOF_SLOT_OFF: none). One object per building, shared by its massing's uniforms too. */
+  uRoofSlot: IUniform<number>;
 }
 
-export const createStoreyUniforms = (): StoreyUniforms => ({
+/** A building's accent roof uniform (pass the same one to each of its createStoreyUniforms calls). */
+export const createRoofUniform = (slot: number = ROOF_SLOT_OFF): IUniform<number> => ({ value: slot });
+
+export const createStoreyUniforms = (roof: IUniform<number> = createRoofUniform()): StoreyUniforms => ({
   uStoreyMask: { value: new Vector2(MASK_OFF.lo, MASK_OFF.hi) },
   uBand: { value: new Vector2(BAND_ALL.lo, BAND_ALL.hi) },
   uPlanCut: { value: PLAN_CUT_OFF },
+  uRoofSlot: roof,
 });
 
 /** Toon shading's switch and bands, one object shared by every material of a kit. */
@@ -115,6 +189,12 @@ export interface ToonUniforms {
   uToonLevels: IUniform<Vector2>;
   /** Device pixels a storey spans at the ink reach: ink fades in from here (lib/estate/inkFade.ts). */
   uInkPx: IUniform<number>;
+  /** The illustration style on (1) or off (0): accent roofs, the illustrated bands, crown rims. */
+  uStyle: IUniform<number>;
+  /** The style's mid and shade levels (lib/estate/toon.ts styledLevels). */
+  uStyleLevels: IUniform<Vector2>;
+  /** Device pixels per CSS pixel the ink is drawn at (setInk): the crown rim's widths and fade are CSS pixels. */
+  uPixelScale: IUniform<number>;
 }
 
 interface EstateUniforms extends StoreyUniforms, ToonUniforms {
@@ -127,6 +207,19 @@ interface EstateUniforms extends StoreyUniforms, ToonUniforms {
 const EDGE_SLOT = extraSlot('edge').toFixed(1);
 const CUT_SLOT = extraSlot('cut').toFixed(1);
 const SLOTS = PALETTE_SIZE.toFixed(1);
+const ROOF = ROOF_SLOT.toFixed(1);
+const ROOF_UP = glslFloat(ROOF_UP_MIN);
+const FOLIAGE = FOLIAGE_SLOT.toFixed(1);
+const FOLIAGE_RAMP = FOLIAGE_RAMP_BASE.toFixed(1);
+const FOLIAGE_LIGHT = FOLIAGE_RAMP_LIGHT.toFixed(1);
+const FOLIAGE_SHADE = FOLIAGE_RAMP_SHADE.toFixed(1);
+// FOLIAGE_TONE_SHIFT is linear in the tone (−1, −0.5, 0, 0.5): the shader restates it as tone · step + first.
+const TONE_FIRST = glslFloat(FOLIAGE_TONE_SHIFT[0]);
+const TONE_STEP = glslFloat(FOLIAGE_TONE_SHIFT[1] - FOLIAGE_TONE_SHIFT[0]);
+const PAPER_SLOT = extraSlot('paper').toFixed(1);
+const SHADE_SLOT = extraSlot('shade').toFixed(1);
+const GRASS = GRASS_SLOT.toFixed(1);
+const GRASS_STYLE = GRASS_STYLE_SLOT.toFixed(1);
 
 const VERTEX_HEAD = /* glsl */ `#include <common>
 attribute vec4 _meta;
@@ -136,7 +229,10 @@ attribute vec4 _STOREY;
 uniform vec2 uStoreyMask;
 uniform vec2 uBand;
 flat varying float vEstateSlot;
-varying float vEstateY;`;
+varying float vEstateY;
+flat varying float vEstateCrown;
+varying vec3 vEstateCrownN;
+flat varying float vEstateTone;`;
 
 const VERTEX_BODY = /* glsl */ `#include <project_vertex>
 vEstateSlot = _meta.x;
@@ -148,6 +244,24 @@ estateWorld = instanceMatrix * estateWorld;
 #endif
 estateWorld = modelMatrix * estateWorld;
 vEstateY = estateWorld.y;
+vEstateCrown = 0.0;
+vEstateCrownN = vec3( 0.0, 0.0, 1.0 );
+vEstateTone = 0.0;
+#ifdef USE_INSTANCING
+vEstateTone = _STOREY.y;
+if ( _STOREY.z > 0.5 && abs( _meta.x - ${FOLIAGE} ) > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+if ( _meta.y + _meta.w > 0.5 ) {
+  vec2 estateOct = ( vec2( _meta.y, _meta.w ) - 1.0 ) / 127.0 - 1.0;
+  vec3 estateN = vec3( estateOct, 1.0 - abs( estateOct.x ) - abs( estateOct.y ) );
+  float estateFold = max( - estateN.z, 0.0 );
+  estateN.x += estateN.x >= 0.0 ? - estateFold : estateFold;
+  estateN.y += estateN.y >= 0.0 ? - estateFold : estateFold;
+  mat3 estateIm = mat3( instanceMatrix );
+  estateN /= vec3( dot( estateIm[ 0 ], estateIm[ 0 ] ), dot( estateIm[ 1 ], estateIm[ 1 ] ), dot( estateIm[ 2 ], estateIm[ 2 ] ) );
+  vEstateCrownN = normalMatrix * ( estateIm * estateN );
+  vEstateCrown = _STOREY.w > 0.5 ? 2.0 : 1.0;
+}
+#endif
 if ( ( estateStorey >= uStoreyMask.x && estateStorey <= uStoreyMask.y ) || estateStorey < uBand.x || estateStorey > uBand.y ) {
   gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
 }`;
@@ -162,15 +276,30 @@ uniform float uToon;
 uniform vec2 uToonCuts;
 uniform vec2 uToonLevels;
 uniform float uInkPx;
+uniform float uStyle;
+uniform vec2 uStyleLevels;
+uniform float uPixelScale;
+uniform float uRoofSlot;
 flat varying float vEstateSlot;
 varying float vEstateY;
+flat varying float vEstateCrown;
+varying vec3 vEstateCrownN;
+flat varying float vEstateTone;
 vec4 estatePalette( float slot ) {
   return texture2D( uPalette, vec2( ( slot + 0.5 ) / ${SLOTS}, 0.5 ) );
 }`;
 
 const FRAGMENT_COLOUR = /* glsl */ `float estateInk = uToon > 0.5 ? ${CUT_SLOT} : ${EDGE_SLOT};
-vec4 estateColour = estatePalette( vEstateSlot );
+bool estateAccent = false;
+if ( uStyle > 0.5 && uRoofSlot >= 0.0 ) {
+  vec3 estateFace = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) );
+  estateAccent = abs( vEstateSlot - ${ROOF} ) < 0.5 && dot( estateFace, viewMatrix[ 1 ].xyz ) > ${ROOF_UP} * length( estateFace );
+}
+float estateSlot = estateAccent ? uRoofSlot : vEstateSlot;
+if ( uStyle > 0.5 && abs( vEstateSlot - ${GRASS} ) < 0.5 ) estateSlot = ${GRASS_STYLE};
+vec4 estateColour = estatePalette( estateSlot );
 vec4 diffuseColor = vec4( estateColour.rgb, opacity * estateColour.a );
+float estateLine = 0.0;
 float estateSlope = fwidth( vEstateY );
 if ( uMassingLines > 0.5 && estateSlope > 1e-4 ) {
   float estateFade = smoothstep( uInkPx, uInkPx * ${glslFloat(INK_FULL_RATIO)}, ${glslFloat(TYPICAL_STOREY_M)} / estateSlope );
@@ -179,7 +308,8 @@ if ( uMassingLines > 0.5 && estateSlope > 1e-4 ) {
     if ( i >= uFflCount ) break;
     estateHit = max( estateHit, 1.0 - smoothstep( ${glslFloat(BAND_INNER_PX)}, ${glslFloat(BAND_OUTER_PX)}, abs( vEstateY - uFfl[ i ] ) / estateSlope ) );
   }
-  diffuseColor.rgb = mix( diffuseColor.rgb, estatePalette( estateInk ).rgb, estateHit * estateFade );
+  estateLine = estateHit * estateFade;
+  diffuseColor.rgb = mix( diffuseColor.rgb, estatePalette( estateInk ).rgb, estateLine );
 }
 #ifdef DOUBLE_SIDED
 if ( vEstateY > uPlanCut ) discard;
@@ -189,10 +319,42 @@ if ( vEstateY > uPlanCut ) discard;
 // estate material this patch serves is Lambert, the guard documents it): the light's ratio to the token (constant per face under
 // flat shading and these two lights) snapped to one of three bands. No discard,
 // so early depth testing stays; the branch is the same for every pixel of a draw.
+// Under the style the bands are redrawn (header: uStyle, crowns). N·V and its
+// screen derivative are taken under the uniform uStyle test alone, before any
+// per-fragment branch (a derivative inside non-uniform control flow is
+// undefined), so a visitor without the style pays nothing for them.
 const FRAGMENT_TOON = /* glsl */ `#ifdef LAMBERT
+float estateNdv = 1.0;
+float estateNdvW = 1.0;
+float estateCrownPx = 0.0;
+if ( uStyle > 0.5 ) {
+  estateNdv = abs( dot( normalize( vEstateCrownN ), normalize( vViewPosition ) ) );
+  estateNdvW = max( fwidth( estateNdv ), 1e-4 ) * uPixelScale;
+  estateCrownPx = ${glslFloat(CROWN_RADIUS_M)} / ( max( length( vViewPosition ), 1e-3 ) * max( length( fwidth( normalize( vViewPosition ) ) ) * ${glslFloat(Math.SQRT1_2)}, 1e-6 ) * uPixelScale );
+}
 if ( uToon > 0.5 && estateColour.a > 0.99 ) {
   float estateLit = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) ) / max( dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-4 );
-  outgoingLight = diffuseColor.rgb * ( estateLit >= uToonCuts.x ? 1.0 : ( estateLit >= uToonCuts.y ? uToonLevels.x : uToonLevels.y ) );
+  float estateBand = estateLit >= uToonCuts.x ? 0.0 : ( estateLit >= uToonCuts.y ? 1.0 : 2.0 );
+  if ( uStyle > 0.5 ) {
+    if ( abs( vEstateSlot - ${FOLIAGE} ) < 0.5 ) {
+      float estateRamp = clamp( ${FOLIAGE_RAMP} + estateBand + ( vEstateTone > 0.5 ? ( vEstateTone - 1.0 ) * ${TONE_STEP} + ${TONE_FIRST} : 0.0 ), ${FOLIAGE_LIGHT}, ${FOLIAGE_SHADE} );
+      float estateRampLo = floor( estateRamp );
+      outgoingLight = mix( estatePalette( estateRampLo ).rgb, estatePalette( min( estateRampLo + 1.0, ${FOLIAGE_SHADE} ) ).rgb, estateRamp - estateRampLo );
+    } else {
+      vec3 estateFill = estateAccent ? estateColour.rgb : mix( estateColour.rgb, estatePalette( ${PAPER_SLOT} ).rgb, ${glslFloat(ILLUSTRATION.litWash)} );
+      vec3 estateShade = estatePalette( ${SHADE_SLOT} ).rgb;
+      vec3 estateTint = mix( vec3( 1.0 ), estateShade / max( dot( estateShade, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-4 ), ${glslFloat(ILLUSTRATION.shadeTint * 0.5)} * estateBand );
+      outgoingLight = estateBand < 0.5 ? estateFill : estateFill * estateTint * ( estateBand < 1.5 ? uStyleLevels.x : uStyleLevels.y );
+      outgoingLight = mix( outgoingLight, estatePalette( estateInk ).rgb, estateLine );
+    }
+    if ( vEstateCrown > 1.5 ) {
+      float estateRimHi = max( ${glslFloat(CROWN_RIM_OUTER)} * estateNdvW, min( ${glslFloat(CROWN_RIM_FACET)}, ${glslFloat(CROWN_RIM_MAX_PX)} * estateNdvW ) );
+      float estateRim = ( 1.0 - smoothstep( estateRimHi * ${glslFloat(CROWN_RIM_INNER / CROWN_RIM_OUTER)}, estateRimHi, estateNdv ) ) * smoothstep( ${glslFloat(CROWN_RIM_MIN_PX)}, ${glslFloat(CROWN_RIM_FULL_PX)}, estateCrownPx );
+      outgoingLight = mix( outgoingLight, estatePalette( estateInk ).rgb, estateRim );
+    }
+  } else {
+    outgoingLight = diffuseColor.rgb * ( estateBand < 0.5 ? 1.0 : ( estateBand < 1.5 ? uToonLevels.x : uToonLevels.y ) );
+  }
 }
 #endif
 `;
@@ -219,7 +381,10 @@ const DIFFUSE_LINE = 'vec4 diffuseColor = vec4( diffuse, opacity );';
 // (pinned in tests/estate-engine-parts.test.ts).
 const FLAT_NORMAL_LINE = 'vec3 normal = normalize( cross( fdx, fdy ) );';
 export const FLAT_NORMAL_GUARDED = 'vec3 estateFlat = cross( fdx, fdy ); vec3 normal = dot( estateFlat, estateFlat ) > 0.0 ? normalize( estateFlat ) : vec3( 0.0, 0.0, 1.0 );';
-const NORMAL_BEGIN = ShaderChunk.normal_fragment_begin.replace(FLAT_NORMAL_LINE, FLAT_NORMAL_GUARDED);
+// Under the style a crown is lit by its smooth normal (header: crowns), so its
+// bands follow the crown's curvature rather than its facets.
+export const CROWN_NORMAL = 'if ( uStyle > 0.5 && vEstateCrown > 0.5 ) normal = normalize( vEstateCrownN );';
+const NORMAL_BEGIN = `${ShaderChunk.normal_fragment_begin.replace(FLAT_NORMAL_LINE, FLAT_NORMAL_GUARDED)}\n${CROWN_NORMAL}\n`;
 
 // One function object for every estate material: three's program cache key
 // includes customProgramCacheKey(), which defaults to this function's source,
@@ -308,6 +473,8 @@ export interface MaterialKit {
   setFog(near: number, far: number): void;
   /** Toon shading on or off for every material of the kit; returns whether it changed. */
   setToon(on: boolean): boolean;
+  /** The illustration style on or off for every material of the kit (accent roofs; P3's look); returns whether it changed. */
+  setStyle(on: boolean): boolean;
   /** The storey height in device pixels at the ink reach (core.ts, per frame); returns whether it changed. */
   setInkPx(px: number): boolean;
   /**
@@ -365,6 +532,9 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
     uToonCuts: { value: new Vector2(bands.cuts[0], bands.cuts[1]) },
     uToonLevels: { value: new Vector2(bands.levels[0], bands.levels[1]) },
     uInkPx: { value: 8 },
+    uStyle: { value: 0 },
+    uStyleLevels: { value: new Vector2(...styledLevels(bands)) },
+    uPixelScale: { value: 1 },
   };
 
   const opaque = (storey: StoreyUniforms, ffl?: readonly number[]) => keep(tag(new MeshLambertMaterial({
@@ -474,6 +644,7 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
     inkUniforms,
     setInk(widthPx: number, viewportWidth: number, viewportHeight: number, reachM: number, nearM: number) {
       inkUniforms.uInkWidth.value = widthPx;
+      toon.uPixelScale.value = widthPx / INK_WIDTH_CSS_PX;
       inkUniforms.uInkViewport.value.set(viewportWidth, viewportHeight);
       inkUniforms.uInkReach.value = reachM;
       // A hair beyond the near plane, so a clipped end is never clipped again by the GPU.
@@ -494,6 +665,12 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
       const value = on ? 1 : 0;
       if (toon.uToon.value === value) return false;
       toon.uToon.value = value;
+      return true;
+    },
+    setStyle(on: boolean) {
+      const value = on ? 1 : 0;
+      if (toon.uStyle.value === value) return false;
+      toon.uStyle.value = value;
       return true;
     },
     dispose() {

@@ -25,6 +25,7 @@ import { createPalette } from '../components/workbench/estate/engine/palette';
 import { interiorParts, siteParts } from '../components/workbench/estate/engine/parts';
 import { EstateScene } from '../components/workbench/estate/engine/scene';
 import { createTreePartition, partitionTrees } from '../components/workbench/estate/engine/trees';
+import { treeVariant } from '../lib/estate/treeVariant';
 import { fallbackAerialPose, posterPose } from '../components/workbench/estate/engine/views';
 
 // The caps proof behind decision C11 and G3's "every pose on the CI grid"
@@ -100,9 +101,19 @@ const STEP_M = 20;
  *    672,817 / 34; S3 (street level, every visible building within the reach)
  *    +113,206 triangles, draws unchanged; S1 (massing only) unchanged. Was
  *    S2 572,413 / 38 and S3 558,929 / 60.
+ *  - P5 of the render-quality plan (2026-11-27, same pack): every tree
+ *    carries 0–2 lobes (lib/estate/treeVariant.ts), extra instances of its
+ *    species' mesh in the same draw as the tree, near (the full tree, 108
+ *    triangles) and far (the crown, 12) alike so a tree keeps its outline
+ *    across the swap; the shader collapses a lobe's trunk but the renderer
+ *    still counts it, and this model books them as scene.reserve() does. S1
+ *    and S2 +9,348 (every tree's lobes on the far crowns); S3 +16,260 (72
+ *    near lobes within the high tier's 80 m, 7,776, and the far set's,
+ *    8,484); draws unchanged. Was S1 37,929 / 24, S2 672,817 / 34 and S3
+ *    672,135 / 60.
  */
 const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readonly [number, number]>>>> = {
-  'pack.4a3c0883.json': { S1: [37_929, 24], S2: [672_817, 34], S3: [672_135, 60] },
+  'pack.4a3c0883.json': { S1: [47_277, 24], S2: [682_165, 34], S3: [688_395, 60] },
 };
 
 /**
@@ -135,13 +146,20 @@ const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readon
  *    eye level every visible building's F is within it): S4 +145,094 and S5
  *    +145,094 (high tier); S4-min unchanged (the min tier draws no edges);
  *    draws unchanged. Was S4 730,461 / 46 and S5 673,569 / 54.
+ *  - P5 of the render-quality plan (2026-11-27, same pack): the trees' lobes
+ *    (see PINNED), near and far: S4 +16,356 (73 near lobes within 80 m of the
+ *    landing, 7,884, and the far set's, 8,472), S4-min +1,264 (no tree within
+ *    the min tier's 15 m: far lobes only) and S5 +15,204 (61 near, 6,588, and
+ *    far, 8,616); draws unchanged. Was S4 875,555 / 46, S4-min 295,749 / 27
+ *    and S5 818,663 / 54.
  */
 type InsideId = 'S4' | 'S4-min' | 'S5';
 const PINNED_INSIDE: Readonly<Record<string, Readonly<Record<InsideId, readonly [number, number]>>>> = {
-  'pack.4a3c0883.json': { S4: [875_555, 46], 'S4-min': [295_749, 27], S5: [818_663, 54] },
+  'pack.4a3c0883.json': { S4: [891_911, 46], 'S4-min': [297_013, 27], S5: [833_867, 54] },
 };
 
-interface SpeciesCost { centres: Float32Array; count: number; fullTris: number; crownTris: number }
+/** `lobes`: each tree's lobe count (lib/estate/treeVariant.ts; scene.ts draws them in the near or far draw, after the trees). */
+interface SpeciesCost { centres: Float32Array; count: number; fullTris: number; crownTris: number; lobes: Uint8Array }
 
 describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in public/estate/v1.2', () => {
   let pack: EstatePack;
@@ -158,7 +176,7 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     const payload = await readPayload(new Uint8Array(readFileSync(join(packDir, site.file.path))), site.file.path);
     const parts = siteParts((await parseGlb(createGlbLoader(), payload.bytes)).scene);
     if (parts.kind !== 'site') throw new Error('the site file did not decode as the site');
-    for (const s of parts.species) {
+    for (const [speciesIndex, s] of parts.species.entries()) {
       const full = s.full?.object as InstancedMesh | undefined;
       const crown = s.crown?.object as InstancedMesh | undefined;
       const mesh = full ?? crown;
@@ -168,7 +186,9 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       const centres = new Float32Array(2 * count);
       for (let i = 0; i < count; i += 1) { centres[2 * i] = m[16 * i + 12]; centres[2 * i + 1] = m[16 * i + 14]; }
       const tris = (o: InstancedMesh | undefined) => (o ? Math.floor((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) : 0);
-      species.push({ centres, count, fullTris: tris(full), crownTris: tris(crown) });
+      const lobes = new Uint8Array(count);
+      for (let i = 0; i < count; i += 1) lobes[i] = treeVariant(centres[2 * i], centres[2 * i + 1], speciesIndex).lobes;
+      species.push({ centres, count, fullTris: tris(full), crownTris: tris(crown), lobes });
     }
     for (const b of pack.sites) {
       const [lo, hi] = b.bounds;
@@ -191,17 +211,21 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
   const look = new Vector3();
   const visible: boolean[] = ESTATE_SITE_IDS.map(() => false);
   const selector = new LodSelector(ESTATE_SITE_IDS.length);
-  const partitions = new Map<string, Array<{ near: number; far: number }>>();
+  const partitions = new Map<string, Array<{ near: number; far: number; lobes: number; farLobes: number }>>();
 
   /** Near and far tree counts per species about plan point (x, z), three world, at radius r. Cached per position. */
-  const treeSplit = (x: number, z: number, r: number): Array<{ near: number; far: number }> => {
+  const treeSplit = (x: number, z: number, r: number): Array<{ near: number; far: number; lobes: number; farLobes: number }> => {
     const key = `${x}|${z}|${r}`;
     let split = partitions.get(key);
     if (!split) {
       split = species.map((s) => {
         const p = createTreePartition(s.count);
         partitionTrees(s.centres, s.count, x, z, r, p);
-        return { near: p.nearCount, far: p.farCount };
+        let lobes = 0;
+        for (let k = 0; k < p.nearCount; k += 1) lobes += s.lobes[p.near[k]];
+        let farLobes = 0;
+        for (let k = 0; k < p.farCount; k += 1) farLobes += s.lobes[p.far[k]];
+        return { near: p.nearCount, far: p.farCount, lobes, farLobes };
       });
       partitions.set(key, split);
     }
@@ -260,8 +284,8 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     const radius = options.fullTrees === false ? 0 : row.treeRadiusM;
     const split = treeSplit(camera.position.x, camera.position.z, radius);
     split.forEach((s, i) => {
-      if (s.near > 0) { reserveTris += s.near * species[i].fullTris; reserveDraws += 1; }
-      if (s.far > 0) { reserveTris += s.far * species[i].crownTris; reserveDraws += 1; }
+      if (s.near > 0) { reserveTris += (s.near + s.lobes) * species[i].fullTris; reserveDraws += 1; }
+      if (s.far > 0) { reserveTris += (s.far + s.farLobes) * species[i].crownTris; reserveDraws += 1; }
     });
 
     if (options.interior) {

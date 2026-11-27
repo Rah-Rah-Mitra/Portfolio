@@ -1,3 +1,4 @@
+import { STYLE_ATTRIBUTE } from '../../../../lib/estate/illustration';
 import type { EstateTier } from '../../../../lib/estate/tiers';
 
 // Renderer readouts (plan §7.8): the host's data-estate-* attributes and the
@@ -34,6 +35,8 @@ export const READOUT_ATTRIBUTES = {
   band: 'data-estate-band',
   /** Downloads in flight plus a compile under way (core.ts progress), written as it changes, not per frame. */
   pending: 'data-estate-pending',
+  /** 'illustrated' while the illustration style is on (core.ts applyStyle): index.css draws the paper wash. */
+  style: STYLE_ATTRIBUTE,
 } as const;
 
 /** What a readout write puts on the host: attribute → value, null to remove. */

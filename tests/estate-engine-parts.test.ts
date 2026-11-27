@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ESTATE_SITE_IDS } from '../lib/estate/ids';
 import { LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../lib/estate/lod';
 import { parsePack, type EstatePack } from '../lib/estate/schema';
+import { TREE_LOBES_MAX, treeVariant } from '../lib/estate/treeVariant';
 import { createGlbLoader, parseGlb, readPayload } from '../components/workbench/estate/engine/loaders';
 import { DRAW_ORDER, FLAT_NORMAL_GUARDED, createMaterialKit, createStoreyUniforms } from '../components/workbench/estate/engine/materials';
 import { INK_TRIS_PER_SEGMENT } from '../components/workbench/estate/engine/levels';
@@ -74,7 +75,9 @@ describe('the estate shader patch', () => {
     expect(lit.fragmentShader).toContain('float estateInk = uToon > 0.5 ? 31.0 : 30.0;');
     expect(ink.fragmentShader).toContain('abs( vInkSlot - 30.0 ) < 0.5 ? ( uToon > 0.5 ? 31.0 : 30.0 ) : vInkSlot');
     // …while a lit surface in the edge slot (Plan's room marker) keeps its colour.
-    expect(lit.fragmentShader).toContain('vec4 estateColour = estatePalette( vEstateSlot );');
+    // (Its own slot, unless the illustration style swaps a roof: estate-illustration.test.ts.)
+    expect(lit.fragmentShader).toContain('float estateSlot = estateAccent ? uRoofSlot : vEstateSlot;');
+    expect(lit.fragmentShader).toContain('vec4 estateColour = estatePalette( estateSlot );');
     expect(ShaderLib.lambert.fragmentShader).toContain('#define LAMBERT');
     // One uniform object for the whole kit: a single write flips every material.
     const uniformsOf = (m: { userData: Record<string, unknown> }) => m.userData.estate as { uToon: { value: number }; uToonCuts: unknown };
@@ -312,10 +315,54 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     const nearTrees = scene.species.reduce((n, s) => n + s.partition.nearCount, 0);
     expect(nearTrees).toBeGreaterThan(0);
     expect(nearTrees).toBeLessThan(total);
-    for (const s of scene.species) {
-      expect((s.full!.object as InstancedMesh).count).toBe(s.partition.nearCount);
-      expect((s.crown!.object as InstancedMesh).count).toBe(s.partition.farCount);
-    }
+    // P5's variation: each draw holds its trees, then their lobes (lib/estate/treeVariant.ts, by species order),
+    // the far crowns theirs too, so a tree keeps its outline across the swap.
+    let lobed = 0;
+    scene.species.forEach((s, speciesIndex) => {
+      const full = s.full!.object as InstancedMesh;
+      const crown = s.crown!.object as InstancedMesh;
+      const near = Array.from(s.partition.near.subarray(0, s.partition.nearCount));
+      const lobes = near.reduce((n, i) => n + treeVariant(s.centres[2 * i], s.centres[2 * i + 1], speciesIndex).lobes, 0);
+      expect(s.nearLobes).toBe(lobes);
+      lobed += lobes;
+      const far = Array.from(s.partition.far.subarray(0, s.partition.farCount));
+      const farLobes = far.reduce((n, i) => n + treeVariant(s.centres[2 * i], s.centres[2 * i + 1], speciesIndex).lobes, 0);
+      expect(s.farLobes).toBe(farLobes);
+      expect(full.count).toBe(s.partition.nearCount + lobes);
+      expect(crown.count).toBe(s.partition.farCount + farLobes);
+      // Room for every lobe was made at decode, and booked in the part's bytes.
+      expect(full.instanceMatrix.count).toBe(s.count * (1 + TREE_LOBES_MAX));
+      expect(crown.instanceMatrix.count).toBe(s.count * (1 + TREE_LOBES_MAX));
+      expect(s.full!.bytes).toBeGreaterThanOrEqual(s.count * (1 + TREE_LOBES_MAX) * (64 + 4));
+      // The full tree and its far crown take the same varied matrix (the LOD swap changes only the mesh),
+      // the foot stays where the pack put it, and the partition still reads the pack's translation.
+      const fullM = full.instanceMatrix.array as Float32Array;
+      const bytes = full.geometry.getAttribute('_STOREY').array as Uint8Array;
+      for (let k = 0; k < near.length; k += 1) {
+        const i = near[k];
+        const v = treeVariant(s.centres[2 * i], s.centres[2 * i + 1], speciesIndex);
+        for (let e = 0; e < 16; e += 1) expect(s.crownSource![16 * i + e]).toBeCloseTo(s.fullSource![16 * i + e], 5);
+        // The near set carries the rim flag (_STOREY.w).
+        expect(Array.from(bytes.subarray(4 * k, 4 * k + 4))).toEqual([0, v.tone + 1, 0, 1]);
+        const m = fullM.subarray(16 * k, 16 * k + 16);
+        expect(Array.from(m)).toEqual(Array.from(s.fullSource!.subarray(16 * i, 16 * i + 16)));
+        // The foot (the bounding box's bottom centre, (0, −1, 0) in the quantised frame) stands on the pack's spot.
+        expect(m[12] - m[4]).toBeCloseTo(s.centres[2 * i], 3);
+        expect(m[14] - m[6]).toBeCloseTo(s.centres[2 * i + 1], 3);
+        // Height against width is the variant's aspect.
+        expect(Math.hypot(m[4], m[5], m[6]) / Math.hypot(m[0], m[1], m[2])).toBeCloseTo(v.aspect, 4);
+      }
+      for (let k = near.length; k < full.count; k += 1) expect(Array.from(bytes.subarray(4 * k + 2, 4 * k + 4))).toEqual([1, 1]);
+      const crownBytes = crown.geometry.getAttribute('_STOREY').array as Uint8Array;
+      for (let k = 0; k < crown.count; k += 1) {
+        expect(crownBytes[4 * k + 2]).toBe(k < far.length ? 0 : 1);
+        expect(crownBytes[4 * k + 3]).toBe(0);
+      }
+      // Only what is drawn goes up on a re-partition.
+      if (full.count > 0) expect(full.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 16 * full.count }]);
+      if (crown.count > 0) expect(crown.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 16 * crown.count }]);
+    });
+    expect(lobed).toBeGreaterThan(0);
     // A rewritten instanced set drops its sphere (three's sort depth), measured afresh at the next projection.
     for (const s of scene.species) (s.full!.object as InstancedMesh).computeBoundingSphere();
     scene.invalidateTrees();
@@ -327,7 +374,7 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     expect(scene.updateTrees(200, -200, 80)).toBe(true);
     const reserve = scene.reserve({ tris: 0, draws: 0 });
     const quadTris = scene.quadrants.reduce((n, q) => n + q.tris, 0);
-    const treeTris = scene.species.reduce((n, s) => n + s.partition.nearCount * s.fullTris + s.partition.farCount * s.crownTris, 0);
+    const treeTris = scene.species.reduce((n, s) => n + (s.partition.nearCount + s.nearLobes) * s.fullTris + (s.partition.farCount + s.farLobes) * s.crownTris, 0);
     expect(reserve.tris).toBe(2 + quadTris + treeTris);
     expect(reserve.draws).toBe(1 + scene.quadrants.length + scene.species.filter((s) => s.partition.nearCount > 0).length + scene.species.filter((s) => s.partition.farCount > 0).length);
     // The quadrants' triangles are pack.json's.

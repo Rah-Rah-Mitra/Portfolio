@@ -32,7 +32,7 @@ export interface EstateViewerSettings {
   readonly detail: EstateDetail;
   /** Façade edge lines and the massing's storey lines. */
   readonly edges: boolean;
-  /** Toon shading: three flat tones per palette colour, outlined (materials.ts). */
+  /** Toon shading, which is also the illustration style: flat pale bands, ink, green trees, accent roofs, a paper wash (materials.ts, core.ts applyStyle). */
   readonly toon: boolean;
   /** Flights, arcs, fades and climbs cut to their end; walking starts and stops at once. */
   readonly reduceMotion: boolean;

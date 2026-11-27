@@ -5,7 +5,7 @@ import {
   PALETTE_SIZE, buildPaletteTable, resolveSceneColours, type PaletteSceneKey, type TokenColours,
 } from '../../../../lib/estate/palette';
 
-// The one palette on the GPU (plan §7.3, decision C8): a 32×1 RGBA float
+// The one palette on the GPU (plan §7.3, decision C8): a 64×1 RGBA float
 // texture, slot i = palette.json's slot i, linear light, built once per engine
 // from the design tokens the shell resolved (options.colours). The scene's own
 // colours (background, fog, lights, grid) come from the same tokens. No colour
@@ -14,7 +14,7 @@ import {
 
 export interface EnginePalette {
   texture: DataTexture;
-  /** The table behind the texture: 32 × RGBA, linear. */
+  /** The table behind the texture: PALETTE_SIZE (64) × RGBA, linear. */
   table: Float32Array;
   scene: Record<PaletteSceneKey, Color>;
 }

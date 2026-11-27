@@ -5,6 +5,9 @@ import {
 } from 'three';
 import { PALETTE_SIZE, extraSlot } from '../../../../lib/estate/palette';
 import { MASK_OFF } from '../../../../lib/estate/storeys';
+import {
+  BAND_INNER_PX, BAND_OUTER_PX, GRID_FADE_END, GRID_FADE_START, INK_FULL_RATIO, TYPICAL_STOREY_M, glslFloat,
+} from '../../../../lib/estate/inkFade';
 import { ESTATE_LIGHT, toonBands } from '../../../../lib/estate/toon';
 import type { EnginePalette } from './palette';
 
@@ -24,7 +27,12 @@ import type { EnginePalette } from './palette';
 //                       it shares glass's programs. The front-face-only
 //                       opaque programs every other draw uses carry no
 //                       discard, so early depth testing is lost only there;
-//   uMassingLines float 1 px lines at the storey floors, massing only;
+//   uMassingLines float antialiased ink at the storey floors, massing only;
+//                       each pixel weighs it by the storey pitch it sees
+//                       (lib/estate/inkFade.ts): none at uInkPx, whole at
+//                       1.5 × uInkPx, so it fades in with distance;
+//   uInkPx       float  the reach's storey height in device pixels (shared,
+//                       with the toon uniforms);
 //   uToon        float  toon shading on (1) or off (0), one uniform object every
 //                       estate material shares, so one write flips the estate.
 //                       With it on, a Lambert surface's lit colour is snapped
@@ -99,6 +107,8 @@ export interface ToonUniforms {
   uToon: IUniform<number>;
   uToonCuts: IUniform<Vector2>;
   uToonLevels: IUniform<Vector2>;
+  /** Device pixels a storey spans at the ink reach: ink fades in from here (lib/estate/inkFade.ts). */
+  uInkPx: IUniform<number>;
 }
 
 interface EstateUniforms extends StoreyUniforms, ToonUniforms {
@@ -145,6 +155,7 @@ uniform float uPlanCut;
 uniform float uToon;
 uniform vec2 uToonCuts;
 uniform vec2 uToonLevels;
+uniform float uInkPx;
 flat varying float vEstateSlot;
 varying float vEstateY;
 vec4 estatePalette( float slot ) {
@@ -160,13 +171,13 @@ vec4 estateColour = estatePalette( abs( vEstateSlot - ${EDGE_SLOT} ) < 0.5 ? est
 vec4 diffuseColor = vec4( estateColour.rgb, opacity * estateColour.a );
 float estateSlope = fwidth( vEstateY );
 if ( uMassingLines > 0.5 && estateSlope > 1e-4 ) {
-  float estateHalf = 0.75 * estateSlope;
+  float estateFade = smoothstep( uInkPx, uInkPx * ${glslFloat(INK_FULL_RATIO)}, ${glslFloat(TYPICAL_STOREY_M)} / estateSlope );
   float estateHit = 0.0;
   for ( int i = 0; i < ${MASSING_LINES_MAX}; i ++ ) {
     if ( i >= uFflCount ) break;
-    estateHit = max( estateHit, step( abs( vEstateY - uFfl[ i ] ), estateHalf ) );
+    estateHit = max( estateHit, 1.0 - smoothstep( ${glslFloat(BAND_INNER_PX)}, ${glslFloat(BAND_OUTER_PX)}, abs( vEstateY - uFfl[ i ] ) / estateSlope ) );
   }
-  diffuseColor.rgb = mix( diffuseColor.rgb, estatePalette( estateInk ).rgb, estateHit );
+  diffuseColor.rgb = mix( diffuseColor.rgb, estatePalette( estateInk ).rgb, estateHit * estateFade );
 }
 #ifdef DOUBLE_SIDED
 if ( vEstateY > uPlanCut ) discard;
@@ -247,8 +258,10 @@ varying vec2 vGrid;
 varying float vDepth;
 float gridLine( vec2 p, float pitch ) {
   vec2 q = p / pitch;
-  vec2 d = abs( fract( q - 0.5 ) - 0.5 ) / max( fwidth( q ), vec2( 1e-6 ) );
-  return 1.0 - min( min( d.x, d.y ), 1.0 );
+  vec2 w = max( fwidth( q ), vec2( 1e-6 ) );
+  vec2 d = abs( fract( q - 0.5 ) - 0.5 ) / w;
+  float fade = 1.0 - smoothstep( ${glslFloat(GRID_FADE_START)}, ${glslFloat(GRID_FADE_END)}, max( w.x, w.y ) );
+  return ( 1.0 - min( min( d.x, d.y ), 1.0 ) ) * fade;
 }
 void main() {
   vec3 colour = mix( uBase, uMinor, gridLine( vGrid, 10.0 ) );
@@ -292,6 +305,8 @@ export interface MaterialKit {
   setFog(near: number, far: number): void;
   /** Toon shading on or off for every material of the kit; returns whether it changed. */
   setToon(on: boolean): boolean;
+  /** The storey height in device pixels at the ink reach (core.ts, per frame); returns whether it changed. */
+  setInkPx(px: number): boolean;
   /** The shared toon uniforms (tests read them). */
   readonly toon: ToonUniforms;
   dispose(): void;
@@ -336,6 +351,7 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
     uToon: { value: 0 },
     uToonCuts: { value: new Vector2(bands.cuts[0], bands.cuts[1]) },
     uToonLevels: { value: new Vector2(bands.levels[0], bands.levels[1]) },
+    uInkPx: { value: 8 },
   };
 
   const opaque = (storey: StoreyUniforms, ffl?: readonly number[]) => keep(tag(new MeshLambertMaterial({
@@ -438,6 +454,11 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
       grid.uniforms.uFogFar.value = far;
     },
     toon,
+    setInkPx(px: number) {
+      if (toon.uInkPx.value === px) return false;
+      toon.uInkPx.value = px;
+      return true;
+    },
     setToon(on: boolean) {
       const value = on ? 1 : 0;
       if (toon.uToon.value === value) return false;

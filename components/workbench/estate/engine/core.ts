@@ -2,6 +2,7 @@ import { Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { threeToEstate, type Vec3 } from '../../../../lib/estate/frames';
 import { ESTATE_SITE_IDS, type EstateSiteId } from '../../../../lib/estate/ids';
+import { TYPICAL_STOREY_M } from '../../../../lib/estate/inkFade';
 import { LOD_MASSING, modeVfov, sseScale } from '../../../../lib/estate/lod';
 import { EstateScheduler, type PlanContext } from '../../../../lib/estate/scheduler';
 import { ESTATE_SETTINGS_DEFAULTS, type EstateDetail, type EstateViewerSettings } from '../../../../lib/estate/settings';
@@ -69,7 +70,6 @@ const PROGRESS_INTERVAL_MS = 250;
 export const EDGE_MIN_STOREY_PX = 8;
 /** Toon shading's ink outlines reach a third farther: a storey 6 px tall is enough (at 4 the line work of windows merged into a dark mass). */
 export const TOON_EDGE_MIN_STOREY_PX = 6;
-const TYPICAL_STOREY_M = 2.8;
 const FADE_MS = 200;
 const PACK_RETRIES = 2;
 const PACK_BACKOFF_MS = 1000;
@@ -595,6 +595,9 @@ export class EstateCore {
     // Levels, then the planes and fog for this pose.
     const minStoreyPx = this.settings.toon ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX;
     const edgeReach = (TYPICAL_STOREY_M * k) / (minStoreyPx * this.pixelRatio);
+    // The shaders fade ink in from this storey height (lib/estate/inkFade.ts), so
+    // at edgeReach, where applyLevels switches it off, there is none left to pop.
+    kit.setInkPx(minStoreyPx * this.pixelRatio);
     if (scene.applyLevels(selector.level, edges, this.distances(levels), edgeReach, this.settings.edges) > 0 && this.ready) this.loop?.markChanged();
     // Plan holds its building at F; should detail selection still have it at
     // massing (F not yet in, or a starved budget), the box would cover the cut

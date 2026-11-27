@@ -311,7 +311,61 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        edge reach; a cut when halted, frames through `activity.tweens`), so its
        edge travels rather than popping; F's cost counts the ink's draw and two
        triangles a segment on buildings within that reach (as
-       `tests/estate-budget.test.ts` models it); three's flat-shading normal is guarded
+       `tests/estate-budget.test.ts` models it). **Aerial ink** (2026-11-28):
+       while the Edge lines are on, every building keeps thin outlines out to
+       the fog's end, on every tier — the tier's rule and toon decide only the
+       line work (`core.ts`: `edges` drives the detail reach, `settings.edges`
+       alone the outlines, so low and min without toon draw outlines and no
+       line work). At decode (`facadeParts(root, site.footprint)`,
+       `streaming.ts`) `lib/estate/outline.ts outlineMask` picks F's OUTLINE
+       segments: a wall's top (the highest level line where something on that
+       wall, lines within 0.6 m in plan and one direction, lies below and
+       nothing above — anywhere, so the hawker hall's eaves over its open
+       sides count), its base (the reverse, but only on the footprint ring
+       within 1 m), one of a parapet's two edges (of tops within 0.35 m, the
+       higher, then the one nearer the ring, where it covers 80 % of the
+       other), and at each footprint vertex the longest vertical run within
+       0.6 m. Since the slab blocks' LINES hold vertical edges only at the void
+       deck and the parapet, the runs also take F's own triangle corners
+       (`ink.ts cornerPieces` → `outline.ts verticalFeatureEdges`: vertical
+       edges at a footprint vertex where two faces meet at more than 30°, a
+       two-sided panel's front and back never counting, joined per storey so
+       the façade mask still hides them by band), appended to the outline
+       where the LINES draw less than 80 % of them: 3,309 pieces, 2,539 on
+       509–511; nothing drawn F does not hold. `inkData` puts the outline
+       first in the instance buffer (`FacadeParts.outline`: 7,484 over the 14,
+       of 72,547 LINES segments plus the pieces; pinned per building in
+       `tests/estate-engine-parts.test.ts` as a regression snapshot, the rules
+       themselves in `tests/estate-outline.test.ts`) and stores each outline
+       record's slot plus `INK_OUTLINE_SLOT` (the palette's size), which the
+       vertex shader takes off again: the flag travels with the segment, never
+       a per-material count. Beyond the detail reach `applyLevels` sets
+       `geometry.instanceCount` to the outline count — same mesh, draw and
+       program — (and draws no line work at a detail reach of 0, even on a box
+       holding the eye); outlines fade by `uInkOutlineReach`, the fog's end and
+       never short of the line work's reach × `OUTLINE_FULL_RATIO`, over that
+       ratio, and by `uInkOutlineFade`, the switch eased over `INK_RETREAT_MS`
+       (`core.ts outlineOn`: the reach stays put, so turning them off never
+       sweeps a front in from the horizon), and the line work as before, so
+       the switch happens where it already shows nothing. Classifying costs
+       2–15 ms an F file at decode (Node). Massing gets the same:
+       `massingParts` adds each mesh's feature edges (`ink.ts inkFromEdges`,
+       three's `EdgesGeometry` at 30°, measured in the stored frame, whose
+       scale is uniform in every v1.2 massing; 2,200 segments over the 14) as
+       an ink Mesh child (`MassingNode.ink`, `materials.massingInk` over the
+       massing's own uniforms, so it fades with the box), drawn with the
+       massing within the outline reach and uploaded with it in the same
+       ticket. Detail selection books it all (`levels.ts levelCosts(site,
+       INK_NONE | INK_OUTLINE | INK_ALL, out, counts)`,
+       `LevelWiring.setInkCounts(index, outline, massing, segments)` as F and
+       the massing attach; until F's counts are known F books the pack's
+       edges): the massing's draw plus two triangles an edge at every level
+       within the outline reach, F's outline beyond the detail reach, every
+       segment (the pieces included) within it. During a cross-fade the
+       massing's ink (alpha 1 − x) and F's outline (x) cross over where their
+       corners coincide, dipping to about 75 % at mid-fade: accepted. The min
+       tier's draws are the tight cap: the widest-lens proof's worst pose draws
+       59 of 60 (49 before), the floor itself, pinned in the test; three's flat-shading normal is guarded
        against a zero screen derivative, `materials.ts FLAT_NORMAL_GUARDED`:
        SwiftShader gave one at eye-level poses on a heading that is a multiple
        of 90°, `normalize(0)` is NaN and the face drew black, 17 % of the frame
@@ -360,7 +414,9 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        outgoing level stops being resident, as after a context reset, ends),
        and under `motionHalted()` (Reduce camera motion included) every swap is
        a cut; downloads through
-       `lib/estate/scheduler.ts` (≤ 4 at once, ≤ 1 geometry upload a frame,
+       `lib/estate/scheduler.ts` (≤ 4 at once, ≤ 1 upload ticket a frame — one
+       part with its children: the massing's ink, a few kilobytes, goes up
+       with its mesh —
        pre-gzipped files sniffed and inflated by `DecompressionStream`; a file
        whose bytes had all arrived when its want flapped off is decoded and
        kept, never fetched again — only an abort while the body is still being
@@ -744,13 +800,15 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   `scripts/estate/check.mjs`: poster, s0, f, d, i, w, nav, ground, and each site's
   interior, walk and nav file), checked by estate:check and
   `tests/estate-pack.test.ts`: the P5 real-data suites skip without them, so
-  the gate is what fails. The engine pins are a tripwire at measured + 5 %
-  (942,000 B for the engine chunk since P5, which measures 935,856 B with the
-  viewer settings, the ink quads, the illustration style, tree variation and
-  the LOD cross-fade; 278,000 B gzip for the Load click since P7, which
-  measures 277,554 B: no longer measured + 5 %, 446 B left, so the next engine
-  change must re-pin `engineGzip` with a reason, or trim, first); the plan's 950,000 /
-  307,200 B are the hard ceiling. The chunk the engine shares with its HUD is named
+  the gate is what fails. The engine pins are a tripwire at measured + 5 %,
+  re-pinned 2026-11-28 at the user's approval for the aerial outline ink and
+  the render-quality work before it (ink quads, LOD fades, toon, tree
+  variation): 296,000 B gzip for the Load click, which measures 281,862 B;
+  950,000 B for the engine chunk, the plan's ceiling itself (it measures
+  946,999 B, 3,001 B under it, and its + 5 % passes the cap), so
+  `engineMinified` has no re-pin left and must never be re-pinned again: the
+  next engine growth past 950,000 B must be trimmed or moved into a lazy
+  chunk; the plan's 950,000 / 307,200 B are the hard ceiling. The chunk the engine shares with its HUD is named
   `estate-shared-<hash>.js` in `vite.config.ts` (Rollup otherwise names it after
   whichever pure module it lists first), and the engine chunk is found by the
   module it holds, not by its facade, which Rollup drops once the bench chunk
@@ -1503,8 +1561,9 @@ then `npm run snapshot`.
   Load click downloads (engine and HUD chunks plus what they import that the page
   has not loaded) within `engineGzip`, because the consent label counts that
   cap. Both budgets were re-pinned in P4b and again in P5 (interiors, Walk and
-  the Walk HUD) at the measured size + 5%, and `engineGzip` alone in P7
-  (278,000); a re-pin also needs `npm run drawings` in the same commit
+  the Walk HUD) at the measured size + 5%, `engineGzip` alone in P7
+  (278,000), and both for the aerial ink (2026-11-28: `engineGzip` 296,000,
+  `engineMinified` 950,000, the ceiling, which cannot move again); a re-pin also needs `npm run drawings` in the same commit
   (`packBudgets.json` is one of the drawing generator's sources, so the drawing
   set's digest moves); a re-pin may move them but never above the plan's 307,200 B /
   950,000 B. The main cap is NOT re-pinnable: the main bundle is 506,606 B of

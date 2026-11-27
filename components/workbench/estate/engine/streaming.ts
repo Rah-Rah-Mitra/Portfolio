@@ -9,7 +9,7 @@ import {
   EstateScheduler, fetchPriority, planWants, streamCatalogue,
   type BuildingView, type PlanContext, type StreamCatalogue, type StreamClass, type StreamWant,
 } from '../../../../lib/estate/scheduler';
-import type { EstatePack } from '../../../../lib/estate/schema';
+import type { EstatePack, PackBuilding } from '../../../../lib/estate/schema';
 import { fetchBytes, isAbort, PackFetchError, parseGlb, readPayload, type Payload } from './loaders';
 import { detailParts, facadeParts, interiorParts, massingParts, siteParts, type DecodedParts, type Part } from './parts';
 
@@ -273,7 +273,7 @@ export class Streaming {
           if (!site) throw new Error(`${info.id}: an interior belongs to a site`);
           return interiorParts(gltf.scene, site.storeys);
         }
-        return decode(info, gltf.scene);
+        return decode(info, gltf.scene, site);
       }
     }
   }
@@ -301,8 +301,8 @@ export class Streaming {
   }
 }
 
-const decode = (info: FileInfo, scene: Group): DecodedParts => {
-  if (info.klass === 'f') return facadeParts(scene);
+const decode = (info: FileInfo, scene: Group, site: PackBuilding | null): DecodedParts => {
+  if (info.klass === 'f') return facadeParts(scene, site?.footprint);
   if (info.klass === 'd') return detailParts(scene);
   return info.stage === 'massing' ? massingParts(scene) : siteParts(scene);
 };

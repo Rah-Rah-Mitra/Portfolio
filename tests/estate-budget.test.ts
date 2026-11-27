@@ -17,12 +17,12 @@ import { FOV_RANGE } from '../lib/estate/settings';
 import { ESTATE_TIERS, ESTATE_TIER_TABLE, type EstateTier } from '../lib/estate/tiers';
 import { InteriorSystem, type InteriorScheduler } from '../components/workbench/estate/engine/interior';
 import {
-  EDGE_MIN_STOREY_PX, TOON_EDGE_MIN_STOREY_PX, edgeReachM, levelCosts, type LevelCosts,
+  EDGE_MIN_STOREY_PX, INK_ALL, INK_NONE, INK_OUTLINE, TOON_EDGE_MIN_STOREY_PX, edgeReachM, levelCosts, type InkCounts, type LevelCosts,
 } from '../components/workbench/estate/engine/levels';
 import { createGlbLoader, parseGlb, readPayload } from '../components/workbench/estate/engine/loaders';
 import { createMaterialKit } from '../components/workbench/estate/engine/materials';
 import { createPalette } from '../components/workbench/estate/engine/palette';
-import { interiorParts, siteParts } from '../components/workbench/estate/engine/parts';
+import { facadeParts, interiorParts, massingParts, siteParts } from '../components/workbench/estate/engine/parts';
 import { EstateScene } from '../components/workbench/estate/engine/scene';
 import { createTreePartition, partitionTrees } from '../components/workbench/estate/engine/trees';
 import { treeVariant } from '../lib/estate/treeVariant';
@@ -111,9 +111,32 @@ const STEP_M = 20;
  *    near lobes within the high tier's 80 m, 7,776, and the far set's,
  *    8,484); draws unchanged. Was S1 37,929 / 24, S2 672,817 / 34 and S3
  *    672,135 / 60.
+ *  - Aerial ink (2026-11-28, same pack): beyond the detail reach F books its
+ *    outline segments alone (lib/estate/outline.ts: 4,643 over the 14
+ *    façades, two triangles each, in F's one ink draw), and every massing
+ *    within the outline reach (the fog's end: every building here) its
+ *    feature edges (2,200 segments over the 14, one draw each). S1 (stage 0,
+ *    every visible building at massing, edges on): +4,400 triangles, every
+ *    massing edge, and +14 draws, so 51,677 / 38. S2 (every visible building
+ *    at F): the 4 buildings beyond the ink's reach book their outline, 1,848
+ *    segments, +3,696 triangles, and get their ink draw back, +4, so
+ *    685,861 / 38. S3 unchanged (at street level every visible building is
+ *    within the reach, and none at massing). Was S1 47,277 / 24 and S2
+ *    682,165 / 34.
+ *  - Aerial ink review (2026-11-28, same pack): the outline now takes F's
+ *    triangle corners its LINES lack (ink.ts cornerPieces: 3,309 pieces over
+ *    the 14, 2,539 of them on the slab blocks 509–511), the roof's eaves
+ *    wherever they stand (the hawker hall's) and one line of a parapet's two
+ *    edges: 7,484 outline segments over the 14 (was 4,643), and F's ink
+ *    within the reach is the pack's edges plus those pieces. S1 unchanged
+ *    (stage 0 draws no F). S2 +6,006 (3,003 more segments booked: the pieces
+ *    on the buildings within the reach, the larger outline beyond it), so
+ *    691,867 / 38. S3 +4,554 (the pieces on the visible buildings, all
+ *    within the reach), so 692,949 / 60. Draws unchanged. Was S2 685,861 / 38
+ *    and S3 688,395 / 60.
  */
 const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readonly [number, number]>>>> = {
-  'pack.4a3c0883.json': { S1: [47_277, 24], S2: [682_165, 34], S3: [688_395, 60] },
+  'pack.4a3c0883.json': { S1: [51_677, 38], S2: [691_867, 38], S3: [692_949, 60] },
 };
 
 /**
@@ -152,10 +175,25 @@ const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readon
  *    the min tier's 15 m: far lobes only) and S5 +15,204 (61 near, 6,588, and
  *    far, 8,616); draws unchanged. Was S4 875,555 / 46, S4-min 295,749 / 27
  *    and S5 818,663 / 54.
+ *  - Aerial ink (2026-11-28, same pack; see PINNED): unchanged. At S4's and
+ *    S5's eye level (high tier) every visible building is within the ink's
+ *    reach, so it books every segment as before, and none is at massing;
+ *    S4-min draws no edges (the min tier's rule, without toon).
+ *  - Aerial ink review (2026-11-28, same pack; see PINNED): S4 and S5 +6,618
+ *    each, the 3,309 corner pieces (every building visible from inside,
+ *    within the reach), so 898,529 / 46 and 840,485 / 54. S4-min: the outlines
+ *    now draw on every tier while the Edge lines are on (the tier's rule and
+ *    toon decide only the line work), so the min tier books every building's
+ *    outline and every massing's edges. In the two headings that stood
+ *    nearest its 300,000 cap (297,013 and 294,815) the selection gives up F
+ *    on one building (BLK 501, BLK 512) for massing with its ink, so the
+ *    worst triangles are now another heading's, 275,604 (its 270,510 plus
+ *    the outlines), and the worst draws 41, with every massing inked (+14).
+ *    Was S4 891,911 / 46, S4-min 297,013 / 27 and S5 833,867 / 54.
  */
 type InsideId = 'S4' | 'S4-min' | 'S5';
 const PINNED_INSIDE: Readonly<Record<string, Readonly<Record<InsideId, readonly [number, number]>>>> = {
-  'pack.4a3c0883.json': { S4: [891_911, 46], 'S4-min': [297_013, 27], S5: [833_867, 54] },
+  'pack.4a3c0883.json': { S4: [898_529, 46], 'S4-min': [275_604, 41], S5: [840_485, 54] },
 };
 
 /** `lobes`: each tree's lobe count (lib/estate/treeVariant.ts; scene.ts draws them in the near or far draw, after the trees). */
@@ -166,9 +204,15 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
   const species: SpeciesCost[] = [];
   const spheres: Sphere[] = [];
   const quadrants: Array<{ sphere: Sphere; tris: number }> = [];
-  /** Per building: costs without the façade ink, and with it (levels.ts LevelWiring keeps the same two). */
+  /**
+   * Per building: costs without the ink, with the outlines only (beyond the
+   * detail reach), and with every segment (levels.ts LevelWiring keeps the same
+   * three), on the outline counts the engine itself finds in the decoded files.
+   */
   let plainCosts: LevelCosts[] = [];
+  let outlinedCosts: LevelCosts[] = [];
   let edgedCosts: LevelCosts[] = [];
+  const inkCounts: InkCounts[] = [];
 
   beforeAll(async () => {
     pack = parsePack(JSON.parse(readFileSync(join(packDir, packFile as string), 'utf8')));
@@ -199,8 +243,18 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       const centre = new Vector3(...estateToThree([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]));
       quadrants.push({ sphere: new Sphere(centre, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2), tris: q.tris });
     }
-    plainCosts = pack.sites.map((b) => levelCosts(b, false));
-    edgedCosts = pack.sites.map((b) => levelCosts(b, true));
+    // The ink counts as the engine finds them: F's outline (decoded with its footprint, as streaming.ts
+    // does) and the massing's feature edges.
+    const massingPayload = await readPayload(new Uint8Array(readFileSync(join(packDir, pack.massing!.path))), pack.massing!.path);
+    const massing = massingParts((await parseGlb(createGlbLoader(), massingPayload.bytes)).scene);
+    for (const b of pack.sites) {
+      const fPayload = await readPayload(new Uint8Array(readFileSync(join(packDir, b.facade!.path))), b.facade!.path);
+      const f = facadeParts((await parseGlb(createGlbLoader(), fPayload.bytes)).scene, b.footprint);
+      inkCounts.push({ outline: f.outline, massing: massing.bySite.get(b.id)?.inkSegments ?? 0, segments: f.segments });
+    }
+    plainCosts = pack.sites.map((b, i) => levelCosts(b, INK_NONE, undefined, inkCounts[i]));
+    outlinedCosts = pack.sites.map((b, i) => levelCosts(b, INK_OUTLINE, undefined, inkCounts[i]));
+    edgedCosts = pack.sites.map((b, i) => levelCosts(b, INK_ALL, undefined, inkCounts[i]));
   }, 60_000);
 
   // ---- one pose ----------------------------------------------------------------------
@@ -257,6 +311,19 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
        * Infinity books it on every building, an upper bound.
        */
       inkReach?: number;
+      /**
+       * Metres within which the outlines book (F's beyond inkReach, the
+       * massing's at every level). The engine's is the fog's end, at least
+       * 600 m (Walk) and 800 m past the orbit target elsewhere, beyond every
+       * building of the 400 m estate from any pose here: default Infinity.
+       */
+      outlineReach?: number;
+      /**
+       * The visitor's Edge lines switch (default on): off books no ink at all.
+       * On, the outlines book on every tier (core.ts), the line work only where
+       * the tier (or toon) draws it.
+       */
+      outlines?: boolean;
       /** The active interior's reserve (InteriorSystem.reserveTris/-Draws) and the building the camera is inside (held at F). */
       interior?: { tris: number; draws: number; inside: number };
       /**
@@ -305,12 +372,15 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     }
     const eye = [camera.position.x, -camera.position.z, camera.position.y];
     const k = sseScale(Math.floor(Math.sqrt(row.pixelCap / STAGE_ASPECT)), vfov);
-    // The ink, as the engine books it: while the tier (or toon) draws edges, on
-    // the buildings within the ink's reach.
+    // The ink, as the engine books it: every segment while the tier (or toon)
+    // draws the line work, on the buildings within its reach; beyond it (and on
+    // every tier) the outlines, within theirs, while the Edge lines are on.
     const inked = options.edges === true || row.edges;
-    const reach = options.inkReach ?? edgeReachM(k, options.edges ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX, 1);
+    const reach = inked ? options.inkReach ?? edgeReachM(k, options.edges ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX, 1) : 0;
     const distances = pack.sites.map((b) => pointBoxDistance(eye, b.bounds[0], b.bounds[1]));
-    const tierCosts = pack.sites.map((_, i) => (inked && distances[i] <= reach ? edgedCosts[i] : plainCosts[i]));
+    const outlineReach = options.outlines === false ? 0 : options.outlineReach ?? Infinity;
+    const tierCosts = pack.sites.map((_, i) => (reach > 0 && distances[i] <= reach ? edgedCosts[i]
+      : outlineReach > 0 && distances[i] <= outlineReach ? outlinedCosts[i] : plainCosts[i]));
     if (options.force !== undefined) {
       let tris = reserveTris;
       let draws = reserveDraws;
@@ -407,10 +477,15 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
   // them at massing plus the reserve) is what could pass a cap: every height
   // and tier at the widest lens with the lines' draws counted, on a 40 m grid.
   // The ink is booked on every building at any distance (inkReach Infinity), an
-  // upper bound on what the engine books (only within the reach).
+  // upper bound on what the engine books (only within the reach). The tight
+  // one is the min tier's draws: with the aerial ink every visible massing
+  // books its feature edges' draw too, so the worst pose here draws 59 of 60
+  // (it was 49 before it; measured 2026-11-28), the floor itself, 14
+  // buildings at massing with their ink plus the reserve.
   it('keeps the widest first-person lens, outlined on every tier (toon), inside each tier’s caps', () => {
     let poses = 0;
     const failures: string[] = [];
+    let minDraws = 0;
     for (const tier of ESTATE_TIERS) {
       const row = ESTATE_TIER_TABLE[tier];
       for (let gx = 0; gx <= 400; gx += 2 * STEP_M) {
@@ -419,6 +494,7 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
             for (let a = 0; a < HEADINGS; a += 1) {
               const r = pose(gx, gy, h, (a * 2 * Math.PI) / HEADINGS, PITCH_DEG[h], tier, { fov: FOV_RANGE.max, edges: true, inkReach: Infinity });
               poses += 1;
+              if (tier === 'min') minDraws = Math.max(minDraws, r.draws);
               if ((r.overBudget || r.tris > row.maxTris || r.draws > row.maxDraws) && failures.length < 10) {
                 failures.push(`${tier} (${gx}, ${gy}, ${h}) heading ${a * 45}°: ${r.tris} tris, ${r.draws} draws (caps ${row.maxTris}, ${row.maxDraws})`);
               }
@@ -429,6 +505,13 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     }
     expect(poses).toBe(121 * 5 * 8 * 4);
     expect(failures).toEqual([]);
+    // The tight margin, pinned so anything that erodes it shows here first: the
+    // min tier's worst draws. Its floor is every visible building at massing,
+    // and with the aerial ink each massing draws its feature edges too (one draw
+    // more a building, 14 in all, which detail selection cannot shed: massing is
+    // where it stops). Measured 2026-11-28; one more reserve draw or visible
+    // massing at 90° and the floor itself passes the 60-draw cap.
+    expect(minDraws).toBe(59);
   }, 120_000);
 
   // P6's cross-fades draw a building's outgoing level beside its new one for

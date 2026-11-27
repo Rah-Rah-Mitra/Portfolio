@@ -8,16 +8,21 @@ import type { EstateNav } from '../../../../lib/estate/nav';
 import type { GpuRole } from '../../../../lib/estate/scheduler';
 import type { PackStorey } from '../../../../lib/estate/schema';
 import { BAND_CAPACITY } from '../../../../lib/estate/storeys';
+import type { PlanPoint } from '../../../../lib/estate/outline';
+import { extraSlot } from '../../../../lib/estate/palette';
 import { TREE_LOBES_MAX } from '../../../../lib/estate/treeVariant';
 import type { WalkFile } from '../../../../lib/estate/walk';
-import { inkFromLines } from './ink';
+import { inkCounts, inkFromEdges, inkFromLines } from './ink';
 
 // What a decoded pack GLB holds, as the engine draws it: one Part per geometry
 // (the scheduler's upload unit, plan §7.6 "≤ 1 geometry per frame"), with its
 // GPU bytes and eviction role. The node structure is the pack's
 // (docs/portfolio/estate-pack.md "What the files hold"):
 //  - s0/massing: one Mesh per site id, block-local, the node TRS carrying the
-//    quantisation (one part each, role massing);
+//    quantisation (one part each, role massing), its feature edges' ink
+//    (ink.ts inkFromEdges) a child of the mesh and of its part, uploaded with
+//    it in the same ticket (a few kilobytes), so stage 0 waits for no more
+//    uploads than before;
 //  - s0/site: quadrant_<qx>_<qy> Meshes (estate frame), tree_<species> and
 //    crown_<species> InstancedMeshes (role site, but full trees are role trees:
 //    the one thing eviction may take from stage 0, falling back to crowns);
@@ -41,19 +46,30 @@ export type DrawObject = Mesh | InstancedMesh;
 
 export interface Part {
   object: DrawObject;
+  /** Drawn with `object` (its scene-graph children) and uploaded with it in the same ticket, their bytes in `bytes`: the massing's ink. */
+  children?: DrawObject[];
   role: GpuRole;
-  /** GPU bytes: vertex attributes, index and instance buffers (§7.7). */
+  /** GPU bytes: vertex attributes, index and instance buffers (§7.7), the children's included. */
   bytes: number;
   /** Set when the geometry is on the GPU (uploaded through the scheduler's ticket). */
   uploaded: boolean;
 }
 
-export interface MassingNode { node: Object3D; parts: Part[] }
+/**
+ * One site's massing: `parts` its meshes (the scheduler uploads and evicts
+ * them), `ink` their feature edges (ink.ts inkFromEdges; each the child of its
+ * mesh and in its part's `children`) and `inkSegments` their count.
+ */
+export interface MassingNode { node: Object3D; parts: Part[]; ink: DrawObject[]; inkSegments: number }
 export interface MassingParts { kind: 'massing'; parts: Part[]; bySite: Map<string, MassingNode> }
 export interface SiteSpecies { name: string; full: Part | null; crown: Part | null }
 export interface SiteParts { kind: 'site'; parts: Part[]; quadrants: Part[]; species: SiteSpecies[] }
-/** `edges` are the façade's ink (ink.ts), converted from the file's LINES primitive. */
-export interface FacadeParts { kind: 'facade'; parts: Part[]; node: Object3D; meshes: Part[]; edges: Part[] }
+/**
+ * `edges` are the façade's ink (ink.ts), converted from the file's LINES
+ * primitive; `segments` counts their segments and `outline` the first of them
+ * that are the building's outline (lib/estate/outline.ts; 0 without a footprint).
+ */
+export interface FacadeParts { kind: 'facade'; parts: Part[]; node: Object3D; meshes: Part[]; edges: Part[]; segments: number; outline: number }
 export interface DetailParts { kind: 'detail'; parts: Part[] }
 
 /**
@@ -162,13 +178,23 @@ export const massingParts = (root: Object3D): MassingParts => {
   // One node per site id, directly under the scene root: the Mesh itself when
   // the site's massing is one primitive, else a Group named by the id. The node
   // keeps its TRS (the quantisation), so it is the node that moves.
+  // Each mesh's feature edges become ink beside it (after it in upload order).
   const bySite = new Map<string, MassingNode>();
   const parts: Part[] = [];
+  const edgeSlot = extraSlot('edge');
   for (const node of [...root.children]) {
-    const nodeParts = drawables(node).map((object) => part(object, 'massing'));
-    if (nodeParts.length === 0) continue;
+    const meshes = drawables(node);
+    if (meshes.length === 0) continue;
+    const inks = meshes.map((mesh) => inkFromEdges(mesh as Mesh, edgeSlot));
+    const nodeParts = meshes.map((object, i): Part => {
+      const p = part(object, 'massing');
+      p.children = [inks[i]];
+      p.bytes += gpuBytes(inks[i]);
+      return p;
+    });
+    const inkSegments = inks.reduce((sum, ink) => sum + inkCounts(ink.geometry).segments, 0);
     parts.push(...nodeParts);
-    if (!bySite.has(node.name)) bySite.set(node.name, { node, parts: nodeParts });
+    if (!bySite.has(node.name)) bySite.set(node.name, { node, parts: nodeParts, ink: inks, inkSegments });
   }
   return { kind: 'massing', parts, bySite };
 };
@@ -225,20 +251,38 @@ export const siteParts = (root: Object3D): SiteParts => {
   return { kind: 'site', parts: [...quadrants, ...crowns, ...full], quadrants, species: [...speciesByName.values()] };
 };
 
-export const facadeParts = (root: Object3D): FacadeParts => {
+/**
+ * An F file's parts. With the building's `footprint` (pack.json, block-local),
+ * the ink's outline segments go first (ink.ts inkFromLines, lib/estate/outline.ts),
+ * with the corner pieces of F's own triangles its LINES lack, so `segments` may
+ * exceed the pack's facade.edges by them.
+ */
+export const facadeParts = (root: Object3D, footprint?: readonly PlanPoint[]): FacadeParts => {
   const node = root.getObjectByName('facade') ?? root;
   const meshes: Part[] = [];
   const edges: Part[] = [];
   const lines: LineSegments[] = [];
   node.traverse((o) => { if (isLines(o)) lines.push(o); });
+  // F's triangle meshes, whose feature edges give the corners the LINES lack (ink.ts cornerPieces).
+  const triangles: Mesh[] = [];
+  node.traverse((o) => { if ((o as Mesh).isMesh && !isLines(o)) triangles.push(o as Mesh); });
   // The ink replaces each LINES primitive before the parts are counted, so its
-  // GPU bytes (16 a segment, the quad) are what the scheduler books.
-  const ink = new Set<Object3D>(lines.map(inkFromLines));
+  // GPU bytes (16 a segment, the quad) are what the scheduler books. The corner
+  // pieces go with the first (every v1.2 F file has one), so none is drawn twice.
+  const inks = lines.map((l, i) => inkFromLines(l, footprint, i === 0 ? triangles : []));
+  const ink = new Set<Object3D>(inks);
+  let segments = 0;
+  let outline = 0;
+  for (const mesh of inks) {
+    const counts = inkCounts(mesh.geometry);
+    segments += counts.segments;
+    outline += counts.outline;
+  }
   for (const object of drawables(node)) {
     if (ink.has(object)) edges.push(part(object, 'f'));
     else meshes.push(part(object, 'f'));
   }
-  return { kind: 'facade', parts: [...meshes, ...edges], node, meshes, edges };
+  return { kind: 'facade', parts: [...meshes, ...edges], node, meshes, edges, segments, outline };
 };
 
 export const detailParts = (root: Object3D): DetailParts => ({

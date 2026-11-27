@@ -2,12 +2,13 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DoubleSide, FrontSide, ShaderLib, type InstancedBufferGeometry, type InstancedMesh, type Mesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
+  DoubleSide, FrontSide, ShaderLib, type InstancedBufferGeometry, type InstancedMesh, type Mesh, type ShaderMaterial, type WebGLProgramParametersWithUniforms,
+  type WebGLRenderer,
 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ESTATE_SITE_IDS } from '../lib/estate/ids';
 import { FADE_DETAIL, FADE_DOWN, FADE_NONE, FADE_UP, LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../lib/estate/lod';
-import { parsePack, type EstatePack } from '../lib/estate/schema';
+import { parsePack, type EstatePack, type PackBuilding } from '../lib/estate/schema';
 import { TREE_LOBES_MAX, treeVariant } from '../lib/estate/treeVariant';
 import { createGlbLoader, parseGlb, readPayload } from '../components/workbench/estate/engine/loaders';
 import {
@@ -15,10 +16,10 @@ import {
   setFade, setFadeSides, setPlanSides, setSides,
 } from '../components/workbench/estate/engine/materials';
 import { INK_TRIS_PER_SEGMENT } from '../components/workbench/estate/engine/levels';
-import { INK_WOBBLE_MAX_PX } from '../components/workbench/estate/engine/ink';
+import { INK_OUTLINE_SLOT, INK_WOBBLE_MAX_PX } from '../components/workbench/estate/engine/ink';
 import { createPalette } from '../components/workbench/estate/engine/palette';
 import {
-  detailParts, facadeParts, massingParts, siteParts, type DecodedParts,
+  detailParts, facadeParts, gpuBytes, massingParts, siteParts, type DecodedParts,
 } from '../components/workbench/estate/engine/parts';
 import { EstateScene } from '../components/workbench/estate/engine/scene';
 import { fileIndex } from '../components/workbench/estate/engine/streaming';
@@ -239,13 +240,14 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
   const decoded = new Map<string, DecodedParts>();
   const loader = createGlbLoader();
 
-  const decode = async (path: string, kind: 'massing' | 'site' | 'f' | 'd'): Promise<DecodedParts> => {
+  const decode = async (path: string, kind: 'massing' | 'site' | 'f' | 'd', footprint?: PackBuilding['footprint']): Promise<DecodedParts> => {
     const payload = await readPayload(new Uint8Array(readFileSync(join(packDir, path))), path);
     expect(payload.kind).toBe('gltf');
     const gltf = await parseGlb(loader, payload.bytes);
+    // F as streaming.ts decodes it: with the building's footprint, so its outline goes first.
     const parts = kind === 'massing' ? massingParts(gltf.scene)
       : kind === 'site' ? siteParts(gltf.scene)
-        : kind === 'f' ? facadeParts(gltf.scene) : detailParts(gltf.scene);
+        : kind === 'f' ? facadeParts(gltf.scene, footprint) : detailParts(gltf.scene);
     decoded.set(path, parts);
     return parts;
   };
@@ -255,7 +257,7 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     await decode(pack.massing!.path, 'massing');
     await decode(pack.site!.file.path, 'site');
     for (const site of pack.sites) {
-      if (site.facade) await decode(site.facade.path, 'f');
+      if (site.facade) await decode(site.facade.path, 'f', site.footprint);
       if (site.detail) await decode(site.detail.path, 'd');
     }
   }, 60_000);
@@ -274,6 +276,16 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     if (massing?.kind !== 'massing') return;
     expect([...massing.bySite.keys()].sort()).toEqual([...ESTATE_SITE_IDS].sort());
     expect(massing.parts).toHaveLength(pack.massing!.prims);
+    // Each mesh's feature edges' ink (ink.ts inkFromEdges): its child, uploaded with its part (bytes counted there).
+    for (const node of massing.bySite.values()) {
+      expect(node.ink).toHaveLength(node.parts.length);
+      expect(node.inkSegments).toBeGreaterThan(0);
+      node.parts.forEach((p, i) => {
+        expect(node.ink[i].parent).toBe(p.object);
+        expect(p.children).toEqual([node.ink[i]]);
+        expect(p.bytes).toBe(gpuBytes(p.object) + gpuBytes(node.ink[i]));
+      });
+    }
     const site = decoded.get(pack.site!.file.path);
     if (site?.kind !== 'site') throw new Error('site file did not decode as the site');
     expect(site.quadrants).toHaveLength(pack.site!.quadrants.length);
@@ -288,6 +300,52 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     expect(site.parts).toHaveLength(pack.site!.file.prims);
   });
 
+  // Aerial ink: each façade's outline (lib/estate/outline.ts, decoded with its footprint), the corner
+  // pieces its triangles add (ink.ts cornerPieces) and each massing's feature edges (ink.ts
+  // inkFromEdges), on the committed v1.2 pack. A REGRESSION SNAPSHOT of the classifier's output, not a
+  // proof of what is a corner (tests/estate-outline.test.ts holds the rules on synthetic buildings):
+  // a re-pack or a rule change moves it, and detail selection books it (levels.ts) and the caps
+  // proof counts it. The slab blocks (509–511) take most of the pieces, a storey each at every
+  // footprint vertex, since their LINES draw the corners only at the void deck and the parapet; the
+  // car park's and the hawker centre's footprints are their sites' boxes, so the hall's outline is its
+  // eaves and the car park's its box's corners and its tops.
+  const OUTLINES: Record<string, [outline: number, massingEdges: number, cornerPieces: number]> = {
+    BLK_501: [334, 78, 31], BLK_502: [332, 78, 31], BLK_503: [410, 84, 57], BLK_504: [407, 84, 57], BLK_505: [455, 84, 63],
+    BLK_506: [400, 78, 36], BLK_507: [674, 194, 165], BLK_508: [675, 194, 165], BLK_509: [1056, 252, 901], BLK_510: [908, 212, 776],
+    BLK_511: [991, 230, 862], BLK_512: [502, 160, 134], MSCP_513: [198, 460, 28], NC_514: [142, 12, 3],
+  };
+
+  it('pins each façade’s outline and corner pieces and each massing’s feature edges, the outline a small share of F’s ink', () => {
+    const massing = decoded.get(pack.massing!.path);
+    if (massing?.kind !== 'massing') throw new Error('massing');
+    const got: Record<string, [number, number, number]> = {};
+    for (const s of pack.sites) {
+      const f = decoded.get(s.facade!.path);
+      if (f?.kind !== 'facade') throw new Error(`${s.id} façade`);
+      got[s.id] = [f.outline, massing.bySite.get(s.id)!.inkSegments, f.segments - s.facade!.edges];
+      // The pieces are all outline: the line work is the pack's, every segment of it.
+      expect(f.segments - s.facade!.edges).toBeLessThanOrEqual(f.outline);
+      // Each record says whether it is outline (its slot plus INK_OUTLINE_SLOT): the first `outline` are.
+      const slot = f.edges[0].object.geometry.getAttribute('inkSlot');
+      for (let i = 0; i < f.segments; i += 1) expect(slot.getX(i) >= INK_OUTLINE_SLOT).toBe(i < f.outline);
+    }
+    expect(got).toEqual(OUTLINES);
+    const outline = Object.values(got).reduce((n, [o]) => n + o, 0);
+    const all = pack.sites.reduce((n, s) => n + s.facade!.edges, 0);
+    expect(outline).toBe(7_484);
+    expect(outline / all).toBeLessThan(0.11);
+    // The massing's quantisation scale is uniform (the feature-edge angle is measured in its stored frame).
+    for (const node of massing.bySite.values()) {
+      for (const p of node.parts) {
+        p.object.updateWorldMatrix(true, false);
+        const e = p.object.matrixWorld.elements;
+        const sx = Math.hypot(e[0], e[1], e[2]);
+        expect(Math.hypot(e[4], e[5], e[6])).toBeCloseTo(sx, 6);
+        expect(Math.hypot(e[8], e[9], e[10])).toBeCloseTo(sx, 6);
+      }
+    }
+  });
+
   it('gives each façade its node, triangle meshes and one edge part, and each detail file one part per batch', () => {
     for (const s of pack.sites) {
       const f = decoded.get(s.facade!.path);
@@ -299,11 +357,13 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
       for (const p of f.edges) {
         const g = p.object.geometry as InstancedBufferGeometry;
         expect(g.isInstancedBufferGeometry).toBe(true);
-        expect(g.instanceCount).toBe(s.facade!.edges);
+        // Every LINES segment, and the corner pieces its triangles add (the aerial ink's outline).
+        expect(g.instanceCount).toBe(f.segments);
+        expect(f.segments).toBeGreaterThanOrEqual(s.facade!.edges);
         expect(g.index!.count).toBe(3 * INK_TRIS_PER_SEGMENT);
         expect(p.object.parent).toBe(f.node);
         // 16 bytes a segment (the pack's 16-bit ends, storey, slot) plus the quad.
-        expect(p.bytes).toBe(16 * s.facade!.edges + 4 * 3 * 4 + 6 * 2);
+        expect(p.bytes).toBe(16 * f.segments + 4 * 3 * 4 + 6 * 2);
         expect(g.boundingSphere!.radius).toBeGreaterThan(0);
       }
       expect(f.node.getObjectsByProperty('isLineSegments', true)).toHaveLength(0);
@@ -466,6 +526,41 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     // Same levels again: no swaps.
     expect(scene.applyLevels(levels, true, near, 100)).toBe(0);
     expect(blk.facade!.edges.every((p) => visible(p.object))).toBe(true);
+    const inkCount = () => (blk.facade!.edges[0].object.geometry as InstancedBufferGeometry).instanceCount;
+    expect(inkCount()).toBe(blk.facade!.segments);
+
+    // Aerial ink: beyond the detail reach, within the outlines' (the fog's end), F draws its outline
+    // alone — the same mesh, its instance count cut to the outline run at the buffer's head — and the
+    // massing its feature edges.
+    const far = new Float64Array(14).fill(500);
+    scene.applyLevels(levels, true, far, 100, true, 100, null, 1000);
+    expect(blk.facade!.outline).toBeGreaterThan(0);
+    expect(blk.facade!.edges.every((p) => visible(p.object))).toBe(true);
+    expect(inkCount()).toBe(blk.facade!.outline);
+    expect(blk.materials.facade.polygonOffset).toBe(true);
+    expect(third.massing!.ink.every(visible)).toBe(true);
+    expect(third.massing!.ink.every((o) => o.material === third.materials.massingInk && o.renderOrder === DRAW_ORDER.ink)).toBe(true);
+    // Every massing edge is an outline, by its record's slot.
+    const massingSlot = third.massing!.ink[0].geometry.getAttribute('inkSlot');
+    expect(massingSlot.getX(0)).toBeGreaterThanOrEqual(INK_OUTLINE_SLOT);
+    // The massing ink reads the massing's own uFade (it fades with the box), F's ink F's.
+    expect((third.materials.massingInk as ShaderMaterial).uniforms.uFade).toBe(third.massingUniforms.uFade);
+    expect((third.materials.ink as ShaderMaterial).uniforms.uFade).toBe(third.storey.uFade);
+    // Past the outlines' reach too: no ink at all.
+    scene.applyLevels(levels, true, far, 100, true, 100, null, 400);
+    expect(blk.facade!.edges.some((p) => visible(p.object))).toBe(false);
+    expect(third.massing!.ink.some(visible)).toBe(false);
+    // Edges off: none either, wherever the reaches stand.
+    scene.applyLevels(levels, false, far, 100, true, 100, null, 1000);
+    expect(blk.facade!.edges.some((p) => visible(p.object))).toBe(false);
+    expect(third.massing!.ink.some(visible)).toBe(false);
+    // Back within the detail reach: every segment again.
+    scene.applyLevels(levels, true, near, 100, true, 100, null, 1000);
+    expect(inkCount()).toBe(blk.facade!.segments);
+    // A detail reach of 0 (a tier without line work) draws the outline alone, even where the box holds the eye.
+    scene.applyLevels(levels, true, new Float64Array(14), 100, true, 0, null, 1000);
+    expect(inkCount()).toBe(blk.facade!.outline);
+    scene.applyLevels(levels, true, near, 100, true, 100, null, 1000);
 
     // Trees: within 80 m of the estate centre full, the rest crowns.
     scene.invalidateTrees();

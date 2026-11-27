@@ -19,10 +19,15 @@ import type { EstateTierRow } from '../../../../lib/estate/tiers';
 //  - buildingViews() feeds both planWants (what to download) and setViews (what
 //    eviction may take).
 // Per-level costs come from pack.json: triangles drawn and draw calls at
-// massing, F and D, with F's ink (its draw and two triangles a segment, ink.ts)
-// counted only where it draws: while `edges`, on a building within the ink's
-// reach (scene.ts applyLevels draws it on exactly those). Allocation happens
-// once, in the constructor.
+// massing, F and D, with the ink (its draw and two triangles a segment, ink.ts)
+// counted only where it draws, while `edges`: on a building within the detail
+// reach (inkReach) every F segment; beyond it, within the outline reach (the
+// fog's end), F's outline segments only (lib/estate/outline.ts); and at every
+// level within the outline reach the massing's feature edges, one draw more at
+// massing (scene.ts applyLevels draws exactly these). The outline counts come
+// from the decoded files (setInkCounts, as each attaches); until F's is known
+// F books every segment, an upper bound. Allocation happens in the
+// constructor and setInkCounts, never per frame.
 
 /** A building's cost at each level: [massing, F, D]. D includes F (D is drawn over it). */
 export interface LevelCosts {
@@ -32,6 +37,27 @@ export interface LevelCosts {
 
 /** Triangles one ink segment draws: a screen-space quad (ink.ts). */
 export const INK_TRIS_PER_SEGMENT = 2;
+
+/** What of the ink a building books: none, the outline only (beyond the detail reach), or every segment. */
+export const INK_NONE = 0;
+export const INK_OUTLINE = 1;
+export const INK_ALL = 2;
+export type InkBooking = typeof INK_NONE | typeof INK_OUTLINE | typeof INK_ALL;
+
+/**
+ * A building's ink counts from its decoded files: F's outline segments (−1:
+ * not yet known, F books every segment), its massing's feature-edge segments
+ * (0: none, or not yet known; nothing draws without the file) and F's segments
+ * in all (−1: not yet known, the pack's facade.edges; once known, those plus
+ * the corner pieces of F's triangles the outline adds, ink.ts cornerPieces).
+ */
+export interface InkCounts {
+  outline: number;
+  massing: number;
+  segments?: number;
+}
+
+const INK_UNKNOWN: InkCounts = { outline: -1, massing: 0, segments: -1 };
 
 /**
  * Edge lines draw only while a typical storey (2.8 m) spans at least this many
@@ -55,23 +81,35 @@ export const edgeReachM = (k: number, minStoreyPx: number, pixelRatio: number): 
   (TYPICAL_STOREY_M * k) / (minStoreyPx * pixelRatio);
 
 /**
- * Costs for one building. Massing is one draw; F is its primitives (triangle
- * primitives plus, when `edges` and the file has any, the ink: the draw its
- * LINES primitive was, and INK_TRIS_PER_SEGMENT triangles per segment, pack
- * facade.edges); D adds one draw per instanced batch and every instance's
- * triangles (pack detail.tris).
+ * Costs for one building. Massing is one draw, plus, while any ink draws
+ * (`ink` INK_OUTLINE or INK_ALL) and the massing has feature edges, their
+ * draw and INK_TRIS_PER_SEGMENT triangles a segment; F is its primitives
+ * (triangle primitives plus the ink: the draw its LINES primitive was, and
+ * INK_TRIS_PER_SEGMENT triangles per segment drawn — every one at INK_ALL,
+ * `counts.segments` once known (the pack's facade.edges plus the corner
+ * pieces the outline adds) and facade.edges before; the outline's at
+ * INK_OUTLINE, none drawn and no
+ * draw when it has none); D adds one draw per instanced batch and every
+ * instance's triangles (pack detail.tris). `ink` true is INK_ALL, false INK_NONE.
  */
-export const levelCosts = (site: PackBuilding, edges: boolean, out: LevelCosts = { tris: new Float64Array(3), draws: new Float64Array(3) }): LevelCosts => {
+export const levelCosts = (
+  site: PackBuilding, ink: boolean | InkBooking, out: LevelCosts = { tris: new Float64Array(3), draws: new Float64Array(3) },
+  counts: InkCounts = INK_UNKNOWN,
+): LevelCosts => {
+  const booking: InkBooking = ink === true ? INK_ALL : ink === false ? INK_NONE : ink;
   const massingTris = site.massing?.tris ?? 0;
-  out.tris[0] = massingTris;
-  out.draws[0] = site.massing ? 1 : 0;
+  const massingInk = booking !== INK_NONE && site.massing && counts.massing > 0;
+  out.tris[0] = massingTris + (massingInk ? INK_TRIS_PER_SEGMENT * counts.massing : 0);
+  out.draws[0] = (site.massing ? 1 : 0) + (massingInk ? 1 : 0);
   const f = site.facade;
   if (f) {
     const lineDraws = f.edges > 0 ? 1 : 0;
-    out.tris[1] = f.tris + (edges ? INK_TRIS_PER_SEGMENT * f.edges : 0);
-    out.draws[1] = f.draws - (edges ? 0 : lineDraws);
+    const all = (counts.segments ?? -1) < 0 ? f.edges : (counts.segments as number);
+    const segments = booking === INK_ALL ? all : booking === INK_OUTLINE ? (counts.outline < 0 ? all : counts.outline) : 0;
+    out.tris[1] = f.tris + INK_TRIS_PER_SEGMENT * segments;
+    out.draws[1] = f.draws - (segments > 0 ? 0 : lineDraws);
   } else {
-    out.tris[1] = massingTris;
+    out.tris[1] = out.tris[0];
     out.draws[1] = out.draws[0];
   }
   const d = site.detail;
@@ -97,6 +135,12 @@ export interface LevelFrame {
    * every building's F counts its ink while `edges`.
    */
   inkReach?: number;
+  /**
+   * Metres within which the outlines draw (F's beyond inkReach, and the
+   * massing's): the fog's end, scaled to 0 with the ink (core.ts). Default
+   * Infinity.
+   */
+  outlineReach?: number;
   lean: boolean;
   /** Index of the selected or targeted building, or −1. */
   focus: number;
@@ -119,16 +163,20 @@ export class LevelWiring {
   readonly selector: LodSelector;
   readonly inputs: LodBuildingInput[];
   readonly views: BuildingView[] = [];
-  /** Per building: costs without the ink, and with it. */
+  /** Per building: costs without the ink, with the outlines only, and with every segment. */
   private readonly plain: LevelCosts[];
+  private readonly outlined: LevelCosts[];
   private readonly inked: LevelCosts[];
+  private readonly counts: InkCounts[];
   private readonly frame: LodFrame = { now: 0, k: 1, tier: { tauPx: 1, maxTris: 1, maxDraws: 1 } };
 
   constructor(private readonly sites: readonly PackBuilding[]) {
     if (sites.length !== ESTATE_SITE_IDS.length) throw new RangeError(`LevelWiring: expected ${ESTATE_SITE_IDS.length} sites, got ${sites.length}`);
     this.selector = new LodSelector(sites.length);
-    this.plain = sites.map((site) => levelCosts(site, false));
-    this.inked = sites.map((site) => levelCosts(site, true));
+    this.counts = sites.map(() => ({ ...INK_UNKNOWN }));
+    this.plain = sites.map((site) => levelCosts(site, INK_NONE));
+    this.outlined = sites.map((site) => levelCosts(site, INK_OUTLINE));
+    this.inked = sites.map((site) => levelCosts(site, INK_ALL));
     this.inputs = sites.map((site, i) => ({
       visible: false,
       distance: Infinity,
@@ -142,19 +190,39 @@ export class LevelWiring {
   }
 
   /**
+   * Building `index`'s ink counts, from its decoded files (core.ts, as F or the
+   * massing attaches): its costs are recomputed in place. Returns whether they changed.
+   */
+  setInkCounts(index: number, outline: number, massing: number, segments = -1): boolean {
+    const c = this.counts[index];
+    if (!c || (c.outline === outline && c.massing === massing && c.segments === segments)) return false;
+    c.outline = outline;
+    c.massing = massing;
+    c.segments = segments;
+    const site = this.sites[index];
+    levelCosts(site, INK_NONE, this.plain[index], c);
+    levelCosts(site, INK_OUTLINE, this.outlined[index], c);
+    levelCosts(site, INK_ALL, this.inked[index], c);
+    return true;
+  }
+
+  /**
    * One frame: fills the inputs, selects, derives the views. Returns the
    * selector (its `level` array is what to draw); views are in `this.views`.
    */
   update(frame: LevelFrame, scheduler: EstateScheduler): LodSelector {
     const edges = frame.edges ?? frame.tier.edges;
     const inkReach = frame.inkReach ?? Infinity;
+    const outlineReach = frame.outlineReach ?? Infinity;
     const sites = this.sites;
     for (let i = 0; i < sites.length; i += 1) {
       const site = sites[i];
       const input = this.inputs[i];
       input.visible = frame.visible[i] === true;
       input.distance = pointBoxDistance(frame.eye, site.bounds[0], site.bounds[1]);
-      const costs = edges && input.distance <= inkReach ? this.inked[i] : this.plain[i];
+      const costs = !edges ? this.plain[i]
+        : inkReach > 0 && input.distance <= inkReach ? this.inked[i]
+          : input.distance <= outlineReach ? this.outlined[i] : this.plain[i];
       input.tris = costs.tris;
       input.draws = costs.draws;
       input.resident = scheduler.residentMask(site.id);

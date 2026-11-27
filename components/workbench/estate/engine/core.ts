@@ -2,7 +2,9 @@ import { Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { threeToEstate, type Vec3 } from '../../../../lib/estate/frames';
 import { ESTATE_SITE_IDS, type EstateSiteId } from '../../../../lib/estate/ids';
-import { LOD_MASSING, modeVfov, sseScale } from '../../../../lib/estate/lod';
+import { STYLE_ATTRIBUTE_VALUE, STYLE_INK_WOBBLE_PX } from '../../../../lib/estate/illustration';
+import { stepInkReach } from '../../../../lib/estate/inkFade';
+import { FADE_UP, LOD_MASSING, LodFades, modeVfov, sseScale, type LodFadeFrame } from '../../../../lib/estate/lod';
 import { EstateScheduler, type PlanContext } from '../../../../lib/estate/scheduler';
 import { ESTATE_SETTINGS_DEFAULTS, type EstateDetail, type EstateViewerSettings } from '../../../../lib/estate/settings';
 import { EstatePackError, parsePack, type EstatePack } from '../../../../lib/estate/schema';
@@ -26,8 +28,11 @@ import { StaticRig, type CameraRig } from './rig';
 import { EstateScene } from './scene';
 import { clearReadouts, READOUT_ATTRIBUTES, readoutValues, ReadoutThrottle, writeReadouts, type FrameStats } from './stats';
 import { Streaming, type DecodedFile } from './streaming';
+import { INK_WIDTH_CSS_PX } from './ink';
 import { GeometryUploader } from './upload';
-import { LevelWiring, type LevelFrame } from './levels';
+import {
+  EDGE_MIN_STOREY_PX, INK_RETREAT_MS, LevelWiring, TOON_EDGE_MIN_STOREY_PX, edgeReachM, type LevelFrame,
+} from './levels';
 import { browserLoopHost, RenderLoop, type LoopHost } from './loop';
 import { posterPose, resumePose, type ThreePose } from './views';
 
@@ -52,7 +57,8 @@ import { posterPose, resumePose, type ThreePose } from './views';
 //
 // The viewer's settings (applySettings, lib/estate/settings.ts) reach the core
 // as: the first-person lens detail selection reads (modeVfov), toon shading
-// (one uniform, materials.ts), edge lines, the frame-stats readout, and the
+// with the illustration style (uniforms, the ink's wobble and the stage's
+// data-estate-style; applyStyle), edge lines, the frame-stats readout, and the
 // detail level. Auto is the governor's ladder from the probed (or overridden)
 // start tier; a fixed level holds its tier at that tier's full pixel ratio, the
 // governor neither sampled nor moved (a second "meter" governor keeps the
@@ -61,15 +67,8 @@ import { posterPose, resumePose, type ThreePose } from './views';
 // the start tier) or the sessionStorage hint applyNotch writes.
 
 const PROGRESS_INTERVAL_MS = 250;
-/**
- * Edge lines draw only while a typical storey (2.8 m) spans at least this many
- * pixels on screen: at K = 519 (600 px, 60°) that is within ~180 m. Farther
- * out, 1 px lines a few pixels apart read as a dark mass, not as line work.
- */
-export const EDGE_MIN_STOREY_PX = 8;
-/** Toon shading's ink outlines reach a third farther: a storey 6 px tall is enough (at 4 the line work of windows merged into a dark mass). */
-export const TOON_EDGE_MIN_STOREY_PX = 6;
-const TYPICAL_STOREY_M = 2.8;
+// The ink's reach (levels.ts, beside the cost model that books it).
+export { EDGE_MIN_STOREY_PX, INK_RETREAT_MS, TOON_EDGE_MIN_STOREY_PX };
 const FADE_MS = 200;
 const PACK_RETRIES = 2;
 const PACK_BACKOFF_MS = 1000;
@@ -100,8 +99,10 @@ export interface CoreHooks {
  */
 export interface EngineProbe {
   /**
-   * `excluded`: the frame uploaded, compiled, followed a resize or waited on a
-   * notch's resize — what G3 leaves out, as the governor does (governor.sample).
+   * `excluded`: the frame uploaded, compiled, followed a resize, waited on a
+   * notch's resize, or is at a level cross-fade's program switch (its start or
+   * end, and the frame after) — what G3 leaves out, as the governor does
+   * (governor.sample). A running fade's frames are judged.
    */
   frame(time: number, continuous: boolean, cpuMs: number, stats: FrameStats, governor: EngineGovernor, excluded: boolean): void;
   notch(change: GovernorChange): void;
@@ -142,6 +143,10 @@ export class EstateCore {
   scene: EstateScene | null = null;
   private uploader: GeometryUploader | null = null;
   private levels: LevelWiring | null = null;
+  /** The level cross-fades (P6, lod.ts LodFades), beside the selector they follow. */
+  private fades: LodFades | null = null;
+  /** Last frame moved a material between programs (a cross-fade began or ended): this frame's interval carries it. */
+  private sidesWereChanged = false;
   private loop: RenderLoop | null = null;
   private governor: EngineGovernor | null = null;
   /** While a detail level is fixed: measures the frames for the readout; its decisions are ignored. */
@@ -177,6 +182,8 @@ export class EstateCore {
   private programs = 0;
   private wasMoving = false;
   private lastFrameTime = Number.NaN;
+  /** The façade ink's reach, metres: the edge reach while drawing, 0 not, moving between (INK_RETREAT_MS); NaN before the first frame, which takes it as it stands. */
+  private inkReach = Number.NaN;
   private lastProgress = -Infinity;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private progressBurst = false;
@@ -214,12 +221,13 @@ export class EstateCore {
   private readonly levelFrame: LevelFrame = {
     now: 0, k: 1, tier: ESTATE_TIER_TABLE.mid, edges: ESTATE_TIER_TABLE.mid.edges, lean: false, focus: -1, inside: -1, eye: this.eye, visible: this.visible, reserveTris: 0, reserveDraws: 0,
   };
+  private readonly fadeFrame: LodFadeFrame = { now: 0, halted: false, tier: ESTATE_TIER_TABLE.mid };
   private readonly interiorFrame = { now: 0, eye: this.eye, tier: 'mid' as EstateTier, furnitureRadius: 0 };
   private readonly partsOf = (id: string): readonly Part[] | null => this.streaming?.partsOf(id) ?? null;
   /** An evicted part's stand-in lets go of its GPU buffers too (upload.ts release). */
   private readonly releasePart = (object: Part['object']): void => this.uploader?.release(object);
   private readonly stats: FrameStats = {
-    draws: 0, tris: 0, programs: 0, frameMs: 0, tier: 'mid', pixelRatio: 1, band: null, gpuBytes: 0,
+    draws: 0, tris: 0, programs: 0, frameMs: 0, tier: 'mid', pixelRatio: 1, band: null, gpuBytes: 0, fades: 0,
   };
 
   constructor(options: EstateEngineOptions, emitter: EngineEmitter, hooks: CoreHooks, loopHost?: LoopHost) {
@@ -391,8 +399,8 @@ export class EstateCore {
     if (!pack || !streaming) return;
 
     const kit = createMaterialKit(createPalette(options.colours));
-    kit.setToon(this.settings.toon);
     this.kit = kit;
+    this.applyStyle(this.settings.toon);
     // A detail level chosen while pack.json loaded: the tier and its ratio now, before the governor is built.
     const heldTier = this.detail === 'auto' ? this.startTier : this.detail;
     if (heldTier !== this.tier) {
@@ -405,6 +413,7 @@ export class EstateCore {
     for (const file of streaming.decoded.values()) this.attach(file);
     this.uploader = new GeometryUploader(created.renderer, kit.fog);
     this.levels = new LevelWiring(pack.sites);
+    this.fades = new LodFades(pack.sites.length);
     streaming.scheduler.setTier(this.tier);
     this.gpuTimer = GpuTimer.create(created.gl);
     // Auto's ladder always starts at the start tier, so a fixed level's return to Auto resumes it.
@@ -498,6 +507,7 @@ export class EstateCore {
     const levels = this.levels;
     const kit = this.kit;
     const uploader = this.uploader;
+    const fades = this.fades;
     const governor = this.governor;
     // A fixed detail level samples its meter instead (the readout), never the ladder.
     const active = this.meter ?? governor;
@@ -506,7 +516,7 @@ export class EstateCore {
     activity.keys = false;
     activity.tweens = false;
     activity.uploads = false;
-    if (!created || !scene || !streaming || !levels || !kit || !uploader || !governor || !active || this.isDisposed || this.lost) return activity;
+    if (!created || !scene || !streaming || !levels || !fades || !kit || !uploader || !governor || !active || this.isDisposed || this.lost) return activity;
     const { renderer } = created;
     const camera = this.camera;
     const scheduler = streaming.scheduler;
@@ -517,7 +527,8 @@ export class EstateCore {
     const tier = ESTATE_TIER_TABLE[this.tier];
     // Edge lines: the tier's rule, every tier while toon shading outlines the
     // drawing, none when the visitor turns them off. Detail selection counts
-    // the line draw in F's cost (levels.ts), so the draw caps still hold.
+    // the ink's draw and triangles in F's cost wherever it draws (levels.ts),
+    // so the caps still hold.
     const edges = this.settings.edges && (tier.edges || this.settings.toon);
 
     // The camera.
@@ -575,17 +586,40 @@ export class EstateCore {
     // Detail selection, then downloads planned from the same numbers.
     const bufferHeight = Math.floor(this.cssHeight * this.pixelRatio);
     const k = sseScale(bufferHeight, modeVfov(rig.mode, this.settings.fovDeg));
+    // The reach of the ink: a typical storey `minStoreyPx` CSS px tall there.
+    const minStoreyPx = this.settings.toon ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX;
+    const edgeReach = edgeReachM(k, minStoreyPx, this.pixelRatio);
+    // The façade ink's own reach moves toward the edge reach (0 while `edges`
+    // is off) over INK_RETREAT_MS, frames running meanwhile (activity.tweens),
+    // so a notch, toon, a lens change or the switch moves its edge rather than
+    // popping it; detail selection counts the ink while any still draws.
+    const inkTarget = edges ? edgeReach : 0;
+    this.inkReach = stepInkReach(this.inkReach, inkTarget, edgeReach, dt, INK_RETREAT_MS, this.options.motionHalted());
+    const inkReach = this.inkReach;
+    const inkMoving = inkReach !== inkTarget;
+    const inkDrawn = inkReach > 0;
     const lf = this.levelFrame;
     lf.now = now;
     lf.k = k;
     lf.tier = tier;
-    lf.edges = edges;
+    lf.edges = inkDrawn;
+    lf.inkReach = inkReach;
     lf.lean = this.lean;
     lf.focus = this.planFocus();
     lf.inside = interiors?.insideIndex ?? -1;
-    lf.reserveTris = this.reserve.tris;
-    lf.reserveDraws = this.reserve.draws;
+    // Last frame's running cross-fades still draw their outgoing level: booked
+    // before any building, so the caps hold with the overlap in them (lod.ts).
+    lf.reserveTris = this.reserve.tris + fades.tris;
+    lf.reserveDraws = this.reserve.draws + fades.draws;
     const selector = levels.update(lf, scheduler);
+    // This frame's drawn switches become cross-fades where the outgoing level
+    // fits in the room left (at most LOD_FADE_MAX); under a halt every one is a cut.
+    const ff = this.fadeFrame;
+    ff.now = now;
+    ff.halted = this.options.motionHalted();
+    ff.tier = tier;
+    fades.update(selector, levels.inputs, ff);
+    const fading = fades.running > 0;
     streaming.pump(levels.views, this.planFor(false));
     scheduler.setViews(levels.views);
     // A level step held by the 400 ms dwell comes due with nothing else moving:
@@ -593,14 +627,16 @@ export class EstateCore {
     this.armHold(selector.holdUntil, now);
 
     // Levels, then the planes and fog for this pose.
-    const minStoreyPx = this.settings.toon ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX;
-    const edgeReach = (TYPICAL_STOREY_M * k) / (minStoreyPx * this.pixelRatio);
-    if (scene.applyLevels(selector.level, edges, this.distances(levels), edgeReach, this.settings.edges) > 0 && this.ready) this.loop?.markChanged();
+    // The shaders fade ink in from this storey height (lib/estate/inkFade.ts), so
+    // at edgeReach, where applyLevels switches it off, there is none left to pop.
+    kit.setInkPx(minStoreyPx * this.pixelRatio);
+    if (scene.applyLevels(selector.level, inkDrawn, this.distances(levels), edgeReach, this.settings.edges, inkReach, fades) > 0 && this.ready) this.loop?.markChanged();
     // Plan holds its building at F; should detail selection still have it at
     // massing (F not yet in, or a starved budget), the box would cover the cut
-    // storey: it goes, and the lower storeys wait for F.
+    // storey: it goes, and the lower storeys wait for F. So does a box still
+    // fading out under the F that replaced it.
     const planned = interiors?.planIndex ?? -1;
-    if (planned >= 0 && interiors?.getStatus().active && selector.level[planned] === LOD_MASSING) scene.hideMassing(planned);
+    if (planned >= 0 && interiors?.getStatus().active && (selector.level[planned] === LOD_MASSING || fades.kind[planned] === FADE_UP)) scene.hideMassing(planned);
     // A band change, the interior turning on or off, furniture re-partitioned: two settle frames (§7.8).
     if (interiorChanged && this.ready) this.loop?.markChanged();
     let nearest = Infinity;
@@ -621,6 +657,9 @@ export class EstateCore {
     applyClip(camera, rig.mode, pose, this.clipScratch);
     fogRange(rig.mode, orbitDistance, this.fog);
     kit.setFog(this.fog.near, this.fog.far);
+    // The façade ink fades by distance to nothing at its own reach (ink.ts),
+    // and clips its segments at this pose's near plane.
+    kit.setInk(INK_WIDTH_CSS_PX * this.pixelRatio, Math.floor(this.cssWidth * this.pixelRatio), bufferHeight, inkReach, camera.near);
 
     // Draw, once stage 0 can.
     let drew = false;
@@ -641,6 +680,7 @@ export class EstateCore {
       stats.draws = renderer.info.render.calls;
       stats.tris = renderer.info.render.triangles;
       stats.programs = programs;
+      stats.fades = fades.started;
       stats.frameMs = cpuMs;
       stats.tier = this.tier;
       stats.pixelRatio = this.pixelRatio;
@@ -654,8 +694,12 @@ export class EstateCore {
       this.readouts?.offer(this.stats);
       this.statsOut?.offer(this.stats);
       // A frame still drawn at the old ratio while a notch's resize waits is
-      // not judged: it would step the ladder twice for one overload.
-      const excluded = uploaded || compiled || this.resized || this.pendingRatio !== null;
+      // not judged: it would step the ladder twice for one overload. Nor are
+      // the frame where a cross-fade starts or ends (its materials change
+      // program: three re-resolves them) and the one after, whose interval
+      // carries it. The frames between are judged: the overlap is booked inside
+      // the caps, and the dither's cost is real load the ladder must see.
+      const excluded = uploaded || compiled || this.resized || this.pendingRatio !== null || scene.sidesChanged || this.sidesWereChanged;
       this.resized = false;
       const change = this.ready ? active.sample(time, continuous, cpuMs, excluded) : null;
       if (change && active === governor) this.applyNotch(change, now);
@@ -672,7 +716,8 @@ export class EstateCore {
     this.progress();
 
     activity.controls = moving;
-    activity.tweens = rig.busy;
+    this.sidesWereChanged = scene.sidesChanged;
+    activity.tweens = rig.busy || inkMoving || fading;
     activity.uploads = scheduler.uploadsPending(now);
     return activity;
   }
@@ -782,6 +827,21 @@ export class EstateCore {
   }
 
   /**
+   * Toon shading and the illustration style are one setting (lib/estate/
+   * illustration.ts): toon's bands, the style's redrawn bands, accent roofs and
+   * crown rims, the ink's static wobble, and the stage attribute index.css's
+   * paper wash reads. Uniform writes and one attribute: no program, no frame.
+   */
+  private applyStyle(on: boolean): void {
+    const kit = this.kit;
+    if (!kit) return;
+    kit.setToon(on);
+    kit.setStyle(on);
+    kit.setInkWobble(on ? STYLE_INK_WOBBLE_PX : 0);
+    writeReadouts(this.options.host, { [READOUT_ATTRIBUTES.style]: on ? STYLE_ATTRIBUTE_VALUE : null });
+  }
+
+  /**
    * The viewer's settings (lib/estate/settings.ts, already sanitised by the
    * handle). Applied before start too: boot reads the lens, toon and detail.
    * One frame redraws; a level or ratio change owes its own settle frames.
@@ -790,7 +850,7 @@ export class EstateCore {
     if (this.isDisposed) return;
     const before = this.settings;
     this.settings = settings;
-    if (settings.toon !== before.toon) this.kit?.setToon(settings.toon);
+    if (settings.toon !== before.toon) this.applyStyle(settings.toon);
     this.setDetail(settings.detail);
     if (this.frozen) return;
     this.invalidate();
@@ -979,6 +1039,7 @@ export class EstateCore {
       this.scene.markAllNotUploaded([...streaming.decoded.values()].map((file) => file.parts));
     }
     this.levels?.reset();
+    this.fades?.reset();
     this.interiors?.reset();
     this.gpuTimer?.reset();
     this.programs = 0;
@@ -1058,7 +1119,7 @@ export class EstateCore {
     this.invalidate();
   }
 
-  /** The material kit, once the scene exists (Plan's room marker draws with its line and glass programs). */
+  /** The material kit, once the scene exists (Plan's room marker draws with its glass program). */
   get materialKit(): MaterialKit | null { return this.kit; }
 
   /** The poster camera (home in Overview). */

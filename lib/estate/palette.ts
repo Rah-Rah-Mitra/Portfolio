@@ -3,7 +3,7 @@ import rawPalette from './palette.json';
 // The Estate window's one palette (plan §7.3, decision C8). Every GLB material
 // upstream exports is mapped to a slot (0–31) and a design token; the pack tool
 // writes the slot into each vertex (_META.x) and the engine colours a vertex by
-// looking its slot up in a 32×1 texture built from the tokens. So the estate
+// looking its slot up in a 64×1 texture built from the tokens. So the estate
 // is drawn in the site's own blueprint ramp, there is one light look, and no hex
 // value lives in engine code. Pure: the engine reads the tokens off :root
 // (getComputedStyle, resolving color-mix through a canvas probe as
@@ -30,6 +30,16 @@ import rawPalette from './palette.json';
 // building (accent-300 at 35%; façade glass stays opaque accent-700), edge is
 // the façade edge lines, cut fills walls cut by the Plan view.
 //
+// Slots 32–63 are engine-side extras no pack vertex carries (the table grew
+// from 32 to 64 for them, with no re-pack: _META.x is a byte and the pack's
+// slots stop at 31). They are the Estate-only illustration inks
+// (--color-estate-* in index.css, used by nothing else on the site): four
+// foliage steps the tree variation picks between (P5) and three accent roofs
+// the illustration style swaps in for "Roof waterproofing" on a few buildings
+// (lib/estate/illustration.ts accentRoofs), then the style's paper (the lit
+// faces' near-white) and shade (the cool hue shaded faces lean to; toon.ts
+// illustratedColour), both site tokens. Unused slots stay 0.
+//
 // Slots 0–28 follow upstream's PALETTE order (estate/rules.py; its 'space'
 // style never reaches a GLB). Slots are baked into every pack vertex, so moving
 // one means rebuilding the pack; parsePack refuses a pack whose slot → material
@@ -51,7 +61,12 @@ export const MATERIAL_ROLES = [
 ] as const;
 export type MaterialRole = (typeof MATERIAL_ROLES)[number];
 
-export const EXTRA_KEYS = ['glass-interior', 'edge', 'cut'] as const;
+export const EXTRA_KEYS = [
+  'glass-interior', 'edge', 'cut',
+  'foliage-300', 'foliage-400', 'foliage-500', 'foliage-600',
+  'roof-a', 'roof-b', 'roof-c',
+  'paper', 'shade',
+] as const;
 export type PaletteExtraKey = (typeof EXTRA_KEYS)[number];
 
 export const SCENE_KEYS = ['background', 'fog', 'skyLight', 'groundLight', 'gridMinor', 'gridMajor'] as const;
@@ -79,13 +94,15 @@ export interface PaletteExtra {
 
 export interface EstatePalette {
   schema: 'portfolio/estate-palette/1';
-  size: 32;
+  size: 64;
   materials: readonly PaletteMaterial[];
   extras: readonly PaletteExtra[];
   scene: Readonly<Record<PaletteSceneKey, PaletteToken>>;
 }
 
-export const PALETTE_SIZE = 32;
+export const PALETTE_SIZE = 64;
+/** Slots a pack vertex may carry (0–28 materials, 29–31 extras); 32+ are engine-side only. */
+export const PACK_SLOTS = 32;
 const TOKEN = /^--(color|paper)-[a-z0-9-]+$/;
 
 export const isPaletteToken = (value: unknown): value is PaletteToken => typeof value === 'string' && TOKEN.test(value);
@@ -106,6 +123,7 @@ const checkPalette = (raw: typeof rawPalette): EstatePalette => {
   const token = (t: string, what: string) => { if (!TOKEN.test(t)) fail(`${what}: ${t} is not a --color-*/--paper-* token`); };
   for (const m of raw.materials) {
     slot(m.slot, m.material);
+    if (m.slot >= PACK_SLOTS) fail(`${m.material}: a material's slot is baked into the pack, so it must be under ${PACK_SLOTS}`);
     token(m.token, m.material);
     if (!m.material || names.has(m.material)) fail(`material "${m.material}" empty or listed twice`);
     names.add(m.material);
@@ -240,9 +258,9 @@ const lookup = (colours: TokenColours, token: PaletteToken): Rgba => {
 };
 
 /**
- * The 32×1 RGBA palette texture, linear light, slot i at [4i, 4i + 4). Float
+ * The 64×1 RGBA palette texture, linear light, slot i at [4i, 4i + 4). Float
  * rather than bytes: 8-bit linear keeps only 183 of the 256 sRGB steps and
- * folds the darkest 18 into codes 0–1, and the whole table is 512 bytes anyway.
+ * folds the darkest 18 into codes 0–1, and the whole table is 1 KB anyway.
  * Alpha is the token's alpha times the slot's (0.35 for glass-interior), never
  * gamma-encoded. Slots no entry uses stay 0. Throws if a token is unresolved.
  */

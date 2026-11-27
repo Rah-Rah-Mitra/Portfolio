@@ -1,6 +1,6 @@
 {
   "schema": "portfolio/estate-palette/1",
-  "size": 32,
+  "size": 64,
   "materials": [
     { "slot": 0, "material": "Painted RC - HDB off-white", "role": "wall", "token": "--color-neutral-100", "sourceRGBA": [0.93, 0.91, 0.86, 1] },
     { "slot": 1, "material": "Lightweight panel - white", "role": "panel", "token": "--color-neutral-200", "sourceRGBA": [0.96, 0.95, 0.92, 1] },
@@ -35,7 +35,16 @@
   "extras": [
     { "slot": 29, "key": "glass-interior", "role": "glass-interior", "token": "--color-accent-300", "alpha": 0.35, "interiorOf": "Glass" },
     { "slot": 30, "key": "edge", "role": "edge", "token": "--color-accent-700", "alpha": 1 },
-    { "slot": 31, "key": "cut", "role": "cut", "token": "--color-accent-900", "alpha": 1 }
+    { "slot": 31, "key": "cut", "role": "cut", "token": "--color-accent-900", "alpha": 1 },
+    { "slot": 32, "key": "foliage-300", "role": "foliage-light", "token": "--color-estate-foliage-300", "alpha": 1 },
+    { "slot": 33, "key": "foliage-400", "role": "foliage", "token": "--color-estate-foliage-400", "alpha": 1 },
+    { "slot": 34, "key": "foliage-500", "role": "foliage", "token": "--color-estate-foliage-500", "alpha": 1 },
+    { "slot": 35, "key": "foliage-600", "role": "foliage-shade", "token": "--color-estate-foliage-600", "alpha": 1 },
+    { "slot": 36, "key": "roof-a", "role": "accent-roof", "token": "--color-estate-roof-a", "alpha": 1 },
+    { "slot": 37, "key": "roof-b", "role": "accent-roof", "token": "--color-estate-roof-b", "alpha": 1 },
+    { "slot": 38, "key": "roof-c", "role": "accent-roof", "token": "--color-estate-roof-c", "alpha": 1 },
+    { "slot": 39, "key": "paper", "role": "illustration-paper", "token": "--color-neutral-100", "alpha": 1 },
+    { "slot": 40, "key": "shade", "role": "illustration-shade", "token": "--color-accent-300", "alpha": 1 }
   ],
   "scene": {
     "background": "--color-bg",

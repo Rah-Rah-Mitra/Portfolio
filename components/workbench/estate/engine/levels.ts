@@ -1,5 +1,6 @@
 import { pointBoxDistance } from '../../../../lib/estate/frames';
 import { ESTATE_SITE_IDS } from '../../../../lib/estate/ids';
+import { TYPICAL_STOREY_M } from '../../../../lib/estate/inkFade';
 import {
   LOD_DETAIL, LOD_FACADE, LodSelector, type LodBuildingInput, type LodFrame, type LodLevel,
 } from '../../../../lib/estate/lod';
@@ -18,8 +19,10 @@ import type { EstateTierRow } from '../../../../lib/estate/tiers';
 //  - buildingViews() feeds both planWants (what to download) and setViews (what
 //    eviction may take).
 // Per-level costs come from pack.json: triangles drawn and draw calls at
-// massing, F and D, with F's line primitive counted only on tiers that draw
-// edges. Allocation happens once, in the constructor.
+// massing, F and D, with F's ink (its draw and two triangles a segment, ink.ts)
+// counted only where it draws: while `edges`, on a building within the ink's
+// reach (scene.ts applyLevels draws it on exactly those). Allocation happens
+// once, in the constructor.
 
 /** A building's cost at each level: [massing, F, D]. D includes F (D is drawn over it). */
 export interface LevelCosts {
@@ -27,10 +30,36 @@ export interface LevelCosts {
   draws: Float64Array;
 }
 
+/** Triangles one ink segment draws: a screen-space quad (ink.ts). */
+export const INK_TRIS_PER_SEGMENT = 2;
+
+/**
+ * Edge lines draw only while a typical storey (2.8 m) spans at least this many
+ * pixels on screen: at K = 519 (600 px, 60°) that is within ~180 m. Farther
+ * out, lines a few pixels apart read as a dark mass, not as line work.
+ */
+export const EDGE_MIN_STOREY_PX = 8;
+/** Toon shading's ink outlines reach a third farther: a storey 6 px tall is enough (at 4 the line work of windows merged into a dark mass). */
+export const TOON_EDGE_MIN_STOREY_PX = 6;
+/**
+ * The façade ink's reach moves to a new value over this long (a full reach in
+ * INK_RETREAT_MS; lib/estate/inkFade.ts stepInkReach) — out to 0 when it stops
+ * drawing (a tier notch, the visitor's switch), back when it starts, and by a
+ * third when toon or the lens changes the edge reach — so its edge travels
+ * through the scene rather than popping in one frame. A cut while motion is halted.
+ */
+export const INK_RETREAT_MS = 300;
+
+/** Metres from the eye at which a typical storey is `minStoreyPx` CSS px tall: the reach of the ink (core.ts), for a K from lod.ts sseScale. */
+export const edgeReachM = (k: number, minStoreyPx: number, pixelRatio: number): number =>
+  (TYPICAL_STOREY_M * k) / (minStoreyPx * pixelRatio);
+
 /**
  * Costs for one building. Massing is one draw; F is its primitives (triangle
- * primitives plus one LINES primitive when `edges` and the file has any); D adds
- * one draw per instanced batch and every instance's triangles (pack detail.tris).
+ * primitives plus, when `edges` and the file has any, the ink: the draw its
+ * LINES primitive was, and INK_TRIS_PER_SEGMENT triangles per segment, pack
+ * facade.edges); D adds one draw per instanced batch and every instance's
+ * triangles (pack detail.tris).
  */
 export const levelCosts = (site: PackBuilding, edges: boolean, out: LevelCosts = { tris: new Float64Array(3), draws: new Float64Array(3) }): LevelCosts => {
   const massingTris = site.massing?.tris ?? 0;
@@ -39,7 +68,7 @@ export const levelCosts = (site: PackBuilding, edges: boolean, out: LevelCosts =
   const f = site.facade;
   if (f) {
     const lineDraws = f.edges > 0 ? 1 : 0;
-    out.tris[1] = f.tris;
+    out.tris[1] = f.tris + (edges ? INK_TRIS_PER_SEGMENT * f.edges : 0);
     out.draws[1] = f.draws - (edges ? 0 : lineDraws);
   } else {
     out.tris[1] = massingTris;
@@ -57,10 +86,17 @@ export interface LevelFrame {
   k: number;
   tier: EstateTierRow;
   /**
-   * Façade edge lines draw this frame (the tier's rule, toon shading, the
-   * visitor's switch; core.ts): F's cost counts their line draw. Default the tier's.
+   * Façade ink draws this frame (the tier's rule, toon shading, the visitor's
+   * switch, or a notch's retreat still running; core.ts): F's cost counts its
+   * draw and triangles. Default the tier's.
    */
   edges?: boolean;
+  /**
+   * Metres from the eye (to a building's box, as `distance`) within which the
+   * ink draws (core.ts: the edge reach, scaled over a notch). Default Infinity:
+   * every building's F counts its ink while `edges`.
+   */
+  inkReach?: number;
   lean: boolean;
   /** Index of the selected or targeted building, or −1. */
   focus: number;
@@ -83,31 +119,26 @@ export class LevelWiring {
   readonly selector: LodSelector;
   readonly inputs: LodBuildingInput[];
   readonly views: BuildingView[] = [];
-  private readonly costs: LevelCosts[];
-  private edges: boolean | null = null;
+  /** Per building: costs without the ink, and with it. */
+  private readonly plain: LevelCosts[];
+  private readonly inked: LevelCosts[];
   private readonly frame: LodFrame = { now: 0, k: 1, tier: { tauPx: 1, maxTris: 1, maxDraws: 1 } };
 
   constructor(private readonly sites: readonly PackBuilding[]) {
     if (sites.length !== ESTATE_SITE_IDS.length) throw new RangeError(`LevelWiring: expected ${ESTATE_SITE_IDS.length} sites, got ${sites.length}`);
     this.selector = new LodSelector(sites.length);
-    this.costs = sites.map(() => ({ tris: new Float64Array(3), draws: new Float64Array(3) }));
+    this.plain = sites.map((site) => levelCosts(site, false));
+    this.inked = sites.map((site) => levelCosts(site, true));
     this.inputs = sites.map((site, i) => ({
       visible: false,
       distance: Infinity,
       massingError: site.massing?.error ?? 0,
       resident: 0,
-      tris: this.costs[i].tris,
-      draws: this.costs[i].draws,
+      tris: this.plain[i].tris,
+      draws: this.plain[i].draws,
       focus: false,
       maxLevel: LOD_DETAIL as LodLevel,
     }));
-  }
-
-  /** Recomputes the per-level costs when the tier's edge rule changes. */
-  private setEdges(edges: boolean) {
-    if (this.edges === edges) return;
-    this.edges = edges;
-    this.sites.forEach((site, i) => levelCosts(site, edges, this.costs[i]));
   }
 
   /**
@@ -115,13 +146,17 @@ export class LevelWiring {
    * selector (its `level` array is what to draw); views are in `this.views`.
    */
   update(frame: LevelFrame, scheduler: EstateScheduler): LodSelector {
-    this.setEdges(frame.edges ?? frame.tier.edges);
+    const edges = frame.edges ?? frame.tier.edges;
+    const inkReach = frame.inkReach ?? Infinity;
     const sites = this.sites;
     for (let i = 0; i < sites.length; i += 1) {
       const site = sites[i];
       const input = this.inputs[i];
       input.visible = frame.visible[i] === true;
       input.distance = pointBoxDistance(frame.eye, site.bounds[0], site.bounds[1]);
+      const costs = edges && input.distance <= inkReach ? this.inked[i] : this.plain[i];
+      input.tris = costs.tris;
+      input.draws = costs.draws;
       input.resident = scheduler.residentMask(site.id);
       const cap = scheduler.levelCap(site.id);
       input.maxLevel = i === frame.inside && cap > LOD_FACADE ? LOD_FACADE : cap;

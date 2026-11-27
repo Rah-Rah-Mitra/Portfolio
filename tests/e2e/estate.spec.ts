@@ -287,6 +287,9 @@ test.describe('estate window — live 3D view', () => {
     expect(await readout(page, 'draws')).toBeGreaterThan(0);
     expect(await readout(page, 'draws')).toBeLessThanOrEqual(150);
     expect(await readout(page, 'tris')).toBeLessThanOrEqual(1_200_000);
+    // F streaming in over the boxes cross-fades (P6) through glass's two-sided
+    // programs: at least one fade ran, and it compiled nothing new.
+    expect(await readout(page, 'fades'), 'level cross-fades started').toBeGreaterThan(0);
     expect(await readout(page, 'programs')).toBeLessThanOrEqual(6);
     expect(errors).toEqual([]);
   });
@@ -443,6 +446,8 @@ test.describe('estate window — live 3D view', () => {
     const after = [await frames(page), await stage(page).getAttribute('data-estate-ms')] as const;
     expect(after[0] - before[0], 'requestAnimationFrame calls in 1 s at rest').toBe(0);
     expect(after[1]).toBe(before[1]);
+    // …and that rest follows level cross-fades (F over the boxes), which end.
+    expect(await readout(page, 'fades'), 'level cross-fades started').toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });
 

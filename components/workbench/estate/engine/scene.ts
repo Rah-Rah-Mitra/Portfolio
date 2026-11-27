@@ -1,27 +1,36 @@
 import {
-  Frustum, Group, Scene, Sphere, Vector3, type InstancedMesh, type LineSegments, type Material, type Matrix4, type Mesh,
-  type Object3D,
+  BufferAttribute, Frustum, Group, Scene, Sphere, Vector3, type BufferGeometry, type InstancedBufferAttribute, type InstancedMesh,
+  type Material, type Matrix4, type Mesh, type Object3D,
 } from 'three';
 import { ESTATE_STOREY_FFL } from '../../../../lib/estate/ids';
-import { LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../../../../lib/estate/lod';
+import { FOLIAGE_SLOT, ROOF_SLOT_OFF, accentRoofs, crownNormalBytes } from '../../../../lib/estate/illustration';
+import { FADE_DETAIL, FADE_DOWN, FADE_NONE, FADE_UP, LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../../../../lib/estate/lod';
 import type { EstateScheduler, Eviction } from '../../../../lib/estate/scheduler';
 import type { EstatePack, PackBuilding } from '../../../../lib/estate/schema';
-import { DRAW_ORDER, createStoreyUniforms, setMassingLines, setPlanSides, setStoreyMask, type MaterialKit, type StoreyUniforms } from './materials';
+import { treeLobe, treeVariant } from '../../../../lib/estate/treeVariant';
 import {
-  isGlass, type DecodedParts, type DetailParts, type FacadeParts, type InteriorParts, type MassingNode, type Part, type SiteParts,
+  DRAW_ORDER, FADE_OFF, createRoofUniform, createStoreyUniforms, setFade, setFadeSides, setMassingLines, setPlanSides, setStoreyMask,
+  type MaterialKit, type StoreyUniforms,
+} from './materials';
+import {
+  isGlass, STOREY_ATTRIBUTE, type DecodedParts, type DetailParts, type FacadeParts, type InteriorParts, type MassingNode, type Part, type SiteParts,
   type SiteSpecies,
 } from './parts';
-import { createTreePartition, gatherMatrices, partitionTrees, TREE_REPARTITION_M, type TreePartition } from './trees';
+import {
+  countLobes, createTreePartition, gatherNearTrees, gatherTreeBytes, lobeMatrix, partitionTrees, TREE_REPARTITION_M,
+  varyAboutFoot, type TreeLobes, type TreePartition,
+} from './trees';
 
 // The scene graph (plan §7.2). Every object has matrixAutoUpdate = false and
 // the scene matrixWorldAutoUpdate = false: nothing moves after it is placed, so
 // world matrices are computed once, when a file is attached.
 //
 //   scene ─ groundGrid (1 quad)                                         1 draw
-//         ─ site: 4 quadrant Meshes · per species near (full) + far (crown) InstancedMesh
+//         ─ site: 4 quadrant Meshes · per species near (full trees, then their
+//           lobes, one draw) + far (crowns, then their lobes) InstancedMesh
 //         └ building ×14: Group at (at.x, 0, −at.y), turned by rot about +Y
 //             ├ massing  Mesh                         (stage 0)
-//             ├ facade   node (dequant TRS) › Mesh + edges LineSegments
+//             ├ facade   node (dequant TRS) › Mesh + ink Mesh (ink.ts quads)
 //             ├ detail   InstancedMesh per kit (_STOREY)
 //             └ interior Group (P5: shown only while resident and active,
 //                 interior.ts): T InstancedMesh ×2 · R · specials · furniture
@@ -42,15 +51,28 @@ import { createTreePartition, gatherMatrices, partitionTrees, TREE_REPARTITION_M
 
 const LEVEL_NONE = -1;
 
+/** What applyLevels reads of the running cross-fades (lib/estate/lod.ts LodFades), by building index. */
+export interface LevelFades {
+  readonly kind: ArrayLike<number>;
+  readonly amount: ArrayLike<number>;
+}
+
 export interface BuildingNode {
   readonly index: number;
   readonly site: PackBuilding;
   readonly group: Group;
   /** Bounding sphere, three world: the centre of pack bounds, pack radius. */
   readonly sphere: Sphere;
-  /** Shared by the building's F, D and edge materials (and P5's interior). */
+  /** Shared by the building's F and ink materials, and (all but uFade) its D. */
   readonly storey: StoreyUniforms;
-  readonly materials: { massing: Material; facade: Material; detail: Material; edge: Material };
+  /** The massing's own uniforms (its roof uniform is the building's; its uFade fades the box). */
+  readonly massingUniforms: StoreyUniforms;
+  /**
+   * D's uniforms: the storey object's mask, band, cut and roof uniforms, but
+   * its own uFade, since D fades in over an F that does not fade (P6).
+   */
+  readonly detailUniforms: StoreyUniforms;
+  readonly materials: { massing: Material; facade: Material; detail: Material; ink: Material };
   /** The interior's objects (P5): hidden unless interior.ts says it is resident and active. */
   readonly interior: Group;
   /**
@@ -71,6 +93,8 @@ export interface BuildingNode {
   detailId: string | null;
   /** The level drawn last frame (lod.ts numbers; −1 nothing). */
   shown: number;
+  /** The cross-fade drawn last frame (lod.ts FADE_*): FADE_DOWN keeps F's files seen until it ends. */
+  fade: number;
   /** The building passed the frustum test this frame. */
   inView: boolean;
 }
@@ -79,11 +103,24 @@ interface Species {
   name: string;
   full: Part | null;
   crown: Part | null;
+  /** Each tree's varied matrix (lib/estate/treeVariant.ts, trees.ts varyAboutFoot), full and far crown alike. */
   fullSource: Float32Array | null;
   crownSource: Float32Array | null;
+  /** The pack's translations (x, z): the partition and the variation's hash read these, never the varied matrices. */
   centres: Float32Array;
   count: number;
+  /** Each tree's foliage tone (0…3), written per instance as _STOREY.y = tone + 1. */
+  tones: Uint8Array;
+  /** The full trees' and the far crowns' lobes, the same trees and counts in each (null without that mesh, foliage in it, or a tree with lobes). */
+  lobes: TreeLobes | null;
+  crownLobes: TreeLobes | null;
+  /** The near and far draws' _STOREY instance bytes (parts.ts prepareTreeInstances made them). */
+  fullBytes: InstancedBufferAttribute | null;
+  crownBytes: InstancedBufferAttribute | null;
   partition: TreePartition;
+  /** Lobes the near and far sets carry, drawn after their trees in the same draw. */
+  nearLobes: number;
+  farLobes: number;
   fullTris: number;
   crownTris: number;
 }
@@ -106,11 +143,77 @@ const freeze = (object: Object3D) => {
 
 // The loader's materials are placeholders (MeshStandardMaterial by name); every
 // object draws with the kit's. They were never compiled, so disposing is free.
-const replaceMaterial = (object: Mesh | InstancedMesh | LineSegments, material: Material) => {
+const replaceMaterial = (object: Mesh | InstancedMesh, material: Material) => {
   const old = object.material;
   if (Array.isArray(old)) old.forEach((m) => m.dispose());
   else if (old !== material) old.dispose();
   object.material = material;
+};
+
+/**
+ * Writes a tree geometry's crown normals into _meta.y and _meta.w (the
+ * illustration style's smooth crown lighting and ink rim, materials.ts header:
+ * crowns; lib/estate/illustration.ts crownNormalBytes). The pack's _meta
+ * accessor may be shared by geometries with other positions (gltf-transform
+ * dedups identical accessors), so the attribute is replaced by a copy, never
+ * written in place. Same bytes per vertex, so the upload is the same size; at
+ * attach, before any upload. Returns whether the geometry has foliage.
+ */
+export const prepareCrownNormals = (geometry: BufferGeometry): boolean => {
+  if (geometry.userData.estateCrownNormals !== undefined) return geometry.userData.estateCrownNormals as boolean;
+  const position = geometry.getAttribute('position');
+  const meta = geometry.getAttribute('_meta');
+  let found = false;
+  if (position && meta && meta.itemSize === 4 && position.count === meta.count) {
+    const count = position.count;
+    const positions = new Float32Array(3 * count);
+    const slots = new Float32Array(count);
+    for (let i = 0; i < count; i += 1) {
+      positions[3 * i] = position.getX(i);
+      positions[3 * i + 1] = position.getY(i);
+      positions[3 * i + 2] = position.getZ(i);
+      slots[i] = meta.getX(i);
+    }
+    const bytes = crownNormalBytes(positions, slots, count);
+    if (bytes) {
+      const copy = new Uint8Array(4 * count);
+      for (let i = 0; i < count; i += 1) {
+        copy[4 * i] = meta.getX(i);
+        copy[4 * i + 1] = bytes[2 * i];
+        copy[4 * i + 2] = meta.getZ(i);
+        copy[4 * i + 3] = bytes[2 * i + 1];
+      }
+      geometry.setAttribute('_meta', new BufferAttribute(copy, 4, meta.normalized));
+      found = true;
+    }
+  }
+  geometry.userData.estateCrownNormals = found;
+  return found;
+};
+
+/**
+ * A tree geometry's crown in its own (quantised) frame: the centre and half
+ * extents of its foliage vertices (the pack's Foliage slot), which lobes are
+ * scaled about and set out from. Null without foliage.
+ */
+interface FoliageFrame { cx: number; cy: number; cz: number; hx: number; hy: number; hz: number }
+
+const foliageFrame = (geometry: BufferGeometry): FoliageFrame | null => {
+  const position = geometry.getAttribute('position');
+  const meta = geometry.getAttribute('_meta');
+  if (!position || !meta) return null;
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < position.count; i += 1) {
+    if (meta.getX(i) !== FOLIAGE_SLOT) continue;
+    const v = [position.getX(i), position.getY(i), position.getZ(i)];
+    for (let a = 0; a < 3; a += 1) { lo[a] = Math.min(lo[a], v[a]); hi[a] = Math.max(hi[a], v[a]); }
+  }
+  if (!(hi[0] >= lo[0])) return null;
+  return {
+    cx: (lo[0] + hi[0]) / 2, cy: (lo[1] + hi[1]) / 2, cz: (lo[2] + hi[2]) / 2,
+    hx: (hi[0] - lo[0]) / 2, hy: (hi[1] - lo[1]) / 2, hz: (hi[2] - lo[2]) / 2,
+  };
 };
 
 /** Shows uploaded parts when `on`, hides the rest. Indexed: called per building per frame. */
@@ -118,11 +221,34 @@ const showParts = (parts: readonly Part[], on: boolean) => {
   for (let i = 0; i < parts.length; i += 1) parts[i].object.visible = on && parts[i].uploaded;
 };
 
+/**
+ * A re-partitioned tree draw's instances go up as far as `mesh.count` only:
+ * the buffers are sized for every tree and lobe of the species (parts.ts
+ * prepareTreeInstances), and a re-partition comes every TREE_REPARTITION_M of
+ * travel. Nothing drawn, nothing sent (the next draw sends its own range).
+ */
+const uploadInstances = (mesh: InstancedMesh, bytes: InstancedBufferAttribute | null) => {
+  mesh.boundingSphere = null;
+  if (mesh.count === 0) return;
+  for (const [attribute, size] of [[mesh.instanceMatrix, 16], [bytes, 4]] as const) {
+    if (!attribute) continue;
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0, size * mesh.count);
+    attribute.needsUpdate = true;
+  }
+};
+
 /** The building's storey floors above L1, block-local Z: the massing storey lines. */
 
 const massingFloors = (site: PackBuilding): number[] => ESTATE_STOREY_FFL[site.id].slice(1);
 
 export class EstateScene {
+  /**
+   * The last applyLevels moved a material between its one-sided and two-sided
+   * programs (a cross-fade starting or ending): three re-resolves them that
+   * frame, so the governor does not judge it or the next (core.ts `excluded`).
+   */
+  sidesChanged = false;
   readonly root = new Scene();
   readonly buildings: BuildingNode[];
   readonly quadrants: Quadrant[] = [];
@@ -143,6 +269,10 @@ export class EstateScene {
     root.fog = kit.fog;
     root.add(kit.gridMesh, kit.hemisphere, kit.sun, this.siteGroup);
     this.siteGroup.name = 'site';
+    // The illustration style's accent roofs (lib/estate/illustration.ts): one
+    // uniform per building, held by its massing, F/D/ink and interior uniforms,
+    // so its roof reads the same at every level of detail and from inside.
+    const accents = accentRoofs(pack.sites);
     this.buildings = pack.sites.map((site, index) => {
       const group = new Group();
       group.name = site.id;
@@ -156,9 +286,11 @@ export class EstateScene {
         new Vector3((lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2, -(lo[1] + hi[1]) / 2),
         site.radius,
       );
-      const storey = createStoreyUniforms();
-      const massingStorey = createStoreyUniforms();
-      const interiorUniforms = createStoreyUniforms();
+      const roof = createRoofUniform(accents.get(site.id) ?? ROOF_SLOT_OFF);
+      const storey = createStoreyUniforms(roof);
+      const detailStorey: StoreyUniforms = { ...storey, uFade: createStoreyUniforms().uFade };
+      const massingStorey = createStoreyUniforms(roof);
+      const interiorUniforms = createStoreyUniforms(roof);
       const interior = new Group();
       interior.name = 'interior';
       interior.visible = false;
@@ -170,6 +302,8 @@ export class EstateScene {
         group,
         sphere,
         storey,
+        massingUniforms: massingStorey,
+        detailUniforms: detailStorey,
         interior,
         interiorUniforms,
         interiorParts: null,
@@ -178,8 +312,8 @@ export class EstateScene {
         materials: {
           massing: kit.opaque(massingStorey, massingFloors(site)),
           facade: kit.opaque(storey),
-          detail: kit.opaque(storey),
-          edge: kit.edge(storey),
+          detail: kit.opaque(detailStorey),
+          ink: kit.ink(storey),
         },
         massing: null,
         facade: null,
@@ -187,6 +321,7 @@ export class EstateScene {
         facadeId: site.facade?.path ?? null,
         detailId: site.detail?.path ?? null,
         shown: LEVEL_NONE,
+        fade: FADE_NONE,
         inView: false,
       };
     });
@@ -223,8 +358,8 @@ export class EstateScene {
         if (!building) return;
         for (const p of decoded.meshes) replaceMaterial(p.object, building.materials.facade);
         for (const p of decoded.edges) {
-          replaceMaterial(p.object, building.materials.edge);
-          p.object.renderOrder = DRAW_ORDER.edge;
+          replaceMaterial(p.object, building.materials.ink);
+          p.object.renderOrder = DRAW_ORDER.ink;
         }
         for (const p of decoded.parts) p.object.visible = false;
         decoded.node.removeFromParent();
@@ -318,17 +453,27 @@ export class EstateScene {
       const sphere = (g.boundingSphere as Sphere).clone();
       this.quadrants.push({ part: p, sphere, tris: trianglesOf(p.object as Mesh), inView: false });
     }
-    for (const s of decoded.species) this.species.push(this.attachSpecies(s, treeMaterial));
+    decoded.species.forEach((s, index) => this.species.push(this.attachSpecies(s, treeMaterial, index)));
     this.siteGroup.updateMatrixWorld(true);
     for (const q of this.quadrants) q.sphere.applyMatrix4(q.part.object.matrixWorld);
   }
 
-  private attachSpecies(s: SiteSpecies, material: Material): Species {
+  /**
+   * One species' near and far sets (render-quality plan P5): every tree varied
+   * about its foot by lib/estate/treeVariant.ts (scale, aspect, heading), the
+   * same world transform for the full tree and its far crown; its tone kept
+   * for the shader; and its lobes (small copies of the tree, trunk dropped by
+   * the shader, scaled about the crown's centre and set out on it) built once
+   * for both meshes, each drawn after its trees in the same draw, so a tree
+   * keeps its outline when it crosses the tree radius.
+   */
+  private attachSpecies(s: SiteSpecies, material: Material, speciesIndex: number): Species {
     const full = s.full;
     const crown = s.crown;
     for (const p of [full, crown]) {
       if (!p) continue;
       replaceMaterial(p.object, material);
+      prepareCrownNormals(p.object.geometry);
       p.object.visible = false;
       p.object.removeFromParent();
       this.siteGroup.add(p.object);
@@ -337,18 +482,80 @@ export class EstateScene {
     const fullMesh = full?.object as InstancedMesh | undefined;
     const crownMesh = crown?.object as InstancedMesh | undefined;
     const count = fullMesh?.count ?? crownMesh?.count ?? 0;
-    const fullSource = fullMesh ? new Float32Array(fullMesh.instanceMatrix.array as Float32Array) : null;
-    const crownSource = crownMesh ? new Float32Array(crownMesh.instanceMatrix.array as Float32Array) : null;
+    // The pack's own matrices (the buffers are longer: prepareTreeInstances).
+    const original = (mesh: InstancedMesh | undefined) => (mesh ? (mesh.instanceMatrix.array as Float32Array).slice(0, 16 * count) : null);
+    const fullPack = original(fullMesh);
+    const crownPack = original(crownMesh);
+    const reference = fullMesh ?? crownMesh;
+    const pack = fullPack ?? crownPack;
     const centres = new Float32Array(2 * count);
-    const source = fullSource ?? crownSource;
-    if (source) {
+    if (pack) {
       for (let i = 0; i < count; i += 1) {
-        centres[2 * i] = source[16 * i + 12];
-        centres[2 * i + 1] = source[16 * i + 14];
+        centres[2 * i] = pack[16 * i + 12];
+        centres[2 * i + 1] = pack[16 * i + 14];
       }
     }
+    // The foot: the reference mesh's bounding-box bottom centre, in its quantised frame.
+    let footX = 0;
+    let footY = 0;
+    let footZ = 0;
+    if (reference) {
+      reference.geometry.computeBoundingBox();
+      const box = reference.geometry.boundingBox;
+      if (box) {
+        footX = (box.min.x + box.max.x) / 2;
+        footY = box.min.y;
+        footZ = (box.min.z + box.max.z) / 2;
+      }
+    }
+    const frame = fullMesh && fullPack ? foliageFrame(fullMesh.geometry) : null;
+    const crownFrame = crownMesh && crownPack ? foliageFrame(crownMesh.geometry) : null;
+    const fullSource = fullPack ? new Float32Array(16 * count) : null;
+    const crownSource = crownPack ? new Float32Array(16 * count) : null;
+    const tones = new Uint8Array(count);
+    const variants: ReturnType<typeof treeVariant>[] = [];
+    const start = new Uint32Array(count + 1);
+    for (let i = 0; i < count; i += 1) {
+      const v = treeVariant(centres[2 * i], centres[2 * i + 1], speciesIndex);
+      variants.push(v);
+      tones[i] = v.tone;
+      start[i + 1] = start[i] + (frame || crownFrame ? v.lobes : 0);
+    }
+    const lobesFor = (f: FoliageFrame | null): TreeLobes | null =>
+      (f && start[count] > 0 ? { start, matrices: new Float32Array(16 * start[count]) } : null);
+    const lobes = lobesFor(frame);
+    const crownLobes = lobesFor(crownFrame);
+    const setLobes = (out: TreeLobes | null, f: FoliageFrame | null, source: Float32Array | null, i: number) => {
+      if (!out || !f || !source) return;
+      for (let l = start[i]; l < start[i + 1]; l += 1) {
+        const lobe = treeLobe(centres[2 * i], centres[2 * i + 1], speciesIndex, l - start[i]);
+        lobeMatrix(
+          source, 16 * i, f.cx, f.cy, f.cz,
+          Math.cos(lobe.angle) * lobe.radial * f.hx, lobe.lift * f.hy, Math.sin(lobe.angle) * lobe.radial * f.hz,
+          lobe.scale, out.matrices, 16 * l,
+        );
+      }
+    };
+    if (pack) {
+      for (let i = 0; i < count; i += 1) {
+        const o = 16 * i;
+        // p = M · (foot, 1), through the reference mesh's own matrix (it carries the dequantisation).
+        const px = pack[o] * footX + pack[o + 4] * footY + pack[o + 8] * footZ + pack[o + 12];
+        const py = pack[o + 1] * footX + pack[o + 5] * footY + pack[o + 9] * footZ + pack[o + 13];
+        const pz = pack[o + 2] * footX + pack[o + 6] * footY + pack[o + 10] * footZ + pack[o + 14];
+        if (fullPack && fullSource) varyAboutFoot(fullPack, o, px, py, pz, variants[i], fullSource, o);
+        if (crownPack && crownSource) varyAboutFoot(crownPack, o, px, py, pz, variants[i], crownSource, o);
+        setLobes(lobes, frame, fullSource, i);
+        setLobes(crownLobes, crownFrame, crownSource, i);
+      }
+    }
+    const bytesOf = (mesh: InstancedMesh | undefined) => (mesh?.geometry.getAttribute(STOREY_ATTRIBUTE) as InstancedBufferAttribute | undefined) ?? null;
     return {
-      name: s.name, full, crown, fullSource, crownSource, centres, count,
+      name: s.name, full, crown, fullSource, crownSource, centres, count, tones, lobes, crownLobes,
+      fullBytes: bytesOf(fullMesh),
+      crownBytes: bytesOf(crownMesh),
+      nearLobes: 0,
+      farLobes: 0,
       partition: createTreePartition(count),
       fullTris: fullMesh ? trianglesOf(fullMesh) : 0,
       crownTris: crownMesh ? trianglesOf(crownMesh) : 0,
@@ -384,19 +591,20 @@ export class EstateScene {
       const r = fullReady ? radius : 0;
       if (!partitionTrees(s.centres, s.count, cx, cz, r, s.partition)) continue;
       changed = true;
+      const p = s.partition;
+      s.nearLobes = s.full && s.fullSource ? countLobes(s.lobes, p.near, p.nearCount) : 0;
+      s.farLobes = s.crown && s.crownSource ? countLobes(s.crownLobes, p.far, p.farCount) : 0;
       if (s.full && s.fullSource) {
         const mesh = s.full.object as InstancedMesh;
-        gatherMatrices(s.fullSource, s.partition.near, s.partition.nearCount, mesh.instanceMatrix.array as Float32Array);
-        mesh.count = s.partition.nearCount;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.boundingSphere = null;
+        mesh.count = gatherNearTrees(s.fullSource, s.lobes, p.near, p.nearCount, mesh.instanceMatrix.array as Float32Array);
+        if (s.fullBytes) gatherTreeBytes(s.tones, s.lobes, p.near, p.nearCount, s.fullBytes.array as Uint8Array, true);
+        uploadInstances(mesh, s.fullBytes);
       }
       if (s.crown && s.crownSource) {
         const mesh = s.crown.object as InstancedMesh;
-        gatherMatrices(s.crownSource, s.partition.far, s.partition.farCount, mesh.instanceMatrix.array as Float32Array);
-        mesh.count = s.partition.farCount;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.boundingSphere = null;
+        mesh.count = gatherNearTrees(s.crownSource, s.crownLobes, p.far, p.farCount, mesh.instanceMatrix.array as Float32Array);
+        if (s.crownBytes) gatherTreeBytes(s.tones, s.crownLobes, p.far, p.farCount, s.crownBytes.array as Uint8Array, false);
+        uploadInstances(mesh, s.crownBytes);
       }
     }
     return changed;
@@ -409,33 +617,51 @@ export class EstateScene {
 
   /**
    * Shows each building at its level and the site as culled. `levels[i]` is
-   * lod.ts' shown level. Edge lines draw where the tier allows them and the
-   * building is within `edgeReach` metres (`distances[i]`, eye to its box), and
-   * the massing storey lines within the same reach: beyond it storeys are a few
-   * pixels apart and 1 px lines only alias into a dark mass. `lines` false (the
-   * viewer's Edge lines switch off) drops the storey lines too. Returns the
-   * number of buildings whose level changed (a geometry swap: two settle
-   * frames, §7.8).
+   * lod.ts' shown level. The façade ink draws where `edges` allows it and the
+   * building is within `inkReach` metres (`distances[i]`, eye to its box; the
+   * ink's own fade is gone there, ink.ts), and the massing storey lines within
+   * `edgeReach`: beyond it storeys are a few pixels apart and lines only alias
+   * into a dark mass. The two are the same reach but while core.ts moves the
+   * ink's toward a new one (to 0 over a tier notch, back out, or by a third when
+   * toon or the lens changes the edge reach) so it travels rather than popping.
+   * `lines` false (the viewer's Edge lines switch off) drops the
+   * storey lines too. `fades` (lod.ts LodFades) draws a building's outgoing
+   * level beside its incoming one while they cross-fade: massing out and F (and
+   * D) in (FADE_UP), F out and massing in (FADE_DOWN; D goes at once), or D in
+   * over a whole F (FADE_DETAIL); each fading material is made two-sided
+   * (materials.ts setFadeSides) and given its share through its uniforms' uFade,
+   * which F's ink reads too. Returns the number of buildings whose level
+   * changed (a geometry swap: two settle frames, §7.8).
    */
-  applyLevels(levels: ArrayLike<number>, edges: boolean, distances: ArrayLike<number>, edgeReach: number, lines = true): number {
+  applyLevels(
+    levels: ArrayLike<number>, edges: boolean, distances: ArrayLike<number>, edgeReach: number, lines = true, inkReach = edgeReach,
+    fades: LevelFades | null = null,
+  ): number {
     let swaps = 0;
+    this.sidesChanged = false;
     const buildings = this.buildings;
     for (let k = 0; k < buildings.length; k += 1) {
       const b = buildings[k];
       const level = levels[b.index];
       const near = distances[b.index] <= edgeReach;
-      const lined = edges && near;
+      const lined = edges && distances[b.index] <= inkReach;
       if (level !== b.shown) swaps += 1;
       b.shown = level;
       b.group.visible = b.inView && level !== LEVEL_NONE;
-      const massing = level === LOD_MASSING;
-      const facade = level === LOD_FACADE || level === LOD_DETAIL;
+      const fade = fades && level !== LEVEL_NONE ? fades.kind[b.index] : FADE_NONE;
+      const amount = fade === FADE_NONE ? FADE_OFF.amount : (fades as LevelFades).amount[b.index];
+      b.fade = fade;
+      const massing = level === LOD_MASSING || fade === FADE_UP;
+      const facade = level === LOD_FACADE || level === LOD_DETAIL || fade === FADE_DOWN;
       const detail = level === LOD_DETAIL;
+      this.fadeMaterial(b.materials.massing, b.massingUniforms, amount, fade === FADE_UP ? -1 : fade === FADE_DOWN ? 1 : 0);
+      this.fadeMaterial(b.materials.facade, b.storey, amount, fade === FADE_UP ? 1 : fade === FADE_DOWN ? -1 : 0);
+      this.fadeMaterial(b.materials.detail, b.detailUniforms, amount, detail && (fade === FADE_UP || fade === FADE_DETAIL) ? 1 : 0);
       if (b.massing) showParts(b.massing.parts, massing);
       if (b.facade) {
         showParts(b.facade.meshes, facade);
         showParts(b.facade.edges, facade && lined);
-        // polygonOffset(1, 1) on F and massing whenever edge lines draw (§7.2).
+        // polygonOffset(1, 1) on F and massing whenever their ink draws (§7.2).
         this.setOffset(b.materials.facade, lined);
       }
       this.setOffset(b.materials.massing, lined);
@@ -452,6 +678,12 @@ export class EstateScene {
     return swaps;
   }
 
+  /** One material's share of a cross-fade (sign +1 in, −1 out, 0 whole) and the sides it needs for it. */
+  private fadeMaterial(material: Material, uniforms: StoreyUniforms, amount: number, sign: number) {
+    setFade(uniforms, sign === 0 ? FADE_OFF.amount : amount, sign);
+    if (setFadeSides(material, sign !== 0)) this.sidesChanged = true;
+  }
+
   private setOffset(material: Material, on: boolean) {
     if (material.polygonOffset === on) return;
     material.polygonOffset = on;
@@ -459,7 +691,12 @@ export class EstateScene {
     material.polygonOffsetUnits = 1;
   }
 
-  /** What the site and grid will draw (lod.ts' reserve): quadrants in view, trees by partition, the grid. */
+  /**
+   * What the site and grid will draw (lod.ts' reserve): quadrants in view,
+   * trees (with their lobes) by partition, the grid. A lobe is booked at its
+   * mesh's whole triangle count: the renderer counts the trunk the shader
+   * collapses (instances × index count), and the caps are checked on that.
+   */
   reserve(out: { tris: number; draws: number }): { tris: number; draws: number } {
     let tris = 2;
     let draws = 1;
@@ -471,8 +708,8 @@ export class EstateScene {
     }
     for (let i = 0; i < this.species.length; i += 1) {
       const s = this.species[i];
-      if (s.full?.uploaded && s.partition.nearCount > 0) { tris += s.partition.nearCount * s.fullTris; draws += 1; }
-      if (s.crown?.uploaded && s.partition.farCount > 0) { tris += s.partition.farCount * s.crownTris; draws += 1; }
+      if (s.full?.uploaded && s.partition.nearCount > 0) { tris += (s.partition.nearCount + s.nearLobes) * s.fullTris; draws += 1; }
+      if (s.crown?.uploaded && s.partition.farCount > 0) { tris += (s.partition.farCount + s.farLobes) * s.crownTris; draws += 1; }
     }
     out.tris = tris;
     out.draws = draws;
@@ -510,13 +747,16 @@ export class EstateScene {
     if (massing) showParts(massing.parts, false);
   }
 
-  /** Tells the scheduler which files drew this frame (eviction's "not seen for" clocks). */
+  /**
+   * Tells the scheduler which files drew this frame (eviction's "not seen for"
+   * clocks): a building's F while F fades out (FADE_DOWN) too, until the fade ends.
+   */
   markSeen(scheduler: EstateScheduler, now: number): void {
     for (let i = 0; i < this.siteFiles.length; i += 1) scheduler.seen(this.siteFiles[i], now);
     for (let i = 0; i < this.buildings.length; i += 1) {
       const b = this.buildings[i];
       if (!b.group.visible) continue;
-      if (b.shown >= LOD_FACADE && b.facadeId) scheduler.seen(b.facadeId, now);
+      if ((b.shown >= LOD_FACADE || b.fade === FADE_DOWN) && b.facadeId) scheduler.seen(b.facadeId, now);
       if (b.shown >= LOD_DETAIL && b.detailId) scheduler.seen(b.detailId, now);
     }
   }
@@ -550,6 +790,7 @@ export class EstateScene {
     for (const parts of all) for (const p of parts) { p.uploaded = false; p.object.visible = false; }
     for (const b of this.buildings) {
       b.shown = LEVEL_NONE;
+      b.fade = FADE_NONE;
       b.interior.visible = false;
     }
     this.invalidateTrees();

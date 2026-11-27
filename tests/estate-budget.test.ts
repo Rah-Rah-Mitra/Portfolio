@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { estateToThree, pointBoxDistance } from '../lib/estate/frames';
 import { ESTATE_SITE_IDS } from '../lib/estate/ids';
 import {
-  ESTATE_VFOV_DEG, LOD_FACADE, LodSelector, RESIDENT_ALL, RESIDENT_FACADE, RESIDENT_MASSING, sseScale,
+  ESTATE_VFOV_DEG, FADE_UP, LOD_FACADE, LodFades, LodSelector, RESIDENT_ALL, RESIDENT_FACADE, RESIDENT_MASSING, sseScale,
   type LodBuildingInput,
 } from '../lib/estate/lod';
 import { parseNav } from '../lib/estate/nav';
@@ -16,13 +16,16 @@ import { EYE_HEIGHT } from '../lib/estate/storeys';
 import { FOV_RANGE } from '../lib/estate/settings';
 import { ESTATE_TIERS, ESTATE_TIER_TABLE, type EstateTier } from '../lib/estate/tiers';
 import { InteriorSystem, type InteriorScheduler } from '../components/workbench/estate/engine/interior';
-import { levelCosts, type LevelCosts } from '../components/workbench/estate/engine/levels';
+import {
+  EDGE_MIN_STOREY_PX, TOON_EDGE_MIN_STOREY_PX, edgeReachM, levelCosts, type LevelCosts,
+} from '../components/workbench/estate/engine/levels';
 import { createGlbLoader, parseGlb, readPayload } from '../components/workbench/estate/engine/loaders';
 import { createMaterialKit } from '../components/workbench/estate/engine/materials';
 import { createPalette } from '../components/workbench/estate/engine/palette';
 import { interiorParts, siteParts } from '../components/workbench/estate/engine/parts';
 import { EstateScene } from '../components/workbench/estate/engine/scene';
 import { createTreePartition, partitionTrees } from '../components/workbench/estate/engine/trees';
+import { treeVariant } from '../lib/estate/treeVariant';
 import { fallbackAerialPose, posterPose } from '../components/workbench/estate/engine/views';
 
 // The caps proof behind decision C11 and G3's "every pose on the CI grid"
@@ -70,7 +73,8 @@ const STEP_M = 20;
  * face, looking at it, high tier, everything resident.
  *  - pack.4a3c0883.json: the published v1.2 release (the GitHub release's
  *    zips, packed with --release; the committed pack), measured 2026-10-06:
- *    S1 37,929 / 24, S2 572,413 / 38 and S3 558,929 / 60, all far inside the
+ *    S1 37,929 / 24, S2 572,413 / 38 and S3 558,929 / 60 (before P2's ink,
+ *    below), all far inside the
  *    high tier's 1.2 M / 150, against §7.11's 37 k / 24, 549 k / 38 and
  *    ~677 k / ~87 (the estate's detail is lighter than the plan's estimate).
  * History (candidate packs of the same rc2 zips, never committed, so no
@@ -84,9 +88,32 @@ const STEP_M = 20;
  *    F, S3 +17,440; draws unchanged. The release changed only the interior
  *    files (one quantisation lattice per file, profile stand-ins for
  *    furniture), and S1–S3 draw no interior, so its pins equal rc2b's.
+ * Engine changes on the same pack:
+ *  - P2 of the render-quality plan (2026-11-27): the façade's 1 px GL lines
+ *    became ink quads (engine/ink.ts), two triangles a segment (72,547
+ *    segments over the 14 façades, pack facade.edges), in the same one draw,
+ *    and the engine books the ink (its draw and triangles) only on buildings
+ *    within the ink's reach, where scene.ts draws it; this model does the same
+ *    (`pose`'s inkReach, the engine's own reach at pixel ratio 1). S2 (the
+ *    poster's overview, every building at F): the buildings within the reach
+ *    book their ink, +100,404 triangles, and the 4 beyond it no longer book
+ *    the line draw the old model counted on every building, −4 draws, so
+ *    672,817 / 34; S3 (street level, every visible building within the reach)
+ *    +113,206 triangles, draws unchanged; S1 (massing only) unchanged. Was
+ *    S2 572,413 / 38 and S3 558,929 / 60.
+ *  - P5 of the render-quality plan (2026-11-27, same pack): every tree
+ *    carries 0–2 lobes (lib/estate/treeVariant.ts), extra instances of its
+ *    species' mesh in the same draw as the tree, near (the full tree, 108
+ *    triangles) and far (the crown, 12) alike so a tree keeps its outline
+ *    across the swap; the shader collapses a lobe's trunk but the renderer
+ *    still counts it, and this model books them as scene.reserve() does. S1
+ *    and S2 +9,348 (every tree's lobes on the far crowns); S3 +16,260 (72
+ *    near lobes within the high tier's 80 m, 7,776, and the far set's,
+ *    8,484); draws unchanged. Was S1 37,929 / 24, S2 672,817 / 34 and S3
+ *    672,135 / 60.
  */
 const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readonly [number, number]>>>> = {
-  'pack.4a3c0883.json': { S1: [37_929, 24], S2: [572_413, 38], S3: [558_929, 60] },
+  'pack.4a3c0883.json': { S1: [47_277, 24], S2: [682_165, 34], S3: [688_395, 60] },
 };
 
 /**
@@ -114,20 +141,33 @@ const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readon
  *    one lattice) and moved S5 by +4,008: the hall's 501 furniture stand-ins
  *    beyond the high tier's 25 m are 20 triangles each (a top over a pedestal
  *    or body), not the 12-triangle box.
+ *  - P2 of the render-quality plan (2026-11-27, same pack): the façade ink's
+ *    two triangles a segment, booked within the ink's reach (see PINNED; at
+ *    eye level every visible building's F is within it): S4 +145,094 and S5
+ *    +145,094 (high tier); S4-min unchanged (the min tier draws no edges);
+ *    draws unchanged. Was S4 730,461 / 46 and S5 673,569 / 54.
+ *  - P5 of the render-quality plan (2026-11-27, same pack): the trees' lobes
+ *    (see PINNED), near and far: S4 +16,356 (73 near lobes within 80 m of the
+ *    landing, 7,884, and the far set's, 8,472), S4-min +1,264 (no tree within
+ *    the min tier's 15 m: far lobes only) and S5 +15,204 (61 near, 6,588, and
+ *    far, 8,616); draws unchanged. Was S4 875,555 / 46, S4-min 295,749 / 27
+ *    and S5 818,663 / 54.
  */
 type InsideId = 'S4' | 'S4-min' | 'S5';
 const PINNED_INSIDE: Readonly<Record<string, Readonly<Record<InsideId, readonly [number, number]>>>> = {
-  'pack.4a3c0883.json': { S4: [730_461, 46], 'S4-min': [295_749, 27], S5: [673_569, 54] },
+  'pack.4a3c0883.json': { S4: [891_911, 46], 'S4-min': [297_013, 27], S5: [833_867, 54] },
 };
 
-interface SpeciesCost { centres: Float32Array; count: number; fullTris: number; crownTris: number }
+/** `lobes`: each tree's lobe count (lib/estate/treeVariant.ts; scene.ts draws them in the near or far draw, after the trees). */
+interface SpeciesCost { centres: Float32Array; count: number; fullTris: number; crownTris: number; lobes: Uint8Array }
 
 describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in public/estate/v1.2', () => {
   let pack: EstatePack;
   const species: SpeciesCost[] = [];
   const spheres: Sphere[] = [];
   const quadrants: Array<{ sphere: Sphere; tris: number }> = [];
-  const costs: Record<EstateTier, LevelCosts[]> = { high: [], mid: [], low: [], min: [] };
+  /** Per building: costs without the façade ink, and with it (levels.ts LevelWiring keeps the same two). */
+  let plainCosts: LevelCosts[] = [];
   let edgedCosts: LevelCosts[] = [];
 
   beforeAll(async () => {
@@ -136,7 +176,7 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     const payload = await readPayload(new Uint8Array(readFileSync(join(packDir, site.file.path))), site.file.path);
     const parts = siteParts((await parseGlb(createGlbLoader(), payload.bytes)).scene);
     if (parts.kind !== 'site') throw new Error('the site file did not decode as the site');
-    for (const s of parts.species) {
+    for (const [speciesIndex, s] of parts.species.entries()) {
       const full = s.full?.object as InstancedMesh | undefined;
       const crown = s.crown?.object as InstancedMesh | undefined;
       const mesh = full ?? crown;
@@ -146,7 +186,9 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       const centres = new Float32Array(2 * count);
       for (let i = 0; i < count; i += 1) { centres[2 * i] = m[16 * i + 12]; centres[2 * i + 1] = m[16 * i + 14]; }
       const tris = (o: InstancedMesh | undefined) => (o ? Math.floor((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) : 0);
-      species.push({ centres, count, fullTris: tris(full), crownTris: tris(crown) });
+      const lobes = new Uint8Array(count);
+      for (let i = 0; i < count; i += 1) lobes[i] = treeVariant(centres[2 * i], centres[2 * i + 1], speciesIndex).lobes;
+      species.push({ centres, count, fullTris: tris(full), crownTris: tris(crown), lobes });
     }
     for (const b of pack.sites) {
       const [lo, hi] = b.bounds;
@@ -157,8 +199,7 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       const centre = new Vector3(...estateToThree([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]));
       quadrants.push({ sphere: new Sphere(centre, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2), tris: q.tris });
     }
-    for (const tier of ESTATE_TIERS) costs[tier] = pack.sites.map((b) => levelCosts(b, ESTATE_TIER_TABLE[tier].edges));
-    // Toon shading draws the edge lines on every tier: F's cost with its line draw.
+    plainCosts = pack.sites.map((b) => levelCosts(b, false));
     edgedCosts = pack.sites.map((b) => levelCosts(b, true));
   }, 60_000);
 
@@ -170,17 +211,24 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
   const look = new Vector3();
   const visible: boolean[] = ESTATE_SITE_IDS.map(() => false);
   const selector = new LodSelector(ESTATE_SITE_IDS.length);
-  const partitions = new Map<string, Array<{ near: number; far: number }>>();
+  const fades = new LodFades(ESTATE_SITE_IDS.length);
+  /** The last `fades` pose let in at least one up-fade (massing → F/D) when everything arrived. */
+  let upFaded = false;
+  const partitions = new Map<string, Array<{ near: number; far: number; lobes: number; farLobes: number }>>();
 
   /** Near and far tree counts per species about plan point (x, z), three world, at radius r. Cached per position. */
-  const treeSplit = (x: number, z: number, r: number): Array<{ near: number; far: number }> => {
+  const treeSplit = (x: number, z: number, r: number): Array<{ near: number; far: number; lobes: number; farLobes: number }> => {
     const key = `${x}|${z}|${r}`;
     let split = partitions.get(key);
     if (!split) {
       split = species.map((s) => {
         const p = createTreePartition(s.count);
         partitionTrees(s.centres, s.count, x, z, r, p);
-        return { near: p.nearCount, far: p.farCount };
+        let lobes = 0;
+        for (let k = 0; k < p.nearCount; k += 1) lobes += s.lobes[p.near[k]];
+        let farLobes = 0;
+        for (let k = 0; k < p.farCount; k += 1) farLobes += s.lobes[p.far[k]];
+        return { near: p.nearCount, far: p.farCount, lobes, farLobes };
       });
       partitions.set(key, split);
     }
@@ -201,8 +249,24 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       resident?: number; fullTrees?: boolean; force?: number; vfov?: number; position?: readonly number[]; target?: readonly number[]; fov?: number;
       /** Edge lines on whatever the tier says (toon shading). */
       edges?: boolean;
+      /**
+       * Metres within which a building's F books its ink (as the engine's
+       * LevelWiring does, eye to the building's box). Default the engine's own
+       * reach at this K, pixel ratio 1 (the farthest it reaches): a typical
+       * storey EDGE_MIN_STOREY_PX tall, TOON_EDGE_MIN_STOREY_PX under toon.
+       * Infinity books it on every building, an upper bound.
+       */
+      inkReach?: number;
       /** The active interior's reserve (InteriorSystem.reserveTris/-Draws) and the building the camera is inside (held at F). */
       interior?: { tris: number; draws: number; inside: number };
+      /**
+       * Every visible building cross-fades (P6) as the engine runs it: from
+       * massing (only the box resident) up to its level as everything arrives
+       * at once, the next frame with that booking in the reserve, then down to
+       * massing again (lean). The result is the most any of those frames
+       * draws, the overlap included (a fade's outgoing level beside its new one).
+       */
+      fades?: boolean;
     } = {},
   ): PoseResult => {
     const row = ESTATE_TIER_TABLE[tier];
@@ -231,8 +295,8 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     const radius = options.fullTrees === false ? 0 : row.treeRadiusM;
     const split = treeSplit(camera.position.x, camera.position.z, radius);
     split.forEach((s, i) => {
-      if (s.near > 0) { reserveTris += s.near * species[i].fullTris; reserveDraws += 1; }
-      if (s.far > 0) { reserveTris += s.far * species[i].crownTris; reserveDraws += 1; }
+      if (s.near > 0) { reserveTris += (s.near + s.lobes) * species[i].fullTris; reserveDraws += 1; }
+      if (s.far > 0) { reserveTris += (s.far + s.farLobes) * species[i].crownTris; reserveDraws += 1; }
     });
 
     if (options.interior) {
@@ -241,7 +305,12 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     }
     const eye = [camera.position.x, -camera.position.z, camera.position.y];
     const k = sseScale(Math.floor(Math.sqrt(row.pixelCap / STAGE_ASPECT)), vfov);
-    const tierCosts = options.edges ? edgedCosts : costs[tier];
+    // The ink, as the engine books it: while the tier (or toon) draws edges, on
+    // the buildings within the ink's reach.
+    const inked = options.edges === true || row.edges;
+    const reach = options.inkReach ?? edgeReachM(k, options.edges ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX, 1);
+    const distances = pack.sites.map((b) => pointBoxDistance(eye, b.bounds[0], b.bounds[1]));
+    const tierCosts = pack.sites.map((_, i) => (inked && distances[i] <= reach ? edgedCosts[i] : plainCosts[i]));
     if (options.force !== undefined) {
       let tris = reserveTris;
       let draws = reserveDraws;
@@ -256,13 +325,38 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     }
     const inputs: LodBuildingInput[] = pack.sites.map((b, i) => ({
       visible: visible[i],
-      distance: pointBoxDistance(eye, b.bounds[0], b.bounds[1]),
+      distance: distances[i],
       massingError: b.massing?.error ?? 0,
       resident: options.resident ?? RESIDENT_ALL,
       tris: tierCosts[i].tris,
       draws: tierCosts[i].draws,
       ...(options.interior?.inside === i ? { maxLevel: LOD_FACADE as 1 } : {}),
     }));
+    if (options.fades) {
+      selector.reset();
+      fades.reset();
+      let worstTris = 0;
+      let worstDraws = 0;
+      let over = false;
+      const run = (now: number, bs: LodBuildingInput[], lean = false) => {
+        const booked = { tris: fades.tris, draws: fades.draws };
+        selector.select(bs, { now, k, tier: row, lean, reserveTris: reserveTris + booked.tris, reserveDraws: reserveDraws + booked.draws });
+        fades.update(selector, bs, { now, halted: false, tier: row });
+        // Drawn: the selection less last frame's booking, plus what this frame's fades really draw.
+        const tris = selector.tris - booked.tris + fades.tris;
+        const draws = selector.draws - booked.draws + fades.draws;
+        worstTris = Math.max(worstTris, tris);
+        worstDraws = Math.max(worstDraws, draws);
+        if (selector.overBudget) over = true;
+      };
+      run(0, inputs.map((b) => ({ ...b, resident: RESIDENT_MASSING })));
+      run(16, inputs);
+      upFaded = fades.kind.includes(FADE_UP);
+      run(32, inputs);
+      run(1000, inputs, true);
+      run(1016, inputs, true);
+      return { tris: worstTris, draws: worstDraws, overBudget: over, reserveTris, reserveDraws, levels: [...selector.level] };
+    }
     selector.reset();
     selector.select(inputs, { now: Number.NaN, k, tier: row, reserveTris, reserveDraws });
     return { tris: selector.tris, draws: selector.draws, overBudget: selector.overBudget, reserveTris, reserveDraws, levels: [...selector.level] };
@@ -312,6 +406,8 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
   // every tier. A wider frustum takes in more buildings, so the floor (all of
   // them at massing plus the reserve) is what could pass a cap: every height
   // and tier at the widest lens with the lines' draws counted, on a 40 m grid.
+  // The ink is booked on every building at any distance (inkReach Infinity), an
+  // upper bound on what the engine books (only within the reach).
   it('keeps the widest first-person lens, outlined on every tier (toon), inside each tier’s caps', () => {
     let poses = 0;
     const failures: string[] = [];
@@ -321,7 +417,7 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
         for (let gy = 0; gy <= 400; gy += 2 * STEP_M) {
           for (const h of HEIGHTS) {
             for (let a = 0; a < HEADINGS; a += 1) {
-              const r = pose(gx, gy, h, (a * 2 * Math.PI) / HEADINGS, PITCH_DEG[h], tier, { fov: FOV_RANGE.max, edges: true });
+              const r = pose(gx, gy, h, (a * 2 * Math.PI) / HEADINGS, PITCH_DEG[h], tier, { fov: FOV_RANGE.max, edges: true, inkReach: Infinity });
               poses += 1;
               if ((r.overBudget || r.tris > row.maxTris || r.draws > row.maxDraws) && failures.length < 10) {
                 failures.push(`${tier} (${gx}, ${gy}, ${h}) heading ${a * 45}°: ${r.tris} tris, ${r.draws} draws (caps ${row.maxTris}, ${row.maxDraws})`);
@@ -333,6 +429,41 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     }
     expect(poses).toBe(121 * 5 * 8 * 4);
     expect(failures).toEqual([]);
+  }, 120_000);
+
+  // P6's cross-fades draw a building's outgoing level beside its new one for
+  // LOD_FADE_MS. A fade starts only where that fits in the room the selection
+  // left, and its booking rides in the next frame's reserve: every visible
+  // building switching at once, both ways, stays inside the caps.
+  it('keeps every frame of a cross-fade, the overlap included, inside its tier’s caps', () => {
+    let poses = 0;
+    let faded = 0;
+    let up = 0;
+    const failures: string[] = [];
+    for (const tier of ESTATE_TIERS) {
+      const row = ESTATE_TIER_TABLE[tier];
+      for (let gx = 0; gx <= 400; gx += 2 * STEP_M) {
+        for (let gy = 0; gy <= 400; gy += 2 * STEP_M) {
+          for (const h of HEIGHTS) {
+            for (let a = 0; a < HEADINGS; a += 2) {
+              const r = pose(gx, gy, h, (a * 2 * Math.PI) / HEADINGS, PITCH_DEG[h], tier, { fades: true });
+              poses += 1;
+              if (fades.running > 0) faded += 1;
+              if (upFaded) up += 1;
+              if ((r.overBudget || r.tris > row.maxTris || r.draws > row.maxDraws) && failures.length < 10) {
+                failures.push(`${tier} (${gx}, ${gy}, ${h}) heading ${a * 45}°: ${r.tris} tris, ${r.draws} draws (caps ${row.maxTris}, ${row.maxDraws})`);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(poses).toBe(121 * 5 * 4 * 4);
+    expect(failures).toEqual([]);
+    // The proof is not vacuous: most poses let up-fades in as everything
+    // arrives, and most end with down-fades running.
+    expect(up).toBeGreaterThan(poses / 2);
+    expect(faded).toBeGreaterThan(poses / 2);
   }, 120_000);
 
   // ---- §7.11's scenarios ---------------------------------------------------------------
@@ -388,7 +519,8 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       expect(interior.inside).toBe(index);
       let worst = { tris: 0, draws: 0, overBudget: false };
       for (let a = 0; a < HEADINGS; a += 1) {
-        const r = pose(eye[0], eye[1], eye[2], (a * 2 * Math.PI) / HEADINGS, 0, tier, { fov, interior, edges });
+        // The widest-lens check (edges on) books the ink at any distance: an upper bound.
+        const r = pose(eye[0], eye[1], eye[2], (a * 2 * Math.PI) / HEADINGS, 0, tier, { fov, interior, edges, ...(edges ? { inkReach: Infinity } : {}) });
         expect(r.levels[index], 'the building the camera is in is held at F or below').toBeLessThanOrEqual(LOD_FACADE);
         if (r.tris > worst.tris) worst = { tris: r.tris, draws: Math.max(worst.draws, r.draws), overBudget: r.overBudget };
         else worst.draws = Math.max(worst.draws, r.draws);

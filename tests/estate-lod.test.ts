@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import budgets from '../lib/estate/packBudgets.json';
 import {
-  DWELL_MS, ESTATE_VFOV_DEG, FACADE_ERROR, LOD_DETAIL, LOD_FACADE, LOD_MASSING, LOD_NONE, LOD_TIERS, LodSelector,
-  RESIDENT_ALL, RESIDENT_DETAIL, RESIDENT_FACADE, RESIDENT_MASSING, STEP_DOWN_RATIO, coarsenDistance, levelAvailable,
-  levelError, lodTier, modeVfov, nextWant, refineDistance, screenError, sseScale, type LodBuildingInput, type LodFrame, type LodTier,
+  DWELL_MS, ESTATE_VFOV_DEG, FACADE_ERROR, FADE_DETAIL, FADE_DOWN, FADE_NONE, FADE_UP, LOD_DETAIL, LOD_FACADE, LOD_FADE_MAX,
+  LOD_FADE_MS, LOD_MASSING, LOD_NONE, LOD_TIERS, LodFades, LodSelector, RESIDENT_ALL, RESIDENT_DETAIL, RESIDENT_FACADE, RESIDENT_MASSING,
+  STEP_DOWN_RATIO, coarsenDistance, fadeKind, fadeOutgoing, levelAvailable, levelError, lodTier, modeVfov, nextWant, refineDistance,
+  screenError, sseScale, type LodBuildingInput, type LodFadeFrame, type LodFrame, type LodTier,
 } from '../lib/estate/lod';
 
 // Plan §7.4. The table's worked distances are at K = 606 (a 700 px buffer at
@@ -567,5 +568,225 @@ describe('the selector', () => {
     expect(Array.from(sel.want)).toEqual([LOD_MASSING, LOD_MASSING]);
     expect(Array.from(sel.since)).toEqual([-Infinity, -Infinity]);
     expect([sel.tris, sel.draws, sel.overBudget]).toEqual([0, 0, false]);
+  });
+});
+
+describe('the level cross-fade (render-quality P6)', () => {
+  const FAR = 1000; // massing at K = 606, τ = 2 (M → F refines inside 697 m)
+  const MID = 100; // F
+  const NEAR = 10; // D
+  const fadeFrame = (now: number, over: Partial<LodFadeFrame> = {}): LodFadeFrame => ({ now, halted: false, tier: roomy, ...over });
+  // One frame in the engine's order: select with last frame's fades booked, then update the fades.
+  const step = (sel: LodSelector, fades: LodFades, bs: LodBuildingInput[], now: number, over: Partial<LodFadeFrame> = {}, tier = roomy) => {
+    sel.select(bs, frame(now, { tier, reserveTris: fades.tris, reserveDraws: fades.draws }));
+    return fades.update(sel, bs, fadeFrame(now, { tier, ...over }));
+  };
+
+  it('fades massing and F either way and D in over F; D out is a cut', () => {
+    expect(LOD_FADE_MS).toBe(250);
+    expect(LOD_FADE_MS).toBeLessThan(DWELL_MS);
+    expect(fadeKind(LOD_MASSING, LOD_FACADE)).toBe(FADE_UP);
+    expect(fadeKind(LOD_MASSING, LOD_DETAIL)).toBe(FADE_UP);
+    expect(fadeKind(LOD_FACADE, LOD_MASSING)).toBe(FADE_DOWN);
+    expect(fadeKind(LOD_DETAIL, LOD_MASSING)).toBe(FADE_DOWN);
+    expect(fadeKind(LOD_FACADE, LOD_DETAIL)).toBe(FADE_DETAIL);
+    expect(fadeKind(LOD_DETAIL, LOD_FACADE)).toBe(FADE_NONE);
+    expect(fadeKind(LOD_NONE, LOD_FACADE)).toBe(FADE_NONE);
+    expect(fadeKind(LOD_FACADE, LOD_FACADE)).toBe(FADE_NONE);
+    // What keeps drawing on the way out: massing going up, F coming down, nothing as D arrives.
+    expect([fadeOutgoing(FADE_UP), fadeOutgoing(FADE_DOWN), fadeOutgoing(FADE_DETAIL), fadeOutgoing(FADE_NONE)])
+      .toEqual([LOD_MASSING, LOD_FACADE, LOD_NONE, LOD_NONE]);
+  });
+
+  it('names the level a drawn switch left (from), with since as its time', () => {
+    const sel = new LodSelector(1);
+    const b = bldg({ distance: FAR });
+    sel.select([b], frame(0));
+    expect(sel.level[0]).toBe(LOD_MASSING);
+    expect(sel.from[0]).toBe(LOD_NONE); // the first draw came from nothing
+    b.distance = MID;
+    sel.select([b], frame(16));
+    expect([sel.from[0], sel.level[0], sel.since[0]]).toEqual([LOD_MASSING, LOD_FACADE, 16]);
+    sel.select([b], frame(32));
+    expect([sel.from[0], sel.since[0]]).toEqual([LOD_MASSING, 16]); // unchanged until the next switch
+    sel.reset();
+    expect(sel.from[0]).toBe(LOD_NONE);
+  });
+
+  it('runs LOD_FADE_MS from the switch, books the outgoing level, then ends and owes no frame', () => {
+    const sel = new LodSelector(1);
+    const fades = new LodFades(1);
+    const b = bldg({ distance: FAR });
+    step(sel, fades, [b], 0);
+    expect(fades.kind[0]).toBe(FADE_NONE); // the first draw is not a switch
+    expect(fades.running).toBe(0);
+    b.distance = MID;
+    step(sel, fades, [b], 100);
+    expect([fades.kind[0], fades.amount[0], fades.running, fades.started]).toEqual([FADE_UP, 0, 1, 1]);
+    expect([fades.tris, fades.draws]).toEqual([600, 1]); // the massing box, still drawn
+    step(sel, fades, [b], 100 + LOD_FADE_MS / 2);
+    expect(fades.amount[0]).toBeCloseTo(0.5, 6);
+    // The next frame's selection carried the booking in its reserve.
+    expect(sel.tris).toBe(600 + 40_000);
+    step(sel, fades, [b], 100 + LOD_FADE_MS);
+    expect([fades.kind[0], fades.amount[0], fades.running, fades.tris, fades.draws]).toEqual([FADE_NONE, 1, 0, 0, 0]);
+    // And nothing starts again on a level it already shows.
+    step(sel, fades, [b], 500);
+    expect([fades.running, fades.started]).toEqual([0, 1]);
+    fades.reset();
+    expect(fades.started).toBe(1); // the readout's count outlives a context reset
+  });
+
+  it('fades F out to massing, and D in over F at no extra cost', () => {
+    const sel = new LodSelector(1);
+    const fades = new LodFades(1);
+    const b = bldg({ distance: MID });
+    step(sel, fades, [b], 0);
+    b.distance = NEAR;
+    step(sel, fades, [b], 16);
+    expect([fades.kind[0], fades.tris, fades.draws]).toEqual([FADE_DETAIL, 0, 0]);
+    step(sel, fades, [b], 16 + LOD_FADE_MS);
+    b.distance = FAR;
+    step(sel, fades, [b], 16 + DWELL_MS);
+    expect(sel.level[0]).toBe(LOD_MASSING);
+    expect([fades.kind[0], fades.tris, fades.draws]).toEqual([FADE_DOWN, 40_000, 3]); // F on its way out (D went at once)
+  });
+
+  it('cuts under motionHalted(), and a halt ends a running fade', () => {
+    const sel = new LodSelector(1);
+    const fades = new LodFades(1);
+    const b = bldg({ distance: FAR });
+    step(sel, fades, [b], 0);
+    b.distance = MID;
+    step(sel, fades, [b], 16, { halted: true });
+    expect(fades.kind[0]).toBe(FADE_NONE);
+    b.distance = FAR;
+    step(sel, fades, [b], 16 + DWELL_MS);
+    expect(fades.kind[0]).toBe(FADE_DOWN);
+    step(sel, fades, [b], 32 + DWELL_MS, { halted: true });
+    expect([fades.kind[0], fades.running, fades.tris]).toEqual([FADE_NONE, 0, 0]);
+  });
+
+  it('ends a fade whose building leaves the view, loses its outgoing files, or changes level again', () => {
+    const run = (change: (b: LodBuildingInput) => void) => {
+      const sel = new LodSelector(1);
+      const fades = new LodFades(1);
+      const b = bldg({ distance: MID });
+      step(sel, fades, [b], 0);
+      b.distance = FAR;
+      step(sel, fades, [b], 16);
+      expect(fades.kind[0]).toBe(FADE_DOWN);
+      change(b);
+      step(sel, fades, [b], 50);
+      return fades;
+    };
+    expect(run((b) => { b.visible = false; }).kind[0]).toBe(FADE_NONE);
+    // F no longer resident mid-fade (F is pinned, so only a context reset does
+    // this): it cannot keep drawing, so the fade ends where it stands.
+    expect(run((b) => { b.resident = RESIDENT_MASSING; }).kind[0]).toBe(FADE_NONE);
+    // A ceiling breaks the hold: the level moves on, and the fade with it.
+    const sel = new LodSelector(1);
+    const fades = new LodFades(1);
+    const b = bldg({ distance: FAR });
+    step(sel, fades, [b], 0);
+    b.distance = NEAR;
+    step(sel, fades, [b], 16);
+    expect([sel.level[0], fades.kind[0]]).toEqual([LOD_DETAIL, FADE_UP]);
+    b.maxLevel = LOD_FACADE;
+    step(sel, fades, [b], 32);
+    expect([sel.level[0], fades.kind[0]]).toEqual([LOD_FACADE, FADE_NONE]); // D to F is a cut
+  });
+
+  it('holds a running fade to the cost it was let in at: one that grows (its ink comes into reach) ends', () => {
+    const sel = new LodSelector(1);
+    const fades = new LodFades(1);
+    const b = bldg({ distance: MID });
+    step(sel, fades, [b], 0);
+    b.distance = FAR;
+    step(sel, fades, [b], 16);
+    expect([fades.kind[0], fades.tris, fades.draws]).toEqual([FADE_DOWN, 40_000, 3]);
+    expect([fades.bookedTris[0], fades.bookedDraws[0]]).toEqual([40_000, 3]);
+    // A cost that shrinks keeps the fade, still booked at what it was let in at.
+    b.tris = [b.tris[0], 30_000, b.tris[2]];
+    step(sel, fades, [b], 32);
+    expect([fades.kind[0], fades.tris]).toEqual([FADE_DOWN, 40_000]);
+    // F's ink comes into reach mid-fade: the outgoing F now costs more than its
+    // booking, which the reserve did not hold room for, so the fade ends.
+    b.tris = [b.tris[0], 40_500, b.tris[2]];
+    b.draws = [b.draws[0], 4, b.draws[2]];
+    step(sel, fades, [b], 48);
+    expect([fades.kind[0], fades.running, fades.tris, fades.draws]).toEqual([FADE_NONE, 0, 0, 0]);
+  });
+
+  it('starts a fade only where its outgoing level fits in the room the caps leave', () => {
+    // Room for two F and one box beside them, not two boxes.
+    const tight = { tauPx: 2, maxTris: 2 * 40_000 + 600, maxDraws: 1e6 };
+    const sel = new LodSelector(2);
+    const fades = new LodFades(2);
+    const bs = [bldg({ distance: FAR }), bldg({ distance: FAR })];
+    step(sel, fades, bs, 0, {}, tight);
+    bs[0].distance = MID;
+    bs[1].distance = MID;
+    step(sel, fades, bs, 16, {}, tight);
+    expect(Array.from(sel.level)).toEqual([LOD_FACADE, LOD_FACADE]);
+    expect(sel.tris).toBe(80_000);
+    // One box fits in the 600 left, so building 0 fades; building 1 is a cut.
+    expect(Array.from(fades.kind)).toEqual([FADE_UP, FADE_NONE]);
+    expect(sel.tris + fades.tris).toBeLessThanOrEqual(tight.maxTris);
+    // Next frame the booking is in the reserve and the caps still hold.
+    step(sel, fades, bs, 32, {}, tight);
+    expect(Array.from(sel.level)).toEqual([LOD_FACADE, LOD_FACADE]);
+    expect(sel.tris).toBeLessThanOrEqual(tight.maxTris);
+    expect(fades.kind[0]).toBe(FADE_UP);
+  });
+
+  it('runs at most LOD_FADE_MAX at once; the rest cut', () => {
+    const n = LOD_FADE_MAX + 3;
+    const sel = new LodSelector(n);
+    const fades = new LodFades(n);
+    const bs = Array.from({ length: n }, () => bldg({ distance: FAR }));
+    step(sel, fades, bs, 0);
+    for (const b of bs) b.distance = MID;
+    step(sel, fades, bs, 16);
+    expect(fades.running).toBe(LOD_FADE_MAX);
+    expect(Array.from(fades.kind).filter((k) => k === FADE_UP)).toHaveLength(LOD_FADE_MAX);
+    expect(fades.tris).toBe(LOD_FADE_MAX * 600);
+  });
+
+  it('ends every fade when the floor alone breaks a cap', () => {
+    const sel = new LodSelector(1);
+    const fades = new LodFades(1);
+    const b = bldg({ distance: FAR });
+    step(sel, fades, [b], 0);
+    b.distance = MID;
+    step(sel, fades, [b], 16);
+    expect(fades.kind[0]).toBe(FADE_UP);
+    const starved = { tauPx: 2, maxTris: 100, maxDraws: 1e6 };
+    sel.select([b], frame(32, { tier: starved }));
+    expect(sel.overBudget).toBe(true);
+    fades.update(sel, [b], fadeFrame(32, { tier: starved }));
+    expect([fades.kind[0], fades.running, fades.tris]).toEqual([FADE_NONE, 0, 0]);
+  });
+
+  it('starts nothing for a hidden switch or a NaN clock, reuses its arrays, and reset() forgets everything', () => {
+    const sel = new LodSelector(1);
+    const fades = new LodFades(1);
+    const arrays = [fades.kind, fades.amount, fades.start];
+    const b = bldg({ distance: FAR });
+    step(sel, fades, [b], 0);
+    b.visible = false;
+    b.distance = MID;
+    step(sel, fades, [b], 16);
+    expect(fades.running).toBe(0);
+    b.visible = true;
+    b.distance = FAR;
+    step(sel, fades, [b], Number.NaN);
+    expect(fades.running).toBe(0);
+    expect(fades.update(sel, [b], fadeFrame(500))).toBe(fades);
+    arrays.forEach((a, i) => expect([fades.kind, fades.amount, fades.start][i]).toBe(a));
+    expect(() => fades.update(sel, [b, b], fadeFrame(600))).toThrow(RangeError);
+    expect(() => new LodFades(1.5)).toThrow(RangeError);
+    fades.reset();
+    expect([fades.kind[0], fades.amount[0], fades.running, fades.tris, fades.draws]).toEqual([FADE_NONE, 1, 0, 0, 0]);
   });
 });

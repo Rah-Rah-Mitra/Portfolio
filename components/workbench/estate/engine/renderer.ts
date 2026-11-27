@@ -2,6 +2,7 @@ import { WebGLRenderer, type WebGLRendererParameters } from 'three';
 import { startingTier } from '../../../../lib/estate/governorCore';
 import { capPixelRatio, msaaAtStart, tierRank, type EstateTier } from '../../../../lib/estate/tiers';
 import type { EstateUnavailableEvent } from '../engineApi';
+import { DRAW_ORDER } from './materials';
 
 // The renderer and its context (plan §7.7, §7.9, §7.10). three r186's
 // WebGLRenderer, never WebGPU. The decisions are pure functions so the node
@@ -188,8 +189,9 @@ export interface SortItem {
  * whatever their building. z is the sort depth three already negates under a
  * reversed depth buffer, so ascending is nearest first either way. Depth
  * testing is order-independent but for exactly equal depths, which the pack
- * keeps apart (no façade panel within 2 mm of a detail face); the edge lines
- * and the ground grid keep their places by renderOrder (materials.ts DRAW_ORDER).
+ * keeps apart (no façade panel within 2 mm of a detail face); the ground grid
+ * keeps its place, last, by renderOrder (materials.ts DRAW_ORDER; the façade
+ * ink is blended, in the transparent list).
  */
 export const nearestFirst = (a: SortItem, b: SortItem): number =>
   a.groupOrder - b.groupOrder
@@ -199,12 +201,27 @@ export const nearestFirst = (a: SortItem, b: SortItem): number =>
   || a.materialVariant - b.materialVariant
   || a.id - b.id;
 
+/**
+ * The transparent draw order: three's (far first, for blending) but for the
+ * `surface` renderOrder (materials.ts DRAW_ORDER, 0), whose draws there write
+ * depth and blend nothing — a building cross-fading between levels and Plan's
+ * two-sided interior — and so go nearest first, like the opaque list: far
+ * first, a fading block behind another was shaded whole before the one that
+ * hides it. The ink (0.5), glass (1) and Plan's marker keep far first.
+ */
+export const transparentOrder = (a: SortItem, b: SortItem): number =>
+  a.groupOrder - b.groupOrder
+  || a.renderOrder - b.renderOrder
+  || (a.renderOrder === DRAW_ORDER.surface ? a.z - b.z : b.z - a.z)
+  || a.id - b.id;
+
 /** The renderer settings every estate renderer shares. */
-export const configureRenderer = (renderer: Pick<WebGLRenderer, 'autoClear' | 'sortObjects' | 'info' | 'setOpaqueSort'>): void => {
+export const configureRenderer = (renderer: Pick<WebGLRenderer, 'autoClear' | 'sortObjects' | 'info' | 'setOpaqueSort' | 'setTransparentSort'>): void => {
   renderer.autoClear = true;
   renderer.sortObjects = true;
   renderer.info.autoReset = false;
   renderer.setOpaqueSort(nearestFirst);
+  renderer.setTransparentSort(transparentOrder);
 };
 
 export interface CreatedRenderer {

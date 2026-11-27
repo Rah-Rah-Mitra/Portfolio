@@ -36,6 +36,21 @@
   --color-accent-800: #2c455d;
   --color-accent-900: #1d2d3d;
 
+  /* Estate illustration inks — read ONLY by the Estate (the engine's
+     palette, lib/estate/palette.json extras, slots 32+, and the window's own
+     .wb-estate* rules), never by site UI: the hand-drawn aerial's two-tone
+     foliage, its few accent roofs and the warm paper its wash is mixed with.
+     Muted so they sit with the steel-blue ground; the rest of the site stays
+     blue. */
+  --color-estate-foliage-300: #b8c8a6;
+  --color-estate-foliage-400: #93ab86;
+  --color-estate-foliage-500: #6e8c68;
+  --color-estate-foliage-600: #4e6b52;
+  --color-estate-roof-a: #6f9b92;
+  --color-estate-roof-b: #8e86ae;
+  --color-estate-roof-c: #6181b8;
+  --color-estate-paper: #eadcc0;
+
   --font-heading: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-heading-weight: 600;
   --font-body: "Barlow", system-ui, sans-serif;
@@ -1131,6 +1146,33 @@ html[data-motion-paused="true"] .wb-fs-overlay { animation: none; }
 /* The ring is drawn by a layer above the canvas, so it shows over a live scene. */
 .wb-estate-stage::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .wb-estate-stage:focus-visible { outline: none; }
+/* The illustration style (the viewer's Toon setting; the engine writes
+   data-estate-style on the stage, and removes it when it is released): paper
+   over the drawing, multiplied in, so the scene's whites read as a sheet — a
+   faint warm wash (the ground warmed by --color-estate-paper), two pale
+   watercolour pools and a static grain. Fixed to the frame, like the paper a
+   drawing is on, so it never moves or animates and adds no frame of its own;
+   but a blend over a live canvas is not free: the compositor redoes the
+   multiply (an isolated group at the figure) on every frame the canvas draws,
+   and nothing over the canvas lets it be a direct overlay. Nothing at rest
+   (the engine draws nothing then); unmeasured on a hardware GPU in motion,
+   where ?estate-bench=1 with Toon on and off is the check. A pseudo-element
+   (nothing in the accessibility tree, pointer-events none) after the stage in
+   the figure: at z 1 it paints over the canvas and Walk's fade (z 1, earlier)
+   and under the HUD (z 2). Only
+   while the canvas is the picture (live or frozen): never over the poster
+   while it loads, nor on a GPU reset. */
+.wb-estate:is([data-estate-phase='live'], [data-estate-phase='frozen']) .wb-estate-figure:has(> .wb-estate-stage[data-estate-style='illustrated'])::after {
+  --estate-wash: color-mix(in srgb, var(--color-bg) 72%, var(--color-estate-paper));
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  mix-blend-mode: multiply; opacity: 0.6;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    radial-gradient(55% 45% at 18% 82%, color-mix(in srgb, var(--color-accent-200) 60%, transparent), transparent 72%),
+    radial-gradient(45% 38% at 84% 14%, color-mix(in srgb, var(--estate-wash) 85%, var(--color-neutral-400)), transparent 75%),
+    linear-gradient(var(--estate-wash), var(--estate-wash));
+  background-size: 160px 160px, auto, auto, auto;
+}
 .wb-estate-stage:focus-visible::after { outline: 2px solid var(--color-accent-700); outline-offset: -3px; box-shadow: inset 0 0 0 4px var(--paper-75); }
 .wb-estate-plate {
   position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%);

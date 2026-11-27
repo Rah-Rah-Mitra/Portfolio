@@ -8,7 +8,9 @@ import type { EstateNav } from '../../../../lib/estate/nav';
 import type { GpuRole } from '../../../../lib/estate/scheduler';
 import type { PackStorey } from '../../../../lib/estate/schema';
 import { BAND_CAPACITY } from '../../../../lib/estate/storeys';
+import { TREE_LOBES_MAX } from '../../../../lib/estate/treeVariant';
 import type { WalkFile } from '../../../../lib/estate/walk';
+import { inkFromLines } from './ink';
 
 // What a decoded pack GLB holds, as the engine draws it: one Part per geometry
 // (the scheduler's upload unit, plan §7.6 "≤ 1 geometry per frame"), with its
@@ -20,7 +22,8 @@ import type { WalkFile } from '../../../../lib/estate/walk';
 //    crown_<species> InstancedMeshes (role site, but full trees are role trees:
 //    the one thing eviction may take from stage 0, falling back to crowns);
 //  - f/<ID>: the `facade` node (its TRS is the dequantisation) holding the
-//    triangle Mesh(es) and one LineSegments of edges (role f);
+//    triangle Mesh(es) and one LineSegments of edges, which becomes the ink
+//    (ink.ts: a Mesh of screen-space quads in its place) as it is split (role f);
 //  - d/<ID>: one InstancedMesh per kit at the root, _STOREY per instance (role d);
 //  - i/<ID> (P5, interiorParts): `typical` (T, relative to its storey floor:
 //    the engine makes its own InstancedMeshes of it, opaque and glass, one
@@ -34,7 +37,7 @@ import type { WalkFile } from '../../../../lib/estate/walk';
 // site file, ground and crowns before full trees; within an interior, T, R
 // and the specials before furniture, proxies before full furniture.
 
-export type DrawObject = Mesh | InstancedMesh | LineSegments;
+export type DrawObject = Mesh | InstancedMesh;
 
 export interface Part {
   object: DrawObject;
@@ -49,6 +52,7 @@ export interface MassingNode { node: Object3D; parts: Part[] }
 export interface MassingParts { kind: 'massing'; parts: Part[]; bySite: Map<string, MassingNode> }
 export interface SiteSpecies { name: string; full: Part | null; crown: Part | null }
 export interface SiteParts { kind: 'site'; parts: Part[]; quadrants: Part[]; species: SiteSpecies[] }
+/** `edges` are the façade's ink (ink.ts), converted from the file's LINES primitive. */
 export interface FacadeParts { kind: 'facade'; parts: Part[]; node: Object3D; meshes: Part[]; edges: Part[] }
 export interface DetailParts { kind: 'detail'; parts: Part[] }
 
@@ -120,8 +124,8 @@ export interface GroundData { kind: 'ground'; parts: Part[]; ground: GroundGrid 
 
 export type DecodedParts = MassingParts | SiteParts | FacadeParts | DetailParts | InteriorParts | WalkData | NavData | GroundData;
 
-const isDrawable = (o: Object3D): o is DrawObject =>
-  (o as Mesh).isMesh === true || (o as LineSegments).isLineSegments === true;
+const isDrawable = (o: Object3D): o is DrawObject => (o as Mesh).isMesh === true;
+const isLines = (o: Object3D): o is LineSegments => (o as LineSegments).isLineSegments === true;
 
 /** Bytes a geometry (and an InstancedMesh's instance buffers) takes on the GPU. Shared arrays count once. */
 export const gpuBytes = (object: { geometry: BufferGeometry; isInstancedMesh?: boolean; instanceMatrix?: { array: ArrayLike<number> & { byteLength: number } }; instanceColor?: { array: { byteLength: number } } | null }): number => {
@@ -169,6 +173,29 @@ export const massingParts = (root: Object3D): MassingParts => {
   return { kind: 'massing', parts, bySite };
 };
 
+/**
+ * Room for a tree set's per-instance data (render-quality plan P5): the
+ * instance matrices grown to `capacity` (the first `count` kept, the pack's
+ * own) and a `_STOREY` u8 × 4 instance attribute the scene fills (trees.ts
+ * gatherTreeBytes: tone and the lobe flag; x stays 0, the site's storey). At
+ * decode, so the part's GPU bytes count both. Both sets hold their lobes too
+ * (scene.ts): up to TREE_LOBES_MAX more instances a tree, in the same draw.
+ */
+export const prepareTreeInstances = (mesh: InstancedMesh, capacity: number): void => {
+  const count = mesh.count;
+  const old = mesh.instanceMatrix;
+  if (old.count < capacity) {
+    const array = new Float32Array(16 * capacity);
+    array.set((old.array as Float32Array).subarray(0, 16 * count));
+    const grown = new InstancedBufferAttribute(array, 16);
+    grown.setUsage(old.usage);
+    mesh.instanceMatrix = grown;
+  }
+  if (!mesh.geometry.getAttribute(STOREY_ATTRIBUTE)) {
+    mesh.geometry.setAttribute(STOREY_ATTRIBUTE, new InstancedBufferAttribute(new Uint8Array(4 * capacity), 4));
+  }
+};
+
 export const siteParts = (root: Object3D): SiteParts => {
   const quadrants: Part[] = [];
   const speciesByName = new Map<string, SiteSpecies>();
@@ -182,10 +209,12 @@ export const siteParts = (root: Object3D): SiteParts => {
   for (const object of drawables(root)) {
     const name = object.name;
     if (name.startsWith('tree_') && (object as InstancedMesh).isInstancedMesh) {
+      prepareTreeInstances(object as InstancedMesh, (object as InstancedMesh).count * (1 + TREE_LOBES_MAX));
       const p = part(object, 'trees');
       lookup(name.slice('tree_'.length)).full = p;
       full.push(p);
     } else if (name.startsWith('crown_') && (object as InstancedMesh).isInstancedMesh) {
+      prepareTreeInstances(object as InstancedMesh, (object as InstancedMesh).count * (1 + TREE_LOBES_MAX));
       const p = part(object, 'site');
       lookup(name.slice('crown_'.length)).crown = p;
       crowns.push(p);
@@ -200,8 +229,13 @@ export const facadeParts = (root: Object3D): FacadeParts => {
   const node = root.getObjectByName('facade') ?? root;
   const meshes: Part[] = [];
   const edges: Part[] = [];
+  const lines: LineSegments[] = [];
+  node.traverse((o) => { if (isLines(o)) lines.push(o); });
+  // The ink replaces each LINES primitive before the parts are counted, so its
+  // GPU bytes (16 a segment, the quad) are what the scheduler books.
+  const ink = new Set<Object3D>(lines.map(inkFromLines));
   for (const object of drawables(node)) {
-    if ((object as LineSegments).isLineSegments) edges.push(part(object, 'f'));
+    if (ink.has(object)) edges.push(part(object, 'f'));
     else meshes.push(part(object, 'f'));
   }
   return { kind: 'facade', parts: [...meshes, ...edges], node, meshes, edges };

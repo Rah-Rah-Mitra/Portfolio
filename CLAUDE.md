@@ -221,21 +221,97 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
      drops events carrying any other. The engine appends its own canvas to the
      stage, takes pointer and wheel input on that canvas only and keys only when
      the stage itself is the target (scope 1, so HUD and registry buttons keep
-     native Enter/Space), and writes `data-estate-draws/-tris/-ms/-programs/-band`
-     on the stage at most twice a second.
+     native Enter/Space), and writes `data-estate-draws/-tris/-ms/-programs/-fades/-band`
+     on the stage at most twice a second (`-fades`: level cross-fades started,
+     P6, which e2e cases 2 and 11 require to be above 0).
      - `engine/core.ts` draws, with `renderer`, `clip`, `loaders`, `materials`,
        `scene`, `streaming`, `loop`, `governor`, `levels`, `stats` and
-       `lifecycle` beside it: one token palette (`lib/estate/palette.json`, read
-       at start through `shellDom.readTokenColours`; six programs, every switch a
+       lifecycle` beside it: one token palette (`lib/estate/palette.json`, a 64×1
+       texture read at start through `shellDom.readTokenColours`; six programs, every switch a
        uniform — toon shading too: one `uToon` IUniform shared by every material
        of the kit snaps a Lambert surface's lit ratio to three bands
        (`uToonCuts`/`uToonLevels` from `lib/estate/toon.ts toonBands` over the
        scene's own sky and ground colours, the top band the token itself; glass
-       untouched, no discard) and turns the line work to ink (the edge lines and
+       untouched, no discard) and turns the line work to ink (the façade ink and
        the massing's storey lines read the cut slot, accent-900; Plan's room
        marker, a lit surface in the edge slot, keeps accent-700), with the
        program key unchanged — no colour in
-       engine code; three's flat-shading normal is guarded
+       engine code. Toon is also the **illustration style** (render-quality
+       P3–P4, `lib/estate/illustration.ts`; `core.ts applyStyle` sets `uToon`,
+       `uStyle` and the ink's wobble together and writes
+       `data-estate-style="illustrated"` on the stage, a `READOUT_ATTRIBUTES`
+       key, so a release clears it): under `uStyle` the bands are redrawn as a
+       hand-drawn aerial (`toon.ts illustratedColour`, which the shader mirrors:
+       a lit face its token washed toward the palette's `paper` slot, shaded ones
+       times `uStyleLevels` tinted toward `shade`; façade glass washed too,
+       interior glass untouched); foliage reads a four-step green ramp shifted
+       by the tree's tone, grass a pale green wash; three buildings
+       (`accentRoofs`: NC_514, then farthest-point BLK_512 and BLK_504; never
+       the car park) draw their up-facing "Roof waterproofing" faces
+       (`ROOF_UP_MIN` against a face normal from screen derivatives, so parapet
+       sides keep neutral-400) in an accent token through one `uRoofSlot` per
+       building that its massing, F, D and interior uniforms share; tree crowns
+       carry an ellipsoid-fit smooth normal (octahedral bytes in `_meta.y/.w`,
+       `scene.ts prepareCrownNormals`; the pack writes 0 there, harness-checked)
+       that lights them under the style, and the near set (`_STOREY.w = 1`) gets
+       an ink rim from N·V against its own `fwidth`, widened to
+       `CROWN_RIM_FACET` within `CROWN_RIM_MAX_PX`, in CSS pixels
+       (`uPixelScale`, written by `setInk`, so DPR 2 and a governor notch keep
+       its weight), faded out below `CROWN_RIM_MIN_PX`. **Known gap:** the
+       rim is broken on the pack's low-poly crowns (an interpolated normal meets
+       N·V = 0 only at outline vertices; P7's crowns or a subdivision would fix
+       it), the far 12-triangle crowns get none, and where a lobe meets its
+       crown nothing is inked. The style's derivatives sit under uniform
+       `if`s, so the default look pays nothing for them. `index.css` multiplies
+       a paper wash (warm `--color-estate-paper`, two pools, static grain) over
+       the canvas while live or frozen: no frame of its own, but a compositor
+       blend every frame the canvas draws, unmeasured on a hardware GPU. Toon
+       without the style (the old flat bands, `uToonLevels`, "the top band the
+       token itself") is reachable from the kit only, kept as its fallback.
+       The palette's slots 0–31 are the pack's (`PACK_SLOTS`; materials stay
+       under it), 32–40 engine-only extras — `--color-estate-foliage-{300…600}`,
+       `--color-estate-roof-{a,b,c}`, then `paper` (neutral-100) and `shade`
+       (accent-300) — and the `--color-estate-*` tokens are read by the engine
+       and the `.wb-estate*` rules only, never site UI
+       (`tests/estate-palette.test.ts`). **Tree variation** (P5, not gated by
+       the style: the default look has it too): `lib/estate/treeVariant.ts`
+       hashes each tree's quantised position and species into a scale
+       0.85–1.15 about its foot, an aspect, a heading, a tone (0–3,
+       `_STOREY.y` = tone + 1) and 0–2 lobes (crown copies reaching 1.0–1.15 of
+       its half-width, trunk collapsed by `_STOREY.z`); the full tree and its far
+       crown take the same varied matrix, and both draws carry the lobes, so a
+       tree keeps its outline across the swap — instances only (capacity
+       count × 3, a re-partition uploads `mesh.count`'s range), each booked at
+       its mesh's whole triangle count, which the renderer counts; the
+       partition still reads the pack's translations, and
+       `tests/estate-tree-clearance.test.ts` proves no varied crown reaches a
+       building footprint (on v1.2 the nearest leaves stay ~4 m off a wall);
+       the façade's edges are **ink quads** (`engine/ink.ts`, the
+       sixth program in place of the old `LineBasicMaterial`): `facadeParts`
+       turns each F file's LINES primitive into a plain Mesh over an
+       InstancedBufferGeometry (one quad a segment, 16 B: the 16-bit ends, the
+       storey for `uStoreyMask`/`uBand`, the slot), a constant
+       `INK_WIDTH_CSS_PX` × pixel ratio wide, coverage antialiased in the
+       fragment shader with butt ends (`inkFade.ts inkAlongCoverage`: square
+       caps blended every joint twice and beaded a fading line), clipped at the
+       camera's near plane (`uInkNear`), and faded by distance to nothing at the
+       ink's reach (`inkReachFade`; `uInkWobble`, a static sin-free 2-D offset
+       per stored end, so segments sharing a vertex stay joined, is 0 unless
+       the illustration style is on, `STYLE_INK_WOBBLE_PX`, and clamped to
+       `INK_WOBBLE_MAX_PX`); blended, no depth write,
+       `forceSinglePass`, `DRAW_ORDER.ink` (0.5) in the transparent list after
+       Plan's depth-writing interior (0; drawn after the ink it painted over
+       half of each overhanging line) and before the interior glass (1), each
+       end pulled toward the eye by the depth its half width plus
+       `INK_DEPTH_MARGIN_PX` spans on screen (a pixel footprint, not a share of
+       the distance, which showed ink through parapets far out), F and massing
+       keeping polygonOffset while it draws. The ink's reach is moved, never
+       set (`stepInkReach`: a whole reach in `INK_RETREAT_MS`, to 0 over a tier
+       notch or the switch, back out, a third when toon or the lens moves the
+       edge reach; a cut when halted, frames through `activity.tweens`), so its
+       edge travels rather than popping; F's cost counts the ink's draw and two
+       triangles a segment on buildings within that reach (as
+       `tests/estate-budget.test.ts` models it); three's flat-shading normal is guarded
        against a zero screen derivative, `materials.ts FLAT_NORMAL_GUARDED`:
        SwiftShader gave one at eye-level poses on a heading that is a multiple
        of 90°, `normalize(0)` is NaN and the face drew black, 17 % of the frame
@@ -247,7 +323,43 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        out of — is never drawn as massing once its F is resident: its step to F
        is taken first, still within the caps, or an exit arc that lands past
        F's switch distance at min showed the block just left as a grey box;
-       the min tier draws trees within 15 m whole, crowns beyond); downloads through
+       the min tier draws trees within 15 m whole, crowns beyond); a drawn
+       massing ↔ F switch, and F → D, is a 250 ms cross-fade, not a cut
+       (render-quality P6: `lib/estate/lod.ts LodFades`, fed by the selector's
+       `from` and `since`; D only fades in, D → F is a cut, D → massing fades F
+       out with D gone at once): both levels draw, split by a complementary
+       interleaved-gradient-noise dither (`materials.ts FADE_DITHER`, per
+       building `uFade` = share, +1 in / −1 out; the massing, F/ink and D each
+       hold their own — D's uniforms share F's mask, band, cut and roof but not
+       its `uFade` — and F's ink scales its alpha by F's share), read only under
+       `#ifdef DOUBLE_SIDED`: a fading material is made two-sided through the
+       one owner of a material's sides, `materials.ts setSides` (reasons
+       `SIDES_PLAN`, `SIDES_FADE`; `setPlanSides`/`setFadeSides` each set only
+       their own, so Plan and a fade never undo each other), glass's exact
+       configuration bar `depthWrite`, so glass's programs (**still six**;
+       `setSides` undoes only sides it set, so a material built two-sided
+       stays so), alpha 1 while fading (the front-face programs' OPAQUE
+       define does that steady; F's window backs are the 35 % glass-interior
+       slot), and while the cut is off its back faces are discarded (an open F
+       shell showed its lit inside). Fading faces are in three's transparent
+       list at `DRAW_ORDER.surface`, which `renderer.ts transparentOrder`
+       draws nearest first (they write depth), the ink, glass and marker far
+       first after them. A fade starts only where its outgoing level fits in
+       the room the selection left, and books that cost (`bookedTris`/
+       `bookedDraws`) in the next frame's reserve for as long as it runs; an
+       outgoing level whose cost grows past its booking (its ink coming into
+       reach) ends the fade (the caps hold with the overlap:
+       `tests/estate-budget.test.ts`, every visible building fading both ways
+       on a 40 m grid), at most `LOD_FADE_MAX` (6) run at once (let in by
+       building index, not importance), frames come through
+       `activity.tweens`, only the frames where a fade starts or ends (a
+       material changes program, `scene.sidesChanged`) and the one after are
+       `excluded` from governor and G3 samples — a running fade's frames are
+       judged, its cost is real load — `scene.markSeen` keeps a fading-out F
+       seen (F is pinned, so this only keeps its clock honest; a fade whose
+       outgoing level stops being resident, as after a context reset, ends),
+       and under `motionHalted()` (Reduce camera motion included) every swap is
+       a cut; downloads through
        `lib/estate/scheduler.ts` (≤ 4 at once, ≤ 1 geometry upload a frame,
        pre-gzipped files sniffed and inflated by `DecompressionStream`; a file
        whose bytes had all arrived when its want flapped off is decoded and
@@ -356,7 +468,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        `uPlanCut` — all once the interior **and** the façade are resident. The
        cut's discard and its fill (back faces of opaque slots, flat
        `--color-accent-900`, the palette's `cut` slot) live only under
-       `#ifdef DOUBLE_SIDED`, and in Plan `materials.ts setPlanSides` makes the
+       `#ifdef DOUBLE_SIDED`, and in Plan `materials.ts setPlanSides` (a reason
+       for the sides' one owner, `setSides`, which the LOD cross-fade shares) makes the
        building's two interior opaque materials glass's exact configuration bar
        `depthWrite` (two-sided, single pass, transparent-sorted, alpha 1), so they
        draw with glass's programs: **still six programs**, and every other draw
@@ -519,8 +632,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        and GPU drain), never through `options.tier` or `applyNotch`, never
        touching MSAA or `estate:msaa`; the governor is not sampled meanwhile (a
        second "meter" governor keeps the readout live) and Auto resumes its
-       ladder where it stood. Toon draws the edge lines on every tier (detail
-       selection counts their draw, `LevelFrame.edges`, so the caps hold) out to
+       ladder where it stood. Toon draws the façade ink on every tier (detail
+       selection counts it, `LevelFrame.edges`/`inkReach`, so the caps hold) out to
        a 6 px storey (`TOON_EDGE_MIN_STOREY_PX`; at 4 px the windows' line work
        merged into a dark mass), and Edge lines off also drops the massing's
        storey lines. Walk's near plane follows the lens (`frames.ts
@@ -541,11 +654,14 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        (`scene.ts cull()`; three's `frustumCulled` is off everywhere); detail
        selection by screen-space error under the tier caps; the storey band's
        vertex collapse; near/far trees and furniture; and no `discard` outside the
-       two-sided programs. The opaque list draws **nearest first**
+       two-sided programs (a cross-fading building's materials join them for
+       its 250 ms, P6, in the transparent list, also nearest first:
+       `renderer.ts transparentOrder`). The opaque list draws **nearest first**
        (`renderer.ts nearestFirst`, installed by `configureRenderer`: three's
        default sorts by material before depth, and per-building materials made it
-       building order, the room underfoot last), the edge lines after the
-       surfaces and the 4 km ground grid last (`materials.ts DRAW_ORDER`), and an
+       building order, the room underfoot last), the 4 km ground grid after the
+       surfaces (`materials.ts DRAW_ORDER`; the façade ink is blended, drawn
+       after them all in the transparent list), and an
        instanced set whose instances are rewritten drops the bounding sphere three
        keeps as its sort depth. Same image (an exact 11-pose pixel diff against
        the previous order), same draws and triangles; the saving is fill, which
@@ -587,7 +703,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
      (Firefox's stand-in), programs and governor changes; and a verdict
      (`lib/estate/bench.ts`: ≤ 2 changes a segment, 0 requests on stairs and
      lifts). Each segment carries G3's figures beside the raw ones: `g3` leaves
-     out the frames that uploaded, compiled or followed a resize (the core's
+     out the frames that uploaded, compiled or followed a resize, and those at a
+     level cross-fade's program switch (the core's
      own `excluded`, passed through `core.probe`), `settled` also the first 5 s
      after live and after each notch change (G3's 4× CPU row); the verdict's
      `gaps` and its `g3` worst-segment figures read those, over §12.4's route
@@ -628,9 +745,12 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   interior, walk and nav file), checked by estate:check and
   `tests/estate-pack.test.ts`: the P5 real-data suites skip without them, so
   the gate is what fails. The engine pins are a tripwire at measured + 5 %
-  (942,000 B for the engine chunk since P5, which measures 913,125 B with the
-  viewer settings and toon shading; 278,000 B gzip for the Load click since P7,
-  which measures 269,562 B with the SETTINGS panel); the plan's 950,000 / 307,200 B are the hard ceiling. The chunk the engine shares with its HUD is named
+  (942,000 B for the engine chunk since P5, which measures 935,856 B with the
+  viewer settings, the ink quads, the illustration style, tree variation and
+  the LOD cross-fade; 278,000 B gzip for the Load click since P7, which
+  measures 277,554 B: no longer measured + 5 %, 446 B left, so the next engine
+  change must re-pin `engineGzip` with a reason, or trim, first); the plan's 950,000 /
+  307,200 B are the hard ceiling. The chunk the engine shares with its HUD is named
   `estate-shared-<hash>.js` in `vite.config.ts` (Rollup otherwise names it after
   whichever pure module it lists first), and the engine chunk is found by the
   module it holds, not by its facade, which Rollup drops once the bench chunk
@@ -710,9 +830,17 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   local fallback reply does not mention Plan; coplanar flicker under Plan's
   cut is untested; a download aborted after its headers but before its body
   was read is requested again on the next want (a disk-cache hit in
-  production, and the bench sees it as a second request). Not yet verified:
+  production, and the bench sees it as a second request); the LOD cross-fade
+  (P6) has no e2e case of its own (cases 2 and 11 require `data-estate-fades`
+  above 0, so a fade ran before case 2's six programs and case 11's zero
+  frames at rest), a fade's first frame draws the incoming level at share 0, a
+  fade still running when its building's level moves again ends there and
+  then (the next swap starts a fresh one or cuts), its dither is
+  screen-locked (it shimmers a little under camera motion), and with more
+  than six swaps in one frame the nearest building may cut while far ones
+  fade. Not yet verified:
   Firefox, a hardware GPU and pointer lock (plan §12's sign-off; every
-  measurement here is SwiftShader).
+  measurement here is SwiftShader), and the dissolve on a hardware GPU.
 - **FX desk backdrops** (`DeskBackdrop.tsx`, first child of `.wb-desk`, desktop
   only — in the main bundle it is only a gate that opens in an effect; the layer
   is the lazy `DeskBackdropLayer.tsx`, one `EngineBoundary` per engine so one

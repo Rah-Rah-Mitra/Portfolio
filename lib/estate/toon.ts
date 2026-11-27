@@ -71,3 +71,57 @@ export const toonBands = (sky: Rgb, ground: Rgb, light: EstateLight = ESTATE_LIG
     levels: [oblique / roof, shade / roof],
   };
 };
+
+// ---- the illustration style (plan P3) -------------------------------------------------------
+//
+// Under the style (the Toon setting, lib/estate/illustration.ts) the three
+// bands stay but are drawn as a hand-drawn aerial draws them: flat pale fills,
+// lit faces near-white, shaded faces a cool blue-grey. All colours are palette
+// slots (materials.ts): `paper` is the illustration's lit white
+// (--color-neutral-100), `shade` the hue shaded faces lean to
+// (--color-accent-300). The shader mirrors illustratedColour below exactly.
+
+export const ILLUSTRATION = Object.freeze({
+  /** A lit face is its token mixed this far toward paper. */
+  litWash: 0.55,
+  /** The mid and shade levels are lifted this far toward 1 (pale fills: shade is a tint, not a dark). */
+  levelLift: 0.1,
+  /**
+   * Shade-band faces are multiplied by the shade hue (its colour over its
+   * luminance) mixed in this far, mid-band faces half as far: a white wall
+   * reads near-white lit, a faintly cool grey mid and a blue-grey in shade.
+   */
+  shadeTint: 0.35,
+});
+
+/** The style's mid and shade levels: toon's own, lifted toward 1. */
+export const styledLevels = (bands: ToonBands, lift: number = ILLUSTRATION.levelLift): [number, number] => [
+  bands.levels[0] + (1 - bands.levels[0]) * lift,
+  bands.levels[1] + (1 - bands.levels[1]) * lift,
+];
+
+/** The band a lit ratio falls in: 0 lit, 1 mid, 2 shade (the shader's comparison). */
+export const toonBand = (lit: number, bands: ToonBands): 0 | 1 | 2 => (lit >= bands.cuts[0] ? 0 : lit >= bands.cuts[1] ? 1 : 2);
+
+/** The shade hue as a multiplier of luminance 1, mixed in by `amount`. */
+export const shadeTint = (shade: Rgb, amount: number = ILLUSTRATION.shadeTint): Rgb => {
+  const y = Math.max(luma(shade), 1e-4);
+  return [0, 1, 2].map((i) => 1 + (shade[i] / y - 1) * amount) as unknown as Rgb;
+};
+
+/**
+ * A non-foliage face's colour under the style (linear): `token` is its palette
+ * colour, `wash` whether it is washed toward paper (every face is but an
+ * accent roof, which keeps its colour), `band` its toon band.
+ */
+export const illustratedColour = (
+  token: Rgb, band: 0 | 1 | 2, bands: ToonBands, paper: Rgb, shade: Rgb, wash = true,
+): Rgb => {
+  const k = wash ? ILLUSTRATION.litWash : 0;
+  const lit: Rgb = [0, 1, 2].map((i) => token[i] + (paper[i] - token[i]) * k) as unknown as Rgb;
+  if (band === 0) return lit;
+  const levels = styledLevels(bands);
+  const level = band === 1 ? levels[0] : levels[1];
+  const tint = shadeTint(shade, ILLUSTRATION.shadeTint * band * 0.5);
+  return [0, 1, 2].map((i) => lit[i] * tint[i] * level) as unknown as Rgb;
+};

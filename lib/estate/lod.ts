@@ -203,8 +203,18 @@ export class LodSelector {
   readonly target: Int8Array;
   /** Screen-space error of the shown level, px (massing's while nothing is shown): P1 orders F by it. */
   readonly sse: Float64Array;
-  /** ms of each building's last switch; -Infinity before the first (the first draw is not a switch). */
+  /**
+   * ms of each building's last drawn switch (visible, from one level to another,
+   * neither LOD_NONE): the hold's clock and the change time a cross-fade
+   * (LodFades) starts from. -Infinity before the first (the first draw is not a switch).
+   */
   readonly since: Float64Array;
+  /**
+   * The level each building showed before its last change of level (LOD_NONE
+   * before the first). With `since === now` it names the level a drawn switch
+   * left this frame: the outgoing side of a cross-fade.
+   */
+  readonly from: Int8Array;
   /** The last frame's totals, reserve included. */
   tris = 0;
   draws = 0;
@@ -234,6 +244,7 @@ export class LodSelector {
     this.target = new Int8Array(count);
     this.sse = new Float64Array(count);
     this.since = new Float64Array(count);
+    this.from = new Int8Array(count);
     this.cur = new Int8Array(count);
     this.goal = new Int8Array(count);
     this.held = new Uint8Array(count);
@@ -249,6 +260,7 @@ export class LodSelector {
     this.target.fill(LOD_MASSING);
     this.sse.fill(0);
     this.since.fill(-Infinity);
+    this.from.fill(LOD_NONE);
     this.tris = 0;
     this.draws = 0;
     this.overBudget = false;
@@ -355,6 +367,7 @@ export class LodSelector {
       const shown = this.level[i];
       if (next !== shown) {
         if (b.visible && shown !== LOD_NONE && next !== LOD_NONE) this.since[i] = now;
+        this.from[i] = shown;
         this.level[i] = next;
       }
       this.sse[i] = screenError(levelError(next, b.massingError), b.distance, k);
@@ -364,5 +377,198 @@ export class LodSelector {
     this.holdUntil = holdUntil;
     return this;
 
+  }
+}
+
+// ---- cross-fades (render-quality plan P6) ------------------------------------------------
+//
+// A drawn switch between massing and F (either way), or from F to D, is not a
+// cut: for LOD_FADE_MS both levels draw, the incoming one on a growing share of
+// the pixels and the outgoing one on exactly the rest (engine/materials.ts: a
+// complementary ordered dither, so there are no holes and no pixel is drawn by
+// both). D only fades in (it is drawn over F); D → F is a cut, and D → massing
+// fades F out with D gone at once. The fade is shorter than the 400 ms hold, so
+// a building never switches again mid-fade unless the caps, residency or a
+// ceiling break the hold, which ends the fade where it stands.
+//
+// The overlap draws the outgoing level as well, so it is paid for: a fade starts
+// only where the outgoing level fits in the room the selector left under the
+// tier's caps, and the engine books every running fade's outgoing level, at the
+// cost it was let in at, as part of the next frame's reserve (`tris`, `draws`),
+// so the selector's caps hold with the overlap in them; an outgoing level whose
+// cost grows past its booking (its ink comes into reach) ends the fade. At most
+// LOD_FADE_MAX run at once; another swap is a cut.
+// Under motionHalted() (the viewer's Reduce camera motion included) every swap
+// is a cut and running fades end.
+
+/** How long a level cross-fade runs, ms: under DWELL_MS, so the hold outlasts it. */
+export const LOD_FADE_MS = 250;
+/** At most this many buildings cross-fade at once; a swap beyond them is a cut. */
+export const LOD_FADE_MAX = 6;
+
+/** No fade: the building shows its level whole. */
+export const FADE_NONE = 0;
+/** Massing goes out while F (and D, toward D) comes in. */
+export const FADE_UP = 1;
+/** F goes out (D, if it was shown, goes at once) while massing comes in. */
+export const FADE_DOWN = 2;
+/** D comes in over F; nothing goes out. */
+export const FADE_DETAIL = 3;
+
+/** The cross-fade a drawn switch from → to takes, or FADE_NONE for a cut. */
+export const fadeKind = (from: number, to: number): number => {
+  if (from === LOD_MASSING && (to === LOD_FACADE || to === LOD_DETAIL)) return FADE_UP;
+  if ((from === LOD_FACADE || from === LOD_DETAIL) && to === LOD_MASSING) return FADE_DOWN;
+  if (from === LOD_FACADE && to === LOD_DETAIL) return FADE_DETAIL;
+  return FADE_NONE;
+};
+
+/** The level a fade keeps drawing on its way out (it must stay resident and is paid for), or LOD_NONE. */
+export const fadeOutgoing = (kind: number): number =>
+  kind === FADE_UP ? LOD_MASSING : kind === FADE_DOWN ? LOD_FACADE : LOD_NONE;
+
+/** What LodFades reads of a selection (a LodSelector after select()). */
+export interface LodFadeSource {
+  readonly level: ArrayLike<number>;
+  readonly from: ArrayLike<number>;
+  readonly since: ArrayLike<number>;
+  /** The selection's totals, reserve (and so the running fades' booking) included. */
+  readonly tris: number;
+  readonly draws: number;
+  readonly overBudget: boolean;
+}
+
+export interface LodFadeFrame {
+  /** The `now` the selection ran with. */
+  now: number;
+  /** motionHalted(): every swap is a cut, and running fades end. */
+  halted: boolean;
+  tier: Pick<LodTier, 'maxTris' | 'maxDraws'>;
+}
+
+/**
+ * The running cross-fades, one slot per building (the selector's order). Like
+ * LodSelector it allocates nothing per frame: update() overwrites its arrays
+ * and returns `this`.
+ */
+export class LodFades {
+  readonly count: number;
+  /** FADE_* per building; FADE_NONE when it shows its level whole. */
+  readonly kind: Uint8Array;
+  /** The incoming level's share of the pixels, 0 → 1 (1 when not fading). */
+  readonly amount: Float32Array;
+  /** ms each running fade started. */
+  readonly start: Float64Array;
+  /**
+   * The outgoing level's triangles and draws when each running fade was let in:
+   * what it books in the reserve while it runs. A cost that grows past it (F's
+   * ink comes into reach, toon or Edge lines switched) ends the fade, so the
+   * overlap never draws more than the room it was given.
+   */
+  readonly bookedTris: Float64Array;
+  readonly bookedDraws: Float64Array;
+  /** Fades running after the last update(). */
+  running = 0;
+  /** Fades started since construction (a reset keeps it): the readout's count. */
+  started = 0;
+  /** The running fades' outgoing levels, triangles and draws as let in (bookedTris/bookedDraws): book them in the next frame's reserve. */
+  tris = 0;
+  draws = 0;
+  /** The level each building was last seen at: a change is a switch to judge. */
+  private readonly seen: Int8Array;
+
+  constructor(count: number) {
+    if (!Number.isInteger(count) || count < 0) throw new RangeError(`LodFades: count must be a whole number, got ${count}`);
+    this.count = count;
+    this.kind = new Uint8Array(count);
+    this.amount = new Float32Array(count);
+    this.start = new Float64Array(count);
+    this.bookedTris = new Float64Array(count);
+    this.bookedDraws = new Float64Array(count);
+    this.seen = new Int8Array(count);
+    this.reset();
+  }
+
+  /** No fades, no history (a context reset, with the selector's). */
+  reset(): void {
+    this.kind.fill(FADE_NONE);
+    this.amount.fill(1);
+    this.start.fill(-Infinity);
+    this.bookedTris.fill(0);
+    this.bookedDraws.fill(0);
+    this.seen.fill(LOD_NONE);
+    this.running = 0;
+    this.tris = 0;
+    this.draws = 0;
+  }
+
+  update(selection: LodFadeSource, buildings: ArrayLike<Pick<LodBuildingInput, 'visible' | 'resident' | 'tris' | 'draws'>>, frame: LodFadeFrame): this {
+    const n = this.count;
+    if (buildings.length !== n) throw new RangeError(`LodFades: expected ${n} buildings, got ${buildings.length}`);
+    const { now } = frame;
+    const cut = frame.halted || selection.overBudget;
+    let running = 0;
+    let tris = 0;
+    let draws = 0;
+
+    // Running fades go on unless they are done, or what they draw has gone.
+    for (let i = 0; i < n; i += 1) {
+      const kind = this.kind[i];
+      if (kind === FADE_NONE) continue;
+      const b = buildings[i];
+      const t = (now - this.start[i]) / LOD_FADE_MS;
+      const out = fadeOutgoing(kind);
+      if (
+        cut || selection.level[i] !== this.seen[i] || !b.visible || !(t < 1)
+        || (out !== LOD_NONE && (!levelAvailable(out, b.resident) || b.tris[out] > this.bookedTris[i] || b.draws[out] > this.bookedDraws[i]))
+      ) {
+        this.kind[i] = FADE_NONE;
+        this.amount[i] = 1;
+        continue;
+      }
+      this.amount[i] = t > 0 ? t : 0;
+      running += 1;
+      tris += this.bookedTris[i];
+      draws += this.bookedDraws[i];
+    }
+
+    // New fades, for this frame's drawn switches, in the room the selection
+    // left (its totals already count the running fades, booked in its reserve).
+    let roomTris = frame.tier.maxTris - selection.tris;
+    let roomDraws = frame.tier.maxDraws - selection.draws;
+    for (let i = 0; i < n; i += 1) {
+      const level = selection.level[i];
+      if (level === this.seen[i]) continue;
+      this.seen[i] = level;
+      if (cut || running >= LOD_FADE_MAX || this.kind[i] !== FADE_NONE || selection.since[i] !== now) continue;
+      const kind = fadeKind(selection.from[i], level);
+      if (kind === FADE_NONE) continue;
+      const b = buildings[i];
+      if (!b.visible) continue;
+      const out = fadeOutgoing(kind);
+      let addTris = 0;
+      let addDraws = 0;
+      if (out !== LOD_NONE) {
+        if (!levelAvailable(out, b.resident)) continue;
+        addTris = b.tris[out];
+        addDraws = b.draws[out];
+        if (addTris > roomTris || addDraws > roomDraws) continue;
+      }
+      roomTris -= addTris;
+      roomDraws -= addDraws;
+      tris += addTris;
+      draws += addDraws;
+      this.kind[i] = kind;
+      this.start[i] = now;
+      this.bookedTris[i] = addTris;
+      this.bookedDraws[i] = addDraws;
+      this.amount[i] = 0;
+      running += 1;
+      this.started += 1;
+    }
+    this.running = running;
+    this.tris = tris;
+    this.draws = draws;
+    return this;
   }
 }

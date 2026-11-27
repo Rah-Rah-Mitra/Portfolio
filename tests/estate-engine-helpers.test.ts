@@ -12,7 +12,7 @@ import { LevelWiring, levelCosts } from '../components/workbench/estate/engine/l
 import { gunzip, PackFetchError, readPayload, sniff } from '../components/workbench/estate/engine/loaders';
 import { gpuBytes } from '../components/workbench/estate/engine/parts';
 import {
-  chooseStart, configureRenderer, missingCapability, nearestFirst, readRendererString, shouldDropMsaa, type SortItem,
+  chooseStart, configureRenderer, missingCapability, nearestFirst, readRendererString, shouldDropMsaa, transparentOrder, type SortItem,
 } from '../components/workbench/estate/engine/renderer';
 import {
   READOUT_ATTRIBUTES, ReadoutThrottle, readoutValues, writeReadouts, type FrameStats,
@@ -351,17 +351,31 @@ describe('the opaque draw order', () => {
   });
 
   it('installs the order on the renderer with the engine’s other renderer settings', () => {
-    const renderer = { autoClear: false, sortObjects: false, info: { autoReset: true }, setOpaqueSort: vi.fn() };
+    const renderer = { autoClear: false, sortObjects: false, info: { autoReset: true }, setOpaqueSort: vi.fn(), setTransparentSort: vi.fn() };
     configureRenderer(renderer as never);
     expect(renderer).toMatchObject({ autoClear: true, sortObjects: true, info: { autoReset: false } });
     expect(renderer.setOpaqueSort).toHaveBeenCalledWith(nearestFirst);
+    expect(renderer.setTransparentSort).toHaveBeenCalledWith(transparentOrder);
+  });
+
+  it('draws depth-writing transparent surfaces (a cross-fade, Plan’s interior) nearest first, and the blended rest far first', () => {
+    const t = (items: SortItem[]) => [...items].sort(transparentOrder).map((i) => i.id);
+    // renderOrder 0 (DRAW_ORDER.surface): nearest first. Ink (0.5), glass (1): far first, after.
+    const fadingFar = item(1, 0.9, 10);
+    const fadingNear = item(2, 0.2, 11);
+    const inkNear = item(3, 0.1, 12, { renderOrder: 0.5 });
+    const inkFar = item(4, 0.8, 12, { renderOrder: 0.5 });
+    const glassNear = item(5, 0.3, 13, { renderOrder: 1 });
+    const glassFar = item(6, 0.7, 13, { renderOrder: 1 });
+    expect(t([glassNear, inkNear, fadingFar, glassFar, inkFar, fadingNear])).toEqual([2, 1, 4, 3, 6, 5]);
+    expect(t([item(2, 0.5, 9), item(1, 0.5, 9)])).toEqual([1, 2]);
   });
 });
 
 describe('readouts', () => {
   afterEach(() => vi.useRealTimers());
   const stats = (draws: number): FrameStats => ({
-    draws, tris: 1000, programs: 6, frameMs: 1.234, tier: 'high', pixelRatio: 1, band: null, gpuBytes: 0,
+    draws, tris: 1000, programs: 6, frameMs: 1.234, tier: 'high', pixelRatio: 1, band: null, gpuBytes: 0, fades: 2,
   });
 
   it('maps stats onto the data-estate-* attributes, removing a null band', () => {
@@ -370,6 +384,7 @@ describe('readouts', () => {
       [READOUT_ATTRIBUTES.tris]: '1000',
       [READOUT_ATTRIBUTES.ms]: '1.23',
       [READOUT_ATTRIBUTES.programs]: '6',
+      [READOUT_ATTRIBUTES.fades]: '2',
       [READOUT_ATTRIBUTES.band]: null,
     });
     const attrs = new Map<string, string>([['data-estate-band', 'L3–L7']]);
@@ -382,7 +397,7 @@ describe('readouts', () => {
     } as unknown as Element;
     writeReadouts(host, readoutValues(stats(38)));
     writeReadouts(host, readoutValues(stats(38)));
-    expect(writes).toEqual(['data-estate-draws', 'data-estate-tris', 'data-estate-ms', 'data-estate-programs', '-data-estate-band']);
+    expect(writes).toEqual(['data-estate-draws', 'data-estate-tris', 'data-estate-ms', 'data-estate-programs', 'data-estate-fades', '-data-estate-band']);
   });
 
   it('writes at most twice a second, then flushes the last value', () => {

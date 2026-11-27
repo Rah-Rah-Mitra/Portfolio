@@ -293,6 +293,7 @@ export const INK_FRAGMENT = /* glsl */ `uniform sampler2D uPalette;
 uniform float uToon;
 uniform float uInkWidth;
 uniform float uInkReach;
+uniform vec2 uFade;
 flat varying float vInkSlot;
 flat varying float vInkLength;
 varying vec3 vInk;
@@ -306,7 +307,8 @@ void main() {
   float fade = smoothstep( 1.0, ${glslFloat(INK_FULL_RATIO)}, uInkReach / max( vInkDistance, 1e-3 ) );
   float inkSlot = abs( vInkSlot - ${EDGE_SLOT} ) < 0.5 ? ( uToon > 0.5 ? ${CUT_SLOT} : ${EDGE_SLOT} ) : vInkSlot;
   vec4 ink = texture2D( uPalette, vec2( ( inkSlot + 0.5 ) / ${SLOTS}, 0.5 ) );
-  gl_FragColor = vec4( ink.rgb, ink.a * cover * fade );
+  float level = uFade.y > 0.5 ? uFade.x : ( uFade.y < -0.5 ? 1.0 - uFade.x : 1.0 );
+  gl_FragColor = vec4( ink.rgb, ink.a * cover * fade * level );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -319,7 +321,9 @@ void main() {
  * is fixed, but a degenerate projection must not cull it) in one pass:
  * `forceSinglePass` is ShaderMaterial's default, stated so that a transparent
  * two-sided ink never becomes a back pass and a front pass (two programs,
- * seven in all).
+ * seven in all). Its building's uFade (P6) scales the alpha by F's share of the
+ * pixels while F cross-fades, so the lines arrive and leave with the faces
+ * rather than in one frame.
  */
 export const createInkMaterial = (palette: DataTexture, toon: ToonUniforms, ink: InkUniforms, storey: StoreyUniforms): ShaderMaterial =>
   new ShaderMaterial({
@@ -330,6 +334,7 @@ export const createInkMaterial = (palette: DataTexture, toon: ToonUniforms, ink:
       ...UniformsUtils.clone(UniformsLib.fog),
       uStoreyMask: storey.uStoreyMask,
       uBand: storey.uBand,
+      uFade: storey.uFade,
       uPalette: { value: palette },
       uToon: toon.uToon,
       ...ink,

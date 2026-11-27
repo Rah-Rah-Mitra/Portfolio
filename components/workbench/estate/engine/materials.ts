@@ -33,6 +33,22 @@ import type { EnginePalette } from './palette';
 //                       it shares glass's programs. The front-face-only
 //                       opaque programs every other draw uses carry no
 //                       discard, so early depth testing is lost only there;
+//   uFade        vec2   the level cross-fade (P6, lib/estate/lod.ts LodFades):
+//                       x the incoming level's share of the pixels, y +1 coming
+//                       in, −1 going out, 0 off. Like the cut it is read only
+//                       in the two-sided programs (#ifdef DOUBLE_SIDED): a
+//                       fading massing, F or D material is made two-sided
+//                       (setFadeSides, the same owner as Plan's sides) and
+//                       draws with glass's programs, which discard by an
+//                       interleaved-gradient-noise dither (FADE_DITHER), the
+//                       incoming side keeping n < x and the outgoing n ≥ x, so
+//                       the two levels split the pixels with no hole and no
+//                       overlap; and, while the cut is off, its back faces
+//                       (an open F shell would show its lit inside). Its
+//                       alpha is 1, as the OPAQUE define makes it on the
+//                       front-face programs (F's window backs are the 35 %
+//                       glass-interior slot). The façade ink multiplies its
+//                       alpha by the same share;
 //   uMassingLines float antialiased ink at the storey floors, massing only;
 //                       each pixel weighs it by the storey pitch it sees
 //                       (lib/estate/inkFade.ts): none at uInkPx, whole at
@@ -152,9 +168,35 @@ import type { EnginePalette } from './palette';
  * before the interior glass (1) and Plan's marker (2 and 3), so the ink is
  * depth-tested against every surface that writes depth and glass blends over
  * the ink behind it. The faces it outlines are pushed back by polygonOffset
- * while it draws (scene.ts).
+ * while it draws (scene.ts). A building cross-fading between levels (P6) is in
+ * the transparent list too, at `surface` (0) and writing depth like Plan's
+ * interior (drawn nearest first there: renderer.ts transparentOrder), so its
+ * ink is drawn over its dithered faces and glass after both.
  */
 export const DRAW_ORDER = Object.freeze({ ink: 0.5, surface: 0, grid: 1 });
+
+/**
+ * Interleaved gradient noise (Jimenez 2014), the cross-fade's dither: a value
+ * in [0, 1) per pixel, n = fract(c · fract(x·px + y·py)) of gl_FragCoord. Its
+ * thresholds are spread evenly over any small block of pixels, so a share t of
+ * them reads as a fine, even screen rather than clumps.
+ */
+export const FADE_DITHER = Object.freeze({ x: 0.06711056, y: 0.00583715, c: 52.9829189 });
+const IGN = FADE_DITHER;
+
+/** The dither value at pixel centre (px, py) (gl_FragCoord), as the shader computes it (in double precision). */
+export const fadeDither = (px: number, py: number): number => {
+  const f = (v: number) => v - Math.floor(v);
+  return f(IGN.c * f(px * IGN.x + py * IGN.y));
+};
+
+/**
+ * Does a fading material keep the pixel whose dither is `n`? The incoming side
+ * (sign +1) keeps n < amount, the outgoing (−1) n ≥ amount: complementary, so
+ * where both cover a pixel exactly one draws it. Not fading (0): always.
+ */
+export const fadeKeeps = (n: number, amount: number, sign: number): boolean =>
+  sign > 0.5 ? n < amount : sign < -0.5 ? n >= amount : true;
 
 /** A huge cut height: nothing is above it, so Plan's cut is off. */
 export const PLAN_CUT_OFF = 1e9;
@@ -170,7 +212,17 @@ export interface StoreyUniforms {
   uPlanCut: IUniform<number>;
   /** The accent roof slot (ROOF_SLOT_OFF: none). One object per building, shared by its massing's uniforms too. */
   uRoofSlot: IUniform<number>;
+  /**
+   * The level cross-fade (P6, lib/estate/lod.ts LodFades): x the incoming
+   * level's share of the pixels (0 → 1), y +1 while this material's level comes
+   * in, −1 while it goes out, 0 when it is not fading (FADE_OFF). Read only by
+   * the two-sided programs (header: uFade) and the façade ink (its alpha).
+   */
+  uFade: IUniform<Vector2>;
 }
+
+/** uFade while a material is not cross-fading. */
+export const FADE_OFF = Object.freeze({ amount: 1, sign: 0 });
 
 /** A building's accent roof uniform (pass the same one to each of its createStoreyUniforms calls). */
 export const createRoofUniform = (slot: number = ROOF_SLOT_OFF): IUniform<number> => ({ value: slot });
@@ -180,6 +232,7 @@ export const createStoreyUniforms = (roof: IUniform<number> = createRoofUniform(
   uBand: { value: new Vector2(BAND_ALL.lo, BAND_ALL.hi) },
   uPlanCut: { value: PLAN_CUT_OFF },
   uRoofSlot: roof,
+  uFade: { value: new Vector2(FADE_OFF.amount, FADE_OFF.sign) },
 });
 
 /** Toon shading's switch and bands, one object shared by every material of a kit. */
@@ -280,6 +333,7 @@ uniform float uStyle;
 uniform vec2 uStyleLevels;
 uniform float uPixelScale;
 uniform float uRoofSlot;
+uniform vec2 uFade;
 flat varying float vEstateSlot;
 varying float vEstateY;
 flat varying float vEstateCrown;
@@ -313,6 +367,12 @@ if ( uMassingLines > 0.5 && estateSlope > 1e-4 ) {
 }
 #ifdef DOUBLE_SIDED
 if ( vEstateY > uPlanCut ) discard;
+if ( abs( uFade.y ) > 0.5 ) {
+  diffuseColor.a = 1.0;
+  if ( uPlanCut > 1e8 && ! gl_FrontFacing ) discard;
+  float estateDither = fract( ${glslFloat(IGN.c)} * fract( dot( gl_FragCoord.xy, vec2( ${glslFloat(IGN.x)}, ${glslFloat(IGN.y)} ) ) ) );
+  if ( uFade.y > 0.0 ? estateDither >= uFade.x : estateDither < uFade.x ) discard;
+}
 #endif`;
 
 // Toon shading, just before the lit colour is written (Lambert only; every
@@ -695,19 +755,59 @@ export const setMassingLines = (material: Material, on: boolean): boolean => {
   return true;
 };
 
+/** Why an opaque estate material is two-sided (bits; setSides unions them). */
+export const SIDES_PLAN = 1;
+export const SIDES_FADE = 2;
+
 /**
- * Plan's sides (P6, header): `on` makes an opaque estate material two-sided,
- * single-pass and transparent-sorted (alpha stays 1, depth still written), so
- * it draws with glass's program and its back faces show the cut; off puts it
- * back. Returns whether it changed (three re-resolves the program once, from
- * its cache: nothing compiles).
+ * The one owner of an opaque estate material's sides (header: Plan's cut, the
+ * level cross-fade). Plan's cut and the cross-fade each set or clear their own
+ * reason, and the material is two-sided while any reason holds: glass's exact
+ * configuration bar depthWrite (two-sided, single pass, transparent-sorted,
+ * alpha 1 from the palette, depth still written), so it draws with glass's
+ * programs (warmed up with the kit: nothing compiles) and its back faces reach
+ * the shader; front faces only once none is left. Neither user can undo the
+ * other's sides, whatever order they come in. Returns whether the material's
+ * configuration changed (three then re-resolves its program once, from its
+ * cache).
  */
-export const setPlanSides = (material: Material, on: boolean): boolean => {
-  if ((material.side === DoubleSide) === on) return false;
-  material.side = on ? DoubleSide : FrontSide;
-  material.transparent = on;
-  material.forceSinglePass = on;
+export const setSides = (material: Material, reason: number, on: boolean): boolean => {
+  const data = material.userData as { estateSides?: number };
+  const was = data.estateSides ?? 0;
+  const reasons = on ? was | reason : was & ~reason;
+  // Only sides this owner set are undone: a material built two-sided (glass)
+  // and never given a reason stays as it was.
+  if (reasons === was) return false;
+  data.estateSides = reasons;
+  const two = reasons !== 0;
+  if ((material.side === DoubleSide) === two) return false;
+  material.side = two ? DoubleSide : FrontSide;
+  material.transparent = two;
+  material.forceSinglePass = two;
   material.needsUpdate = true;
+  return true;
+};
+
+/**
+ * Plan's sides (P6, header): while its storey is cut, the planned building's
+ * interior opaque materials are two-sided, so the cut solids show their filled
+ * insides. Through setSides, so a cross-fade on the same material keeps its own.
+ */
+export const setPlanSides = (material: Material, on: boolean): boolean => setSides(material, SIDES_PLAN, on);
+
+/**
+ * The cross-fade's sides: a massing, F or D material is two-sided while its
+ * level fades (the dither's discard lives only in the two-sided programs; the
+ * front-face opaque programs carry none, so early depth testing is lost only
+ * on a fading building, for LOD_FADE_MS). Through setSides, like Plan's.
+ */
+export const setFadeSides = (material: Material, on: boolean): boolean => setSides(material, SIDES_FADE, on);
+
+/** Sets a uniforms object's cross-fade (amount 0 → 1, sign +1 in, −1 out, 0 off). Returns whether it changed. */
+export const setFade = (uniforms: StoreyUniforms, amount: number, sign: number): boolean => {
+  const v = uniforms.uFade.value;
+  if (v.x === amount && v.y === sign) return false;
+  v.set(amount, sign);
   return true;
 };
 

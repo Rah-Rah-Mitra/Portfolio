@@ -4,7 +4,7 @@ import { threeToEstate, type Vec3 } from '../../../../lib/estate/frames';
 import { ESTATE_SITE_IDS, type EstateSiteId } from '../../../../lib/estate/ids';
 import { STYLE_ATTRIBUTE_VALUE, STYLE_INK_WOBBLE_PX } from '../../../../lib/estate/illustration';
 import { stepInkReach } from '../../../../lib/estate/inkFade';
-import { LOD_MASSING, modeVfov, sseScale } from '../../../../lib/estate/lod';
+import { FADE_UP, LOD_MASSING, LodFades, modeVfov, sseScale, type LodFadeFrame } from '../../../../lib/estate/lod';
 import { EstateScheduler, type PlanContext } from '../../../../lib/estate/scheduler';
 import { ESTATE_SETTINGS_DEFAULTS, type EstateDetail, type EstateViewerSettings } from '../../../../lib/estate/settings';
 import { EstatePackError, parsePack, type EstatePack } from '../../../../lib/estate/schema';
@@ -99,8 +99,10 @@ export interface CoreHooks {
  */
 export interface EngineProbe {
   /**
-   * `excluded`: the frame uploaded, compiled, followed a resize or waited on a
-   * notch's resize — what G3 leaves out, as the governor does (governor.sample).
+   * `excluded`: the frame uploaded, compiled, followed a resize, waited on a
+   * notch's resize, or is at a level cross-fade's program switch (its start or
+   * end, and the frame after) — what G3 leaves out, as the governor does
+   * (governor.sample). A running fade's frames are judged.
    */
   frame(time: number, continuous: boolean, cpuMs: number, stats: FrameStats, governor: EngineGovernor, excluded: boolean): void;
   notch(change: GovernorChange): void;
@@ -141,6 +143,10 @@ export class EstateCore {
   scene: EstateScene | null = null;
   private uploader: GeometryUploader | null = null;
   private levels: LevelWiring | null = null;
+  /** The level cross-fades (P6, lod.ts LodFades), beside the selector they follow. */
+  private fades: LodFades | null = null;
+  /** Last frame moved a material between programs (a cross-fade began or ended): this frame's interval carries it. */
+  private sidesWereChanged = false;
   private loop: RenderLoop | null = null;
   private governor: EngineGovernor | null = null;
   /** While a detail level is fixed: measures the frames for the readout; its decisions are ignored. */
@@ -215,12 +221,13 @@ export class EstateCore {
   private readonly levelFrame: LevelFrame = {
     now: 0, k: 1, tier: ESTATE_TIER_TABLE.mid, edges: ESTATE_TIER_TABLE.mid.edges, lean: false, focus: -1, inside: -1, eye: this.eye, visible: this.visible, reserveTris: 0, reserveDraws: 0,
   };
+  private readonly fadeFrame: LodFadeFrame = { now: 0, halted: false, tier: ESTATE_TIER_TABLE.mid };
   private readonly interiorFrame = { now: 0, eye: this.eye, tier: 'mid' as EstateTier, furnitureRadius: 0 };
   private readonly partsOf = (id: string): readonly Part[] | null => this.streaming?.partsOf(id) ?? null;
   /** An evicted part's stand-in lets go of its GPU buffers too (upload.ts release). */
   private readonly releasePart = (object: Part['object']): void => this.uploader?.release(object);
   private readonly stats: FrameStats = {
-    draws: 0, tris: 0, programs: 0, frameMs: 0, tier: 'mid', pixelRatio: 1, band: null, gpuBytes: 0,
+    draws: 0, tris: 0, programs: 0, frameMs: 0, tier: 'mid', pixelRatio: 1, band: null, gpuBytes: 0, fades: 0,
   };
 
   constructor(options: EstateEngineOptions, emitter: EngineEmitter, hooks: CoreHooks, loopHost?: LoopHost) {
@@ -406,6 +413,7 @@ export class EstateCore {
     for (const file of streaming.decoded.values()) this.attach(file);
     this.uploader = new GeometryUploader(created.renderer, kit.fog);
     this.levels = new LevelWiring(pack.sites);
+    this.fades = new LodFades(pack.sites.length);
     streaming.scheduler.setTier(this.tier);
     this.gpuTimer = GpuTimer.create(created.gl);
     // Auto's ladder always starts at the start tier, so a fixed level's return to Auto resumes it.
@@ -499,6 +507,7 @@ export class EstateCore {
     const levels = this.levels;
     const kit = this.kit;
     const uploader = this.uploader;
+    const fades = this.fades;
     const governor = this.governor;
     // A fixed detail level samples its meter instead (the readout), never the ladder.
     const active = this.meter ?? governor;
@@ -507,7 +516,7 @@ export class EstateCore {
     activity.keys = false;
     activity.tweens = false;
     activity.uploads = false;
-    if (!created || !scene || !streaming || !levels || !kit || !uploader || !governor || !active || this.isDisposed || this.lost) return activity;
+    if (!created || !scene || !streaming || !levels || !fades || !kit || !uploader || !governor || !active || this.isDisposed || this.lost) return activity;
     const { renderer } = created;
     const camera = this.camera;
     const scheduler = streaming.scheduler;
@@ -598,9 +607,19 @@ export class EstateCore {
     lf.lean = this.lean;
     lf.focus = this.planFocus();
     lf.inside = interiors?.insideIndex ?? -1;
-    lf.reserveTris = this.reserve.tris;
-    lf.reserveDraws = this.reserve.draws;
+    // Last frame's running cross-fades still draw their outgoing level: booked
+    // before any building, so the caps hold with the overlap in them (lod.ts).
+    lf.reserveTris = this.reserve.tris + fades.tris;
+    lf.reserveDraws = this.reserve.draws + fades.draws;
     const selector = levels.update(lf, scheduler);
+    // This frame's drawn switches become cross-fades where the outgoing level
+    // fits in the room left (at most LOD_FADE_MAX); under a halt every one is a cut.
+    const ff = this.fadeFrame;
+    ff.now = now;
+    ff.halted = this.options.motionHalted();
+    ff.tier = tier;
+    fades.update(selector, levels.inputs, ff);
+    const fading = fades.running > 0;
     streaming.pump(levels.views, this.planFor(false));
     scheduler.setViews(levels.views);
     // A level step held by the 400 ms dwell comes due with nothing else moving:
@@ -611,12 +630,13 @@ export class EstateCore {
     // The shaders fade ink in from this storey height (lib/estate/inkFade.ts), so
     // at edgeReach, where applyLevels switches it off, there is none left to pop.
     kit.setInkPx(minStoreyPx * this.pixelRatio);
-    if (scene.applyLevels(selector.level, inkDrawn, this.distances(levels), edgeReach, this.settings.edges, inkReach) > 0 && this.ready) this.loop?.markChanged();
+    if (scene.applyLevels(selector.level, inkDrawn, this.distances(levels), edgeReach, this.settings.edges, inkReach, fades) > 0 && this.ready) this.loop?.markChanged();
     // Plan holds its building at F; should detail selection still have it at
     // massing (F not yet in, or a starved budget), the box would cover the cut
-    // storey: it goes, and the lower storeys wait for F.
+    // storey: it goes, and the lower storeys wait for F. So does a box still
+    // fading out under the F that replaced it.
     const planned = interiors?.planIndex ?? -1;
-    if (planned >= 0 && interiors?.getStatus().active && selector.level[planned] === LOD_MASSING) scene.hideMassing(planned);
+    if (planned >= 0 && interiors?.getStatus().active && (selector.level[planned] === LOD_MASSING || fades.kind[planned] === FADE_UP)) scene.hideMassing(planned);
     // A band change, the interior turning on or off, furniture re-partitioned: two settle frames (§7.8).
     if (interiorChanged && this.ready) this.loop?.markChanged();
     let nearest = Infinity;
@@ -660,6 +680,7 @@ export class EstateCore {
       stats.draws = renderer.info.render.calls;
       stats.tris = renderer.info.render.triangles;
       stats.programs = programs;
+      stats.fades = fades.started;
       stats.frameMs = cpuMs;
       stats.tier = this.tier;
       stats.pixelRatio = this.pixelRatio;
@@ -673,8 +694,12 @@ export class EstateCore {
       this.readouts?.offer(this.stats);
       this.statsOut?.offer(this.stats);
       // A frame still drawn at the old ratio while a notch's resize waits is
-      // not judged: it would step the ladder twice for one overload.
-      const excluded = uploaded || compiled || this.resized || this.pendingRatio !== null;
+      // not judged: it would step the ladder twice for one overload. Nor are
+      // the frame where a cross-fade starts or ends (its materials change
+      // program: three re-resolves them) and the one after, whose interval
+      // carries it. The frames between are judged: the overlap is booked inside
+      // the caps, and the dither's cost is real load the ladder must see.
+      const excluded = uploaded || compiled || this.resized || this.pendingRatio !== null || scene.sidesChanged || this.sidesWereChanged;
       this.resized = false;
       const change = this.ready ? active.sample(time, continuous, cpuMs, excluded) : null;
       if (change && active === governor) this.applyNotch(change, now);
@@ -691,7 +716,8 @@ export class EstateCore {
     this.progress();
 
     activity.controls = moving;
-    activity.tweens = rig.busy || inkMoving;
+    this.sidesWereChanged = scene.sidesChanged;
+    activity.tweens = rig.busy || inkMoving || fading;
     activity.uploads = scheduler.uploadsPending(now);
     return activity;
   }
@@ -1013,6 +1039,7 @@ export class EstateCore {
       this.scene.markAllNotUploaded([...streaming.decoded.values()].map((file) => file.parts));
     }
     this.levels?.reset();
+    this.fades?.reset();
     this.interiors?.reset();
     this.gpuTimer?.reset();
     this.programs = 0;

@@ -306,7 +306,16 @@ describe('the style in the shader', () => {
     expect(f).toContain('outgoingLight = mix( outgoingLight, estatePalette( estateInk ).rgb, estateLine );');
     // Toon without the style is what it was.
     expect(f).toContain('outgoingLight = diffuseColor.rgb * ( estateBand < 0.5 ? 1.0 : ( estateBand < 1.5 ? uToonLevels.x : uToonLevels.y ) );');
-    expect(f.match(/discard/g)?.length).toBe(1);
+    // The only discards are the two-sided programs' (#ifdef DOUBLE_SIDED): Plan's
+    // cut, and P6's cross-fade (back faces, the dither). None is the style's.
+    expect(f.match(/discard/g)?.length).toBe(3);
+    const twoSided = f.indexOf('#ifdef DOUBLE_SIDED\nif ( vEstateY > uPlanCut ) discard;');
+    expect(twoSided).toBeGreaterThan(0);
+    const end = f.indexOf('#endif', twoSided);
+    for (let at = f.indexOf('discard'); at >= 0; at = f.indexOf('discard', at + 1)) {
+      expect(at).toBeGreaterThan(twoSided);
+      expect(at).toBeLessThan(end);
+    }
     kit.dispose();
   });
 

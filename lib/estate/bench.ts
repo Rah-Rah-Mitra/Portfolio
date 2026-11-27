@@ -16,8 +16,10 @@ import { DROP_FACTOR } from './governorCore';
 //
 // Each segment keeps two sets of figures side by side. The raw ones count every
 // continuous frame. The G3 ones (plan §1 G3) leave out the frames G3 does: those
-// that uploaded geometry, compiled a shader or followed a resize (the render
-// core's own `excluded`, the frames the governor does not judge either); and
+// that uploaded geometry, compiled a shader or followed a resize, and the two
+// frames at a level cross-fade's start or end, where a material changes program
+// (the render core's own `excluded`, the frames the governor does not judge
+// either; the frames of a running fade are kept, its cost is real load); and
 // `settled` further leaves out the first SETTLED_AFTER_MS after live and after
 // every notch change, G3's "after the quality control has settled" for the 4×
 // CPU row. The verdict reads the G3 figures.
@@ -50,7 +52,7 @@ export interface BenchFrame {
   programs: number;
   tier: string;
   pixelRatio: number;
-  /** It uploaded, compiled, followed a resize or waited on a notch's resize: G3 leaves it out (core.ts `excluded`). */
+  /** It uploaded, compiled, followed a resize, waited on a notch's resize or a cross-fade's program switch: G3 leaves it out (core.ts `excluded`). */
   excluded: boolean;
   /** Within SETTLED_AFTER_MS of live or of a notch change: left out of the `settled` figures. */
   settling: boolean;
@@ -177,8 +179,8 @@ export interface BenchSegmentReport {
   /** Continuous intervals over GAP_MS (Firefox's stand-in for long tasks). */
   gaps: number;
   /**
-   * G3's figures: the same, without the frames that uploaded, compiled or
-   * followed a resize (`excluded` of them); `gaps` is G3's Firefox measure,
+   * G3's figures: the same, without the frames that uploaded, compiled,
+   * followed a resize or a cross-fade's program switch (`excluded` of them); `gaps` is G3's Firefox measure,
    * "animation-frame gaps over 50 ms outside upload frames".
    */
   g3: { sampled: number; excluded: number; droppedPct: number | null; intervalP99: number | null; cpuP95: number | null; gaps: number };

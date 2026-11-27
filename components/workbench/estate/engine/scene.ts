@@ -4,11 +4,14 @@ import {
 } from 'three';
 import { ESTATE_STOREY_FFL } from '../../../../lib/estate/ids';
 import { FOLIAGE_SLOT, ROOF_SLOT_OFF, accentRoofs, crownNormalBytes } from '../../../../lib/estate/illustration';
-import { LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../../../../lib/estate/lod';
+import { FADE_DETAIL, FADE_DOWN, FADE_NONE, FADE_UP, LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../../../../lib/estate/lod';
 import type { EstateScheduler, Eviction } from '../../../../lib/estate/scheduler';
 import type { EstatePack, PackBuilding } from '../../../../lib/estate/schema';
 import { treeLobe, treeVariant } from '../../../../lib/estate/treeVariant';
-import { DRAW_ORDER, createRoofUniform, createStoreyUniforms, setMassingLines, setPlanSides, setStoreyMask, type MaterialKit, type StoreyUniforms } from './materials';
+import {
+  DRAW_ORDER, FADE_OFF, createRoofUniform, createStoreyUniforms, setFade, setFadeSides, setMassingLines, setPlanSides, setStoreyMask,
+  type MaterialKit, type StoreyUniforms,
+} from './materials';
 import {
   isGlass, STOREY_ATTRIBUTE, type DecodedParts, type DetailParts, type FacadeParts, type InteriorParts, type MassingNode, type Part, type SiteParts,
   type SiteSpecies,
@@ -48,14 +51,27 @@ import {
 
 const LEVEL_NONE = -1;
 
+/** What applyLevels reads of the running cross-fades (lib/estate/lod.ts LodFades), by building index. */
+export interface LevelFades {
+  readonly kind: ArrayLike<number>;
+  readonly amount: ArrayLike<number>;
+}
+
 export interface BuildingNode {
   readonly index: number;
   readonly site: PackBuilding;
   readonly group: Group;
   /** Bounding sphere, three world: the centre of pack bounds, pack radius. */
   readonly sphere: Sphere;
-  /** Shared by the building's F, D and ink materials (and P5's interior). */
+  /** Shared by the building's F and ink materials, and (all but uFade) its D. */
   readonly storey: StoreyUniforms;
+  /** The massing's own uniforms (its roof uniform is the building's; its uFade fades the box). */
+  readonly massingUniforms: StoreyUniforms;
+  /**
+   * D's uniforms: the storey object's mask, band, cut and roof uniforms, but
+   * its own uFade, since D fades in over an F that does not fade (P6).
+   */
+  readonly detailUniforms: StoreyUniforms;
   readonly materials: { massing: Material; facade: Material; detail: Material; ink: Material };
   /** The interior's objects (P5): hidden unless interior.ts says it is resident and active. */
   readonly interior: Group;
@@ -77,6 +93,8 @@ export interface BuildingNode {
   detailId: string | null;
   /** The level drawn last frame (lod.ts numbers; −1 nothing). */
   shown: number;
+  /** The cross-fade drawn last frame (lod.ts FADE_*): FADE_DOWN keeps F's files seen until it ends. */
+  fade: number;
   /** The building passed the frustum test this frame. */
   inView: boolean;
 }
@@ -225,6 +243,12 @@ const uploadInstances = (mesh: InstancedMesh, bytes: InstancedBufferAttribute | 
 const massingFloors = (site: PackBuilding): number[] => ESTATE_STOREY_FFL[site.id].slice(1);
 
 export class EstateScene {
+  /**
+   * The last applyLevels moved a material between its one-sided and two-sided
+   * programs (a cross-fade starting or ending): three re-resolves them that
+   * frame, so the governor does not judge it or the next (core.ts `excluded`).
+   */
+  sidesChanged = false;
   readonly root = new Scene();
   readonly buildings: BuildingNode[];
   readonly quadrants: Quadrant[] = [];
@@ -264,6 +288,7 @@ export class EstateScene {
       );
       const roof = createRoofUniform(accents.get(site.id) ?? ROOF_SLOT_OFF);
       const storey = createStoreyUniforms(roof);
+      const detailStorey: StoreyUniforms = { ...storey, uFade: createStoreyUniforms().uFade };
       const massingStorey = createStoreyUniforms(roof);
       const interiorUniforms = createStoreyUniforms(roof);
       const interior = new Group();
@@ -277,6 +302,8 @@ export class EstateScene {
         group,
         sphere,
         storey,
+        massingUniforms: massingStorey,
+        detailUniforms: detailStorey,
         interior,
         interiorUniforms,
         interiorParts: null,
@@ -285,7 +312,7 @@ export class EstateScene {
         materials: {
           massing: kit.opaque(massingStorey, massingFloors(site)),
           facade: kit.opaque(storey),
-          detail: kit.opaque(storey),
+          detail: kit.opaque(detailStorey),
           ink: kit.ink(storey),
         },
         massing: null,
@@ -294,6 +321,7 @@ export class EstateScene {
         facadeId: site.facade?.path ?? null,
         detailId: site.detail?.path ?? null,
         shown: LEVEL_NONE,
+        fade: FADE_NONE,
         inView: false,
       };
     });
@@ -597,11 +625,20 @@ export class EstateScene {
    * ink's toward a new one (to 0 over a tier notch, back out, or by a third when
    * toon or the lens changes the edge reach) so it travels rather than popping.
    * `lines` false (the viewer's Edge lines switch off) drops the
-   * storey lines too. Returns the number of buildings whose level changed (a
-   * geometry swap: two settle frames, §7.8).
+   * storey lines too. `fades` (lod.ts LodFades) draws a building's outgoing
+   * level beside its incoming one while they cross-fade: massing out and F (and
+   * D) in (FADE_UP), F out and massing in (FADE_DOWN; D goes at once), or D in
+   * over a whole F (FADE_DETAIL); each fading material is made two-sided
+   * (materials.ts setFadeSides) and given its share through its uniforms' uFade,
+   * which F's ink reads too. Returns the number of buildings whose level
+   * changed (a geometry swap: two settle frames, §7.8).
    */
-  applyLevels(levels: ArrayLike<number>, edges: boolean, distances: ArrayLike<number>, edgeReach: number, lines = true, inkReach = edgeReach): number {
+  applyLevels(
+    levels: ArrayLike<number>, edges: boolean, distances: ArrayLike<number>, edgeReach: number, lines = true, inkReach = edgeReach,
+    fades: LevelFades | null = null,
+  ): number {
     let swaps = 0;
+    this.sidesChanged = false;
     const buildings = this.buildings;
     for (let k = 0; k < buildings.length; k += 1) {
       const b = buildings[k];
@@ -611,9 +648,15 @@ export class EstateScene {
       if (level !== b.shown) swaps += 1;
       b.shown = level;
       b.group.visible = b.inView && level !== LEVEL_NONE;
-      const massing = level === LOD_MASSING;
-      const facade = level === LOD_FACADE || level === LOD_DETAIL;
+      const fade = fades && level !== LEVEL_NONE ? fades.kind[b.index] : FADE_NONE;
+      const amount = fade === FADE_NONE ? FADE_OFF.amount : (fades as LevelFades).amount[b.index];
+      b.fade = fade;
+      const massing = level === LOD_MASSING || fade === FADE_UP;
+      const facade = level === LOD_FACADE || level === LOD_DETAIL || fade === FADE_DOWN;
       const detail = level === LOD_DETAIL;
+      this.fadeMaterial(b.materials.massing, b.massingUniforms, amount, fade === FADE_UP ? -1 : fade === FADE_DOWN ? 1 : 0);
+      this.fadeMaterial(b.materials.facade, b.storey, amount, fade === FADE_UP ? 1 : fade === FADE_DOWN ? -1 : 0);
+      this.fadeMaterial(b.materials.detail, b.detailUniforms, amount, detail && (fade === FADE_UP || fade === FADE_DETAIL) ? 1 : 0);
       if (b.massing) showParts(b.massing.parts, massing);
       if (b.facade) {
         showParts(b.facade.meshes, facade);
@@ -633,6 +676,12 @@ export class EstateScene {
       if (s.crown) s.crown.object.visible = s.crown.uploaded && s.partition.farCount > 0;
     }
     return swaps;
+  }
+
+  /** One material's share of a cross-fade (sign +1 in, −1 out, 0 whole) and the sides it needs for it. */
+  private fadeMaterial(material: Material, uniforms: StoreyUniforms, amount: number, sign: number) {
+    setFade(uniforms, sign === 0 ? FADE_OFF.amount : amount, sign);
+    if (setFadeSides(material, sign !== 0)) this.sidesChanged = true;
   }
 
   private setOffset(material: Material, on: boolean) {
@@ -698,13 +747,16 @@ export class EstateScene {
     if (massing) showParts(massing.parts, false);
   }
 
-  /** Tells the scheduler which files drew this frame (eviction's "not seen for" clocks). */
+  /**
+   * Tells the scheduler which files drew this frame (eviction's "not seen for"
+   * clocks): a building's F while F fades out (FADE_DOWN) too, until the fade ends.
+   */
   markSeen(scheduler: EstateScheduler, now: number): void {
     for (let i = 0; i < this.siteFiles.length; i += 1) scheduler.seen(this.siteFiles[i], now);
     for (let i = 0; i < this.buildings.length; i += 1) {
       const b = this.buildings[i];
       if (!b.group.visible) continue;
-      if (b.shown >= LOD_FACADE && b.facadeId) scheduler.seen(b.facadeId, now);
+      if ((b.shown >= LOD_FACADE || b.fade === FADE_DOWN) && b.facadeId) scheduler.seen(b.facadeId, now);
       if (b.shown >= LOD_DETAIL && b.detailId) scheduler.seen(b.detailId, now);
     }
   }
@@ -738,6 +790,7 @@ export class EstateScene {
     for (const parts of all) for (const p of parts) { p.uploaded = false; p.object.visible = false; }
     for (const b of this.buildings) {
       b.shown = LEVEL_NONE;
+      b.fade = FADE_NONE;
       b.interior.visible = false;
     }
     this.invalidateTrees();

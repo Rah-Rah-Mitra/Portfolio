@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { estateToThree, pointBoxDistance } from '../lib/estate/frames';
 import { ESTATE_SITE_IDS } from '../lib/estate/ids';
 import {
-  ESTATE_VFOV_DEG, LOD_FACADE, LodSelector, RESIDENT_ALL, RESIDENT_FACADE, RESIDENT_MASSING, sseScale,
+  ESTATE_VFOV_DEG, FADE_UP, LOD_FACADE, LodFades, LodSelector, RESIDENT_ALL, RESIDENT_FACADE, RESIDENT_MASSING, sseScale,
   type LodBuildingInput,
 } from '../lib/estate/lod';
 import { parseNav } from '../lib/estate/nav';
@@ -211,6 +211,9 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
   const look = new Vector3();
   const visible: boolean[] = ESTATE_SITE_IDS.map(() => false);
   const selector = new LodSelector(ESTATE_SITE_IDS.length);
+  const fades = new LodFades(ESTATE_SITE_IDS.length);
+  /** The last `fades` pose let in at least one up-fade (massing → F/D) when everything arrived. */
+  let upFaded = false;
   const partitions = new Map<string, Array<{ near: number; far: number; lobes: number; farLobes: number }>>();
 
   /** Near and far tree counts per species about plan point (x, z), three world, at radius r. Cached per position. */
@@ -256,6 +259,14 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       inkReach?: number;
       /** The active interior's reserve (InteriorSystem.reserveTris/-Draws) and the building the camera is inside (held at F). */
       interior?: { tris: number; draws: number; inside: number };
+      /**
+       * Every visible building cross-fades (P6) as the engine runs it: from
+       * massing (only the box resident) up to its level as everything arrives
+       * at once, the next frame with that booking in the reserve, then down to
+       * massing again (lean). The result is the most any of those frames
+       * draws, the overlap included (a fade's outgoing level beside its new one).
+       */
+      fades?: boolean;
     } = {},
   ): PoseResult => {
     const row = ESTATE_TIER_TABLE[tier];
@@ -321,6 +332,31 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       draws: tierCosts[i].draws,
       ...(options.interior?.inside === i ? { maxLevel: LOD_FACADE as 1 } : {}),
     }));
+    if (options.fades) {
+      selector.reset();
+      fades.reset();
+      let worstTris = 0;
+      let worstDraws = 0;
+      let over = false;
+      const run = (now: number, bs: LodBuildingInput[], lean = false) => {
+        const booked = { tris: fades.tris, draws: fades.draws };
+        selector.select(bs, { now, k, tier: row, lean, reserveTris: reserveTris + booked.tris, reserveDraws: reserveDraws + booked.draws });
+        fades.update(selector, bs, { now, halted: false, tier: row });
+        // Drawn: the selection less last frame's booking, plus what this frame's fades really draw.
+        const tris = selector.tris - booked.tris + fades.tris;
+        const draws = selector.draws - booked.draws + fades.draws;
+        worstTris = Math.max(worstTris, tris);
+        worstDraws = Math.max(worstDraws, draws);
+        if (selector.overBudget) over = true;
+      };
+      run(0, inputs.map((b) => ({ ...b, resident: RESIDENT_MASSING })));
+      run(16, inputs);
+      upFaded = fades.kind.includes(FADE_UP);
+      run(32, inputs);
+      run(1000, inputs, true);
+      run(1016, inputs, true);
+      return { tris: worstTris, draws: worstDraws, overBudget: over, reserveTris, reserveDraws, levels: [...selector.level] };
+    }
     selector.reset();
     selector.select(inputs, { now: Number.NaN, k, tier: row, reserveTris, reserveDraws });
     return { tris: selector.tris, draws: selector.draws, overBudget: selector.overBudget, reserveTris, reserveDraws, levels: [...selector.level] };
@@ -393,6 +429,41 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     }
     expect(poses).toBe(121 * 5 * 8 * 4);
     expect(failures).toEqual([]);
+  }, 120_000);
+
+  // P6's cross-fades draw a building's outgoing level beside its new one for
+  // LOD_FADE_MS. A fade starts only where that fits in the room the selection
+  // left, and its booking rides in the next frame's reserve: every visible
+  // building switching at once, both ways, stays inside the caps.
+  it('keeps every frame of a cross-fade, the overlap included, inside its tier’s caps', () => {
+    let poses = 0;
+    let faded = 0;
+    let up = 0;
+    const failures: string[] = [];
+    for (const tier of ESTATE_TIERS) {
+      const row = ESTATE_TIER_TABLE[tier];
+      for (let gx = 0; gx <= 400; gx += 2 * STEP_M) {
+        for (let gy = 0; gy <= 400; gy += 2 * STEP_M) {
+          for (const h of HEIGHTS) {
+            for (let a = 0; a < HEADINGS; a += 2) {
+              const r = pose(gx, gy, h, (a * 2 * Math.PI) / HEADINGS, PITCH_DEG[h], tier, { fades: true });
+              poses += 1;
+              if (fades.running > 0) faded += 1;
+              if (upFaded) up += 1;
+              if ((r.overBudget || r.tris > row.maxTris || r.draws > row.maxDraws) && failures.length < 10) {
+                failures.push(`${tier} (${gx}, ${gy}, ${h}) heading ${a * 45}°: ${r.tris} tris, ${r.draws} draws (caps ${row.maxTris}, ${row.maxDraws})`);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(poses).toBe(121 * 5 * 4 * 4);
+    expect(failures).toEqual([]);
+    // The proof is not vacuous: most poses let up-fades in as everything
+    // arrives, and most end with down-fades running.
+    expect(up).toBeGreaterThan(poses / 2);
+    expect(faded).toBeGreaterThan(poses / 2);
   }, 120_000);
 
   // ---- §7.11's scenarios ---------------------------------------------------------------

@@ -21,6 +21,8 @@ export interface FrameStats {
   pixelRatio: number;
   band: string | null;
   gpuBytes: number;
+  /** Level cross-fades started since the engine began (lod.ts LodFades `started`): the e2e's proof one ran. */
+  fades: number;
   droppedPct?: number;
   cpuP95Ms?: number;
   gpuP95Ms?: number;
@@ -32,6 +34,7 @@ export const READOUT_ATTRIBUTES = {
   tris: 'data-estate-tris',
   ms: 'data-estate-ms',
   programs: 'data-estate-programs',
+  fades: 'data-estate-fades',
   band: 'data-estate-band',
   /** Downloads in flight plus a compile under way (core.ts progress), written as it changes, not per frame. */
   pending: 'data-estate-pending',
@@ -45,6 +48,7 @@ export const readoutValues = (stats: FrameStats): Record<string, string | null> 
   [READOUT_ATTRIBUTES.tris]: String(stats.tris),
   [READOUT_ATTRIBUTES.ms]: stats.frameMs.toFixed(2),
   [READOUT_ATTRIBUTES.programs]: String(stats.programs),
+  [READOUT_ATTRIBUTES.fades]: String(stats.fades),
   [READOUT_ATTRIBUTES.band]: stats.band,
 });
 

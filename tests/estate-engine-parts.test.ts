@@ -2,15 +2,18 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  ShaderLib, type InstancedBufferGeometry, type InstancedMesh, type Mesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
+  DoubleSide, FrontSide, ShaderLib, type InstancedBufferGeometry, type InstancedMesh, type Mesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ESTATE_SITE_IDS } from '../lib/estate/ids';
-import { LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../lib/estate/lod';
+import { FADE_DETAIL, FADE_DOWN, FADE_NONE, FADE_UP, LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../lib/estate/lod';
 import { parsePack, type EstatePack } from '../lib/estate/schema';
 import { TREE_LOBES_MAX, treeVariant } from '../lib/estate/treeVariant';
 import { createGlbLoader, parseGlb, readPayload } from '../components/workbench/estate/engine/loaders';
-import { DRAW_ORDER, FLAT_NORMAL_GUARDED, createMaterialKit, createStoreyUniforms } from '../components/workbench/estate/engine/materials';
+import {
+  DRAW_ORDER, FADE_DITHER, FADE_OFF, FLAT_NORMAL_GUARDED, SIDES_FADE, SIDES_PLAN, createMaterialKit, createStoreyUniforms, fadeDither, fadeKeeps,
+  setFade, setFadeSides, setPlanSides, setSides,
+} from '../components/workbench/estate/engine/materials';
 import { INK_TRIS_PER_SEGMENT } from '../components/workbench/estate/engine/levels';
 import { INK_WOBBLE_MAX_PX } from '../components/workbench/estate/engine/ink';
 import { createPalette } from '../components/workbench/estate/engine/palette';
@@ -104,6 +107,78 @@ describe('the estate shader patch', () => {
     kit.dispose();
   });
 
+  it('cross-fades levels by a complementary dither read only in the two-sided programs (P6)', () => {
+    const kit = createMaterialKit(createPalette(COLOURS));
+    const material = kit.opaque(createStoreyUniforms());
+    const shader = { uniforms: {} as Record<string, unknown>, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader } as unknown as WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
+    const f = shader.fragmentShader;
+    expect(f).toContain('uniform vec2 uFade;');
+    // Inside the DOUBLE_SIDED block that holds the cut's discard, after it: the
+    // front-face opaque programs carry no discard (early depth testing).
+    const fade = f.indexOf('if ( abs( uFade.y ) > 0.5 ) {');
+    expect(fade).toBeGreaterThan(f.indexOf('if ( vEstateY > uPlanCut ) discard;'));
+    expect(f.lastIndexOf('#ifdef DOUBLE_SIDED', fade)).toBeGreaterThan(f.lastIndexOf('#endif', fade));
+    expect(f).toContain(`fract( ${FADE_DITHER.c} * fract( dot( gl_FragCoord.xy, vec2( ${FADE_DITHER.x}, ${FADE_DITHER.y} ) ) ) )`);
+    expect(f).toContain('if ( uFade.y > 0.0 ? estateDither >= uFade.x : estateDither < uFade.x ) discard;');
+    // Back faces go while fading (an open shell's lit inside), but not under
+    // Plan's cut, whose poché fill is those back faces.
+    expect(f).toContain('if ( uPlanCut > 1e8 && ! gl_FrontFacing ) discard;');
+    // The material's uniforms carry it, off until a fade sets it.
+    const u = material.userData.estate as { uFade: { value: { x: number; y: number } } };
+    expect([u.uFade.value.x, u.uFade.value.y]).toEqual([FADE_OFF.amount, FADE_OFF.sign]);
+    expect(shader.uniforms.uFade).toBe(u.uFade);
+    // Complementary: over a block of pixels the incoming side keeps a share t,
+    // the outgoing side exactly the others, and never both.
+    for (const t of [0, 0.1, 0.37, 0.5, 0.9, 1]) {
+      let kept = 0;
+      for (let y = 0; y < 64; y += 1) {
+        for (let x = 0; x < 64; x += 1) {
+          const n = fadeDither(x + 0.5, y + 0.5);
+          expect(n).toBeGreaterThanOrEqual(0);
+          expect(n).toBeLessThan(1);
+          const incoming = fadeKeeps(n, t, 1);
+          expect(incoming).not.toBe(fadeKeeps(n, t, -1));
+          if (incoming) kept += 1;
+        }
+      }
+      expect(kept / 4096).toBeCloseTo(t, 1);
+      expect(fadeKeeps(0.5, t, 0)).toBe(true);
+    }
+    kit.dispose();
+  });
+
+  it('gives one owner the sides: a fading material takes glass’s configuration bar depth writes, and Plan and the fade never undo each other', () => {
+    const kit = createMaterialKit(createPalette(COLOURS));
+    const glass = kit.glass(createStoreyUniforms());
+    const m = kit.opaque(createStoreyUniforms());
+    const config = (x: typeof m) => ({ side: x.side, transparent: x.transparent, forceSinglePass: x.forceSinglePass, flatShading: x.flatShading, fog: x.fog, blending: x.blending });
+    expect(m.side).toBe(FrontSide);
+    expect(setFadeSides(m, true)).toBe(true);
+    // Glass's program key (three keys on side and on transparency), so no seventh program.
+    expect(config(m)).toEqual(config(glass));
+    expect(m.depthWrite).toBe(true);
+    expect(setFadeSides(m, true)).toBe(false);
+    // Plan comes and goes while the fade runs: still two-sided.
+    expect(setPlanSides(m, true)).toBe(false);
+    expect(setPlanSides(m, false)).toBe(false);
+    expect(m.side).toBe(DoubleSide);
+    // The fade ends while Plan holds it: still two-sided, until Plan lets go.
+    setPlanSides(m, true);
+    expect(setFadeSides(m, false)).toBe(false);
+    expect(m.side).toBe(DoubleSide);
+    expect(setPlanSides(m, false)).toBe(true);
+    expect([m.side, m.transparent, m.forceSinglePass]).toEqual([FrontSide, false, false]);
+    expect(setSides(m, SIDES_PLAN | SIDES_FADE, true)).toBe(true);
+    expect(setSides(m, SIDES_PLAN | SIDES_FADE, false)).toBe(true);
+    // setFade writes the shared uniform and says whether it changed.
+    const storey = createStoreyUniforms();
+    expect(setFade(storey, 0.25, 1)).toBe(true);
+    expect(setFade(storey, 0.25, 1)).toBe(false);
+    expect(storey.uFade.value.toArray()).toEqual([0.25, 1]);
+    kit.dispose();
+  });
+
   it('draws the ground grid after every opaque surface, so early depth testing rejects the ground it lies under', () => {
     const kit = createMaterialKit(createPalette(COLOURS));
     expect(DRAW_ORDER.surface).toBeLessThan(DRAW_ORDER.grid);
@@ -128,6 +203,10 @@ describe('the estate shader patch', () => {
     // The building's own storey uniforms (Walk's façade mask, Plan) and the kit's shared ones.
     expect(ink.uniforms.uStoreyMask).toBe(storey.uStoreyMask);
     expect(ink.uniforms.uBand).toBe(storey.uBand);
+    // Its building's cross-fade (P6): the lines arrive and leave with F's faces.
+    expect(ink.uniforms.uFade).toBe(storey.uFade);
+    expect(ink.fragmentShader).toContain('float level = uFade.y > 0.5 ? uFade.x : ( uFade.y < -0.5 ? 1.0 - uFade.x : 1.0 );');
+    expect(ink.fragmentShader).toContain('ink.a * cover * fade * level');
     expect(ink.uniforms.uInkReach).toBe(kit.inkUniforms.uInkReach);
     kit.setInk(2.5, 1280, 720, 140, 0.5);
     expect(kit.inkUniforms.uInkWidth.value).toBe(2.5);
@@ -244,6 +323,88 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
       }, 0);
       expect(drawn).toBe(s.detail!.tris);
     }
+  });
+
+  it('cross-fades a building between levels: both drawn, each fading material two-sided with its share, then whole again (P6)', () => {
+    const kit = createMaterialKit(createPalette(COLOURS));
+    const scene = new EstateScene(pack, kit);
+    const files = fileIndex(pack);
+    for (const [path, parts] of decoded) {
+      const info = files.get(path)!;
+      scene.attach(path, parts, info.siteIndex >= 0 ? info.siteIndex : null);
+      for (const p of parts.parts) p.uploaded = true;
+    }
+    const blk = scene.buildings[ESTATE_SITE_IDS.indexOf('BLK_509')];
+    for (const b of scene.buildings) b.inView = true;
+    const near = new Float64Array(14).fill(10);
+    const at = (level: number) => ESTATE_SITE_IDS.map((_, i) => (i === blk.index ? level : LOD_MASSING));
+    const kind = new Uint8Array(14);
+    const amount = new Float32Array(14).fill(1);
+    const fades = { kind, amount };
+    const shown = (parts: readonly { object: { visible: boolean } }[]) => parts.length > 0 && parts.every((p) => p.object.visible);
+    const hidden = (parts: readonly { object: { visible: boolean } }[]) => parts.every((p) => !p.object.visible);
+    const fadeOf = (u: { uFade: { value: { x: number; y: number } } }) => [u.uFade.value.x, u.uFade.value.y];
+    // D's uniforms share F's mask, band, cut and roof, with a uFade of their own.
+    expect(blk.detailUniforms.uStoreyMask).toBe(blk.storey.uStoreyMask);
+    expect(blk.detailUniforms.uPlanCut).toBe(blk.storey.uPlanCut);
+    expect(blk.detailUniforms.uFade).not.toBe(blk.storey.uFade);
+    expect((blk.materials.ink as unknown as { uniforms: Record<string, unknown> }).uniforms.uFade).toBe(blk.storey.uFade);
+
+    scene.applyLevels(at(LOD_MASSING), true, near, 100, true, 100, fades);
+    // Massing → D: the box goes out as F, its ink and D come in.
+    kind[blk.index] = FADE_UP;
+    amount[blk.index] = 0.4;
+    scene.applyLevels(at(LOD_DETAIL), true, near, 100, true, 100, fades);
+    expect(shown(blk.massing!.parts)).toBe(true);
+    expect(shown(blk.facade!.meshes)).toBe(true);
+    expect(shown(blk.facade!.edges)).toBe(true);
+    expect(shown(blk.detail!.parts)).toBe(true);
+    expect(fadeOf(blk.massingUniforms)).toEqual([Math.fround(0.4), -1]);
+    expect(fadeOf(blk.storey)).toEqual([Math.fround(0.4), 1]);
+    expect(fadeOf(blk.detailUniforms)).toEqual([Math.fround(0.4), 1]);
+    for (const m of [blk.materials.massing, blk.materials.facade, blk.materials.detail]) {
+      expect([m.side, m.transparent, m.forceSinglePass, m.depthWrite]).toEqual([DoubleSide, true, true, true]);
+    }
+    // Its other buildings were not touched.
+    expect(scene.buildings[0].materials.massing.side).toBe(FrontSide);
+    // Done: whole at D, every material back to the front-face opaque program.
+    kind[blk.index] = FADE_NONE;
+    amount[blk.index] = 1;
+    scene.applyLevels(at(LOD_DETAIL), true, near, 100, true, 100, fades);
+    expect(hidden(blk.massing!.parts)).toBe(true);
+    for (const m of [blk.materials.massing, blk.materials.facade, blk.materials.detail]) expect([m.side, m.transparent]).toEqual([FrontSide, false]);
+    expect(fadeOf(blk.storey)).toEqual([FADE_OFF.amount, FADE_OFF.sign]);
+
+    // D → massing: F goes out (D at once), the box comes in; F stays seen until the fade ends.
+    kind[blk.index] = FADE_DOWN;
+    amount[blk.index] = 0.7;
+    scene.applyLevels(at(LOD_MASSING), true, near, 100, true, 100, fades);
+    expect(shown(blk.massing!.parts)).toBe(true);
+    expect(shown(blk.facade!.meshes)).toBe(true);
+    expect(hidden(blk.detail!.parts)).toBe(true);
+    expect(fadeOf(blk.massingUniforms)).toEqual([Math.fround(0.7), 1]);
+    expect(fadeOf(blk.storey)).toEqual([Math.fround(0.7), -1]);
+    expect(fadeOf(blk.detailUniforms)).toEqual([FADE_OFF.amount, FADE_OFF.sign]);
+    expect(blk.materials.detail.side).toBe(FrontSide);
+    const seen: string[] = [];
+    scene.markSeen({ seen: (id: string) => { seen.push(id); } } as unknown as Parameters<EstateScene['markSeen']>[0], 0);
+    expect(seen).toContain(blk.facadeId);
+    expect(seen).not.toContain(blk.detailId);
+
+    // F → D: D alone comes in over a whole F.
+    kind[blk.index] = FADE_DETAIL;
+    amount[blk.index] = 0.2;
+    scene.applyLevels(at(LOD_DETAIL), true, near, 100, true, 100, fades);
+    expect(hidden(blk.massing!.parts)).toBe(true);
+    expect(blk.materials.facade.side).toBe(FrontSide);
+    expect(fadeOf(blk.storey)).toEqual([FADE_OFF.amount, FADE_OFF.sign]);
+    expect(fadeOf(blk.detailUniforms)).toEqual([Math.fround(0.2), 1]);
+    expect(blk.materials.detail.side).toBe(DoubleSide);
+    // No fades at all (the old call): everything whole.
+    scene.applyLevels(at(LOD_DETAIL), true, near, 100);
+    expect(blk.materials.detail.side).toBe(FrontSide);
+    expect(fadeOf(blk.detailUniforms)).toEqual([FADE_OFF.amount, FADE_OFF.sign]);
+    kit.dispose();
   });
 
   it('places parts in the scene and shows exactly the level it is given', () => {

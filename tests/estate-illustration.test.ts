@@ -17,7 +17,7 @@ import { EstateScene } from '../components/workbench/estate/engine/scene';
 // program and no re-pack.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 
 // Sample Town N5's sites, plan frame metres (the v1.2 pack's `at`).

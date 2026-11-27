@@ -34,7 +34,7 @@ import { WalkMode, type WalkSpawn } from '../components/workbench/estate/engine/
 // Exit arc, the fade, the chip texts and routes, the walker's speeds.
 
 const root = path.join(__dirname, '..');
-const packDir = path.join(root, 'public', 'estate', 'v1.2');
+const packDir = path.join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasWalk = packFile !== undefined && (() => {
   const json = JSON.parse(readFileSync(path.join(packDir, packFile), 'utf8')) as { classes: string[] };
@@ -205,7 +205,7 @@ describe('the walker’s speeds (no world)', () => {
 
 // ---- the session on the real pack -----------------------------------------------------------
 
-describe.skipIf(!hasWalk)('Walk’s session on the pack in public/estate/v1.2', () => {
+describe.skipIf(!hasWalk)('Walk’s session on the pack in public/estate/v1.3', () => {
   let pack: EstatePack;
   const walks = new Map<number, WalkFile>();
   const navs = new Map<number, EstateNav>();

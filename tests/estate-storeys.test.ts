@@ -638,7 +638,7 @@ describe('inside and peeking', () => {
 // Skipped without a pack carrying walk grids and nav files.
 
 const realPackDir = (() => {
-  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'estate', 'v1.2');
+  const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'estate', 'v1.3');
   const file = existsSync(dir) ? readdirSync(dir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
   if (!file) return null;
   const json = JSON.parse(readFileSync(join(dir, file), 'utf8')) as { classes: string[]; source?: { dev?: boolean } };

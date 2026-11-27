@@ -52,11 +52,11 @@ import { fallbackAerialPose, posterPose } from '../components/workbench/estate/e
 // the reserve before any building (§7.4 step 1), and the building itself is
 // held at F (§7.5) — the same path the engine's frame takes.
 //
-// Runs on the committed pack under public/estate/v1.2 (Bonsai-Estate v1.2's
+// Runs on the committed pack under public/estate/v1.3 (Bonsai-Estate v1.3's
 // published release, packed with --release) and skips without one.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasGeometry = packFile !== undefined && existsSync(join(packDir, 's0'));
 
@@ -134,9 +134,20 @@ const STEP_M = 20;
  *    691,867 / 38. S3 +4,554 (the pieces on the visible buildings, all
  *    within the reach), so 692,949 / 60. Draws unchanged. Was S2 685,861 / 38
  *    and S3 688,395 / 60.
+ *  - pack.81601b6c.json: Bonsai-Estate v1.3's published release (2026-11-28;
+ *    the GitHub release's zips, packed with --release; the committed pack,
+ *    replacing v1.2's). v1.3 changes only the trees: each species' full
+ *    tree is now 172–348 triangles (was 108 for all five), the far crown
+ *    still 12, and the car park's roof garden re-shaped with them (its F
+ *    22,016 → 24,064 triangles, its massing's feature edges 460 → 442).
+ *    S1 −156 (stage 0's far crowns are unchanged; the car park's massing and
+ *    its ink a little lighter), S2 +1,928 (the car park's F and the near
+ *    trees the poster pose holds), S3 +19,792 (the full trees within the
+ *    high tier's tree radius of BLK 509's south face); draws unchanged.
  */
 const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readonly [number, number]>>>> = {
   'pack.4a3c0883.json': { S1: [51_677, 38], S2: [691_867, 38], S3: [692_949, 60] },
+  'pack.81601b6c.json': { S1: [51_521, 38], S2: [693_795, 38], S3: [712_741, 60] },
 };
 
 /**
@@ -190,16 +201,23 @@ const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readon
  *    worst triangles are now another heading's, 275,604 (its 270,510 plus
  *    the outlines), and the worst draws 41, with every massing inked (+14).
  *    Was S4 891,911 / 46, S4-min 297,013 / 27 and S5 833,867 / 54.
+ *  - pack.81601b6c.json (Bonsai-Estate v1.3's published release, the
+ *    committed pack, 2026-11-28; see PINNED): the heavier full trees near
+ *    the pose, S4 +19,780 (918,309 / 46) and S5 +16,700 (857,185 / 54);
+ *    S4-min −120 (275,484 / 41: no full tree within the min tier's 15 m,
+ *    the far crowns unchanged, the car park's massing ink lighter); draws
+ *    unchanged.
  */
 type InsideId = 'S4' | 'S4-min' | 'S5';
 const PINNED_INSIDE: Readonly<Record<string, Readonly<Record<InsideId, readonly [number, number]>>>> = {
   'pack.4a3c0883.json': { S4: [898_529, 46], 'S4-min': [275_604, 41], S5: [840_485, 54] },
+  'pack.81601b6c.json': { S4: [918_309, 46], 'S4-min': [275_484, 41], S5: [857_185, 54] },
 };
 
 /** `lobes`: each tree's lobe count (lib/estate/treeVariant.ts; scene.ts draws them in the near or far draw, after the trees). */
 interface SpeciesCost { centres: Float32Array; count: number; fullTris: number; crownTris: number; lobes: Uint8Array }
 
-describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in public/estate/v1.2', () => {
+describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in public/estate/v1.3', () => {
   let pack: EstatePack;
   const species: SpeciesCost[] = [];
   const spheres: Sphere[] = [];

@@ -24,7 +24,7 @@ import { createPalette } from '../components/workbench/estate/engine/palette';
 import { facadeParts, interiorParts, STOREY_ATTRIBUTE, type InteriorParts } from '../components/workbench/estate/engine/parts';
 import { EstateScene } from '../components/workbench/estate/engine/scene';
 
-// The interior side of plan §7.5 on the real pack (public/estate/v1.2; skipped
+// The interior side of plan §7.5 on the real pack (public/estate/v1.3; skipped
 // without one): interior files decode into the parts the engine draws (T
 // instanced, R, specials, furniture) with pack.json's own counts; the engine's
 // InteriorSystem picks the building and storey, opens the band (T instances,
@@ -34,7 +34,7 @@ import { EstateScene } from '../components/workbench/estate/engine/scene';
 // leaving, and answers the Walk controls' floor, location and entry queries.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasInteriors = packFile !== undefined
   && (JSON.parse(readFileSync(join(packDir, packFile), 'utf8')) as { classes: string[] }).classes.includes('i');
@@ -57,7 +57,7 @@ class StubScheduler implements InteriorScheduler {
   seen(id: string) { this.seenIds.push(id); }
 }
 
-describe.skipIf(!hasInteriors)('interiors on the pack in public/estate/v1.2', () => {
+describe.skipIf(!hasInteriors)('interiors on the pack in public/estate/v1.3', () => {
   let pack: EstatePack;
   const parts = new Map<number, InteriorParts>();
   const walks = new Map<number, WalkFile>();
@@ -514,7 +514,7 @@ describe.skipIf(!hasInteriors)('streaming the interior classes (engine/streaming
     const blocked: Array<{ site: string; message: string; klass: string }> = [];
     const scheduler = new EstateScheduler({ tier: 'high' });
     const fetchImpl = (async (input: RequestInfo | URL) => {
-      const path = String(input).replace(/^\/estate\/v1\.2\//, '');
+      const path = String(input).replace(/^\/estate\/v1\.3\//, '');
       const override = serve(path);
       if (override) return override;
       return new Response(readFileSync(join(packDir, ...path.split('/'))));
@@ -524,7 +524,7 @@ describe.skipIf(!hasInteriors)('streaming the interior classes (engine/streaming
     let streaming: Streaming;
     const pump = () => streaming.pump(null, context);
     streaming = new Streaming({
-      pack, base: '/estate/v1.2/', fetchImpl, scheduler, loader: createGlbLoader(), now: () => now,
+      pack, base: '/estate/v1.3/', fetchImpl, scheduler, loader: createGlbLoader(), now: () => now,
       setTimer: (ms, go) => setTimeout(() => { now += ms; go(); }, 0),
       hooks: {
         decoded: (file) => decoded.push(file),
@@ -600,7 +600,7 @@ describe.skipIf(!hasInteriors)('streaming: a want that flaps off after the bytes
     // The nav file's response is held until the test lets it go, and ignores the
     // abort signal: its bytes had arrived when the want flapped.
     const fetchImpl = (async (input: RequestInfo | URL) => {
-      const path = String(input).replace(/^\/estate\/v1\.2\//, '');
+      const path = String(input).replace(/^\/estate\/v1\.3\//, '');
       calls.set(path, (calls.get(path) ?? 0) + 1);
       const body = readFileSync(join(packDir, ...path.split('/')));
       if (path === navPath) await new Promise<void>((resolve) => { release = resolve; });
@@ -614,7 +614,7 @@ describe.skipIf(!hasInteriors)('streaming: a want that flaps off after the bytes
     let streaming: Streaming;
     const pump = () => streaming.pump(null, context);
     streaming = new Streaming({
-      pack, base: '/estate/v1.2/', fetchImpl, scheduler, loader: createGlbLoader(), now: () => 0,
+      pack, base: '/estate/v1.3/', fetchImpl, scheduler, loader: createGlbLoader(), now: () => 0,
       setTimer: () => undefined,
       hooks: {
         decoded: (file) => decoded.push(file),

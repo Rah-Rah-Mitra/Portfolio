@@ -285,7 +285,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        its mesh's whole triangle count, which the renderer counts; the
        partition still reads the pack's translations, and
        `tests/estate-tree-clearance.test.ts` proves no varied crown reaches a
-       building footprint (on v1.2 the nearest leaves stay ~4 m off a wall);
+       building footprint (on v1.3 the nearest leaves stay 3.5 m off a wall);
        the façade's edges are **ink quads** (`engine/ink.ts`, the
        sixth program in place of the old `LineBasicMaterial`): `facadeParts`
        turns each F file's LINES primitive into a plain Mesh over an
@@ -351,7 +351,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        2–15 ms an F file at decode (Node). Massing gets the same:
        `massingParts` adds each mesh's feature edges (`ink.ts inkFromEdges`,
        three's `EdgesGeometry` at 30°, measured in the stored frame, whose
-       scale is uniform in every v1.2 massing; 2,200 segments over the 14) as
+       scale is uniform in every v1.3 massing; 2,182 segments over the 14) as
        an ink Mesh child (`MassingNode.ink`, `materials.massingInk` over the
        massing's own uniforms, so it fades with the box), drawn with the
        massing within the outline reach and uploaded with it in the same
@@ -776,16 +776,23 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   `running`). Each instance that goes live sends one `estate_live` analytics
   event (`lib/analytics.ts`: tier, MSAA, ms from start() to live, lean,
   resumed) from the controller chunk; the main bundle pays 8 B for it.
-  The pack (`public/estate/v1.2/`, raw-content-hashed immutable names; P4b loads
+  The pack (`public/estate/v1.3/`, raw-content-hashed immutable names; P4b loads
   `poster`, `s0`, `f` and `d`, P5 adds `i`, `w`, `nav` and `ground`) comes only from the pack tool (see the
-  Bonsai-Estate section). **The pack is committed**: `pack.4a3c0883.json` and
-  its 76 files (2,406,539 B; with `public/estate/LICENSE.txt`, the 78 files
+  Bonsai-Estate section). **The pack is committed**: `pack.81601b6c.json` and
+  its 76 files (2,408,673 B; with `public/estate/LICENSE.txt`, the 78 files
   `git ls-files public/estate` lists, all `-text`), packed with `--release`
-  from Bonsai-Estate **v1.2's published release** — the two assets downloaded
-  from the GitHub release (sha256 `e939dc78…` model, `8f6191bc…` reports,
-  equal to the R2a candidate's `release_manifest.json`), tag `v1.2` = `a6e1acf`
-  = the gitlink (`source.commit`; `buildCommit` `a106728`) — with `--verify`
-  identical and `estate:check --provenance --zips` green; the committed
+  from Bonsai-Estate **v1.3's published release** (2026-11-28: a crown
+  silhouette per tree species, 172–348 triangles a full tree where v1.2 drew
+  one 108-triangle icosphere for all five; nothing else changed) — the two
+  assets downloaded from the GitHub release (sha256 `47ba7db9…` model,
+  `dc2a4274…` reports, equal to the candidate's `release_manifest.json`, and
+  checked against a candidate pack with `--expect-assets`), tag `v1.3` =
+  `c9ff55a` = the gitlink (`source.commit`; `buildCommit` `0b9cc4b`) — with
+  `--verify` identical and `estate:check --provenance --zips` green. Upstream's
+  exporter wrote Yellow flame's shared mesh as five identical copies; the pack
+  tool packs copies of one species whose content is byte-identical as one
+  mesh, with a warning (`scripts/estate/lib/site.mjs meshContent`), and still
+  refuses copies that differ; the committed
   `catalogue.generated.ts` (`dev: false`) is that run's. The site builds and
   tests from these files alone: a clone without the submodule passes
   `npm run build` and `npm test`. S1–S5 are pinned to this pack's name in
@@ -1449,9 +1456,10 @@ then `npm run snapshot`.
   pack is built from — and no build, test or deploy step reads it. Why: upstream
   does not track its `model/` export (it ships as release zips), so the submodule
   holds nothing the site could use, and a clone without it must build and pass the
-  tests. It is pinned at `a6e1acf`, R of the v1.2 candidate rc2, which upstream
-  tagged `v1.2` (plan R2b, done: `git ls-remote … 'refs/tags/v1.2^{}'` = `a6e1acf`); apart from that one step it only
-  ever moves to a tagged commit. Never add it with a local path, `file://` or
+  tests. It is pinned at `c9ff55a`, R of v1.3 (the reports commit of the tree
+  silhouettes, merged to upstream main by merge commit `fc3f75d`), which
+  upstream tagged `v1.3` (`git ls-remote … 'refs/tags/v1.3^{}'` = `c9ff55a`);
+  it only ever moves to a tagged commit. Never add it with a local path, `file://` or
   `--reference`.
 - Optional locally: `git submodule update --init external/Bonsai-Estate`.
 - `external/` is excluded from `tsc` (`tsconfig.json` `exclude`), from Vite's
@@ -1484,8 +1492,9 @@ then `npm run snapshot`.
   packs an extracted folder for pipeline work only: it skips provenance, stamps
   `source.dev: true` with an all-zero commit, refuses `--release`, `--catalogue`
   and any output under any `public/` folder (links resolved), and writes to
-  `artifacts/estate/v1.2-dev/` (gitignored). Never commit a dev pack. A release
-  pack goes under `public/` only at `public/estate/v1.2` and only with
+  `artifacts/estate/v1.3-dev/` (gitignored). Never commit a dev pack. A release
+  pack goes under `public/` only at `public/estate/v1.3` (`EDITION` in
+  `scripts/estate/lib/manifest.mjs` = `ESTATE_PACK_EDITION` in `lib/estate/schema.ts`) and only with
   `--release`; a failed run empties only a folder that run itself emptied and
   took over (never "clean up public/"). Exactly one `public/estate/v*` folder
   exists; nav, build, blend, IFC and building LOD0 files are never opened, let

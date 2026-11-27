@@ -12,7 +12,7 @@ import { rasterGround, readGround, writeGround } from '../scripts/estate/lib/pur
 // The SN5G ground reader (lib/estate/ground.ts, plan §6.2 step 6e, §8.4)
 // against the pack tool's own writer and reader (scripts/estate/lib/pure/
 // sn5w.mjs): the two must agree byte for byte, and the reader must refuse
-// anything outside v1. Then the real file of the pack under public/estate/v1.2,
+// anything outside v1. Then the real file of the pack under public/estate/v1.3,
 // when one is there.
 
 const hit = (): GroundHit => ({ z: 0, x: 0, y: 0, distance: 0 });
@@ -128,12 +128,12 @@ describe('ground lookups', () => {
 // ---- the real file -----------------------------------------------------------------------
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasGround = packFile !== undefined
   && (JSON.parse(readFileSync(join(packDir, packFile), 'utf8')) as { classes: string[] }).classes.includes('ground');
 
-describe.skipIf(!hasGround)('the pack’s ground file (public/estate/v1.2)', () => {
+describe.skipIf(!hasGround)('the pack’s ground file (public/estate/v1.3)', () => {
   it('decodes to the grid pack.json describes, the same as the tool’s reader, with plausible heights', () => {
     const pack = parsePack(JSON.parse(readFileSync(join(packDir, packFile as string), 'utf8')));
     const ref = pack.site!.ground!;

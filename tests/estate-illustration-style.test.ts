@@ -33,7 +33,7 @@ import { READOUT_ATTRIBUTES, clearReadouts } from '../components/workbench/estat
 // six programs, no colour outside the tokens, nothing animated.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasGeometry = packFile !== undefined && existsSync(join(packDir, 's0'));
 

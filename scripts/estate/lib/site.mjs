@@ -10,11 +10,31 @@ import { components, faceUp, isClosed, orientClosedSolids, triNormal } from './p
 import { Soup } from './pure/soup.mjs';
 import { rasterGround } from './pure/sn5w.mjs';
 import { farTreeSoup } from './pure/trees.mjs';
+import { createHash } from 'node:crypto';
 
 export const QUADRANT = 200;
 export const GROUND_CELL = 0.5;
 
 const speciesName = (node) => (node.getExtras()?.type ?? node.getMesh().getName()).replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+const bytesOf = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+
+/**
+ * A mesh's content: every primitive's material, mode, attributes and indices.
+ * Blender's exporter can write one species' shared mesh as several identical
+ * copies (v1.3's Yellow flame: five, 115 trees); those are one mesh to the
+ * pack. Copies whose content differs are still refused.
+ */
+export const meshContent = (mesh) => {
+  const h = createHash('sha256');
+  for (const p of mesh.listPrimitives()) {
+    h.update(`${p.getMaterial()?.getName() ?? ''}\0${p.getMode()}\0`);
+    for (const s of [...p.listSemantics()].sort()) h.update(s).update(bytesOf(p.getAttribute(s).getArray()));
+    const ix = p.getIndices();
+    h.update(ix ? bytesOf(ix.getArray()) : Buffer.alloc(0)).update('\0');
+  }
+  return h.digest('hex');
+};
 
 /**
  * Plan step 5 for the ground surfaces: a closed ground solid (a kerb, a
@@ -67,8 +87,12 @@ export const buildSite = async (lod0, warn) => {
       const name = node.getName();
       if (name.startsWith('TREE_')) {
         const species = speciesName(node);
-        if (!trees.has(species)) trees.set(species, { mesh: node.getMesh(), placements: [] });
-        if (trees.get(species).mesh !== node.getMesh()) throw new Error(`SITE: species ${species} uses two meshes`);
+        if (!trees.has(species)) trees.set(species, { mesh: node.getMesh(), content: meshContent(node.getMesh()), copies: new Set([node.getMesh()]), placements: [] });
+        const tree = trees.get(species);
+        if (!tree.copies.has(node.getMesh())) {
+          if (meshContent(node.getMesh()) !== tree.content) throw new Error(`SITE: species ${species} uses two different meshes`);
+          tree.copies.add(node.getMesh());
+        }
         trees.get(species).placements.push(node.getWorldMatrix());
         continue;
       }
@@ -85,6 +109,7 @@ export const buildSite = async (lod0, warn) => {
     const p = quad.ground.pos;
     for (let o = 0; o < quad.ground.count * 9; o += 3) groundTris.push(p[o], -p[o + 2], p[o + 1]);
   }
+  for (const [species, tree] of trees) if (tree.copies.size > 1) warn(`SITE: species ${species} came as ${tree.copies.size} identical copies of one mesh; packed as one`);
   if (flippedUp) warn(`SITE: turned ${flippedUp} downward-facing triangles of open ground surfaces up`);
   if (droppedBottoms) warn(`SITE: dropped ${droppedBottoms} downward faces of closed ground solids below grade (slab bottoms no camera sees)`);
   if (flippedGround) warn(`SITE: flipped ${flippedGround} inside-out closed ground solids`);

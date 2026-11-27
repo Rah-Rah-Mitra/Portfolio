@@ -5,7 +5,7 @@
 // anything here; install the runtime's pinned version into a throwaway folder:
 //
 //   npm i --prefix artifacts/estate-smoke three@0.186.1
-//   node scripts/estate/harness.mjs --pack artifacts/estate/v1.2-dev
+//   node scripts/estate/harness.mjs --pack artifacts/estate/v1.3-dev
 //     [--three <dir>]          the --prefix folder or a three package folder
 //                              (default artifacts/estate-smoke)
 //     [--inspect <dir>]        also write one site's F and I decoded to plain

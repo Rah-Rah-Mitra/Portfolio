@@ -205,12 +205,12 @@ describe('Plan pose (controls/tween.ts planFrame)', () => {
 });
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const pack = packFile ? parsePack(JSON.parse(readFileSync(join(packDir, packFile), 'utf8'))) : null;
 const hasData = pack !== null && pack.sites.every((s) => s.nav && s.walk);
 
-describe.skipIf(!hasData)('walking in from Plan on the pack in public/estate/v1.2', () => {
+describe.skipIf(!hasData)('walking in from Plan on the pack in public/estate/v1.3', () => {
   const read = (rel: string) => gunzipSync(readFileSync(join(packDir, ...rel.split('/'))));
 
   it('finds a floor to stand on, on the storey shown and inside the room, for every room but a closed substation', () => {

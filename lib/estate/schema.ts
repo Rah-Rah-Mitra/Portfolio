@@ -44,7 +44,7 @@ import { ESTATE_PALETTE, isPaletteToken, type PaletteToken } from './palette';
 // 0.2 m coarse fallback (plan §5.2, SN5W flag bit1) for any one building.
 
 export const ESTATE_PACK_SCHEMA = 'portfolio/estate-pack/1';
-export const ESTATE_PACK_EDITION = 'v1.2';
+export const ESTATE_PACK_EDITION = 'v1.3';
 export const ESTATE_PACK_CLASSES = ['poster', 's0', 'f', 'd', 'i', 'w', 'nav', 'ground'] as const;
 export type Klass = (typeof ESTATE_PACK_CLASSES)[number];
 export const ESTATE_PACK_FRAME =

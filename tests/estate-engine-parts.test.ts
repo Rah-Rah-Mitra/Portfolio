@@ -28,11 +28,11 @@ import { fileIndex } from '../components/workbench/estate/engine/streaming';
 // loader the browser uses (GLTFLoader + MeshoptDecoder on the main thread):
 // every s0, f and d file splits into the parts the scheduler uploads one at a
 // time, and the scene shows exactly the level it is told. Runs on the pack
-// under public/estate/v1.2 (the committed v1.2 release pack, or a local copy)
+// under public/estate/v1.3 (the committed v1.2 release pack, or a local copy)
 // and skips without one.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasGeometry = packFile !== undefined && existsSync(join(packDir, 's0'));
 
@@ -235,7 +235,7 @@ describe('the estate shader patch', () => {
   });
 });
 
-describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', () => {
+describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.3', () => {
   let pack: EstatePack;
   const decoded = new Map<string, DecodedParts>();
   const loader = createGlbLoader();
@@ -302,17 +302,18 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
 
   // Aerial ink: each façade's outline (lib/estate/outline.ts, decoded with its footprint), the corner
   // pieces its triangles add (ink.ts cornerPieces) and each massing's feature edges (ink.ts
-  // inkFromEdges), on the committed v1.2 pack. A REGRESSION SNAPSHOT of the classifier's output, not a
+  // inkFromEdges), on the committed v1.3 pack. A REGRESSION SNAPSHOT of the classifier's output, not a
   // proof of what is a corner (tests/estate-outline.test.ts holds the rules on synthetic buildings):
   // a re-pack or a rule change moves it, and detail selection books it (levels.ts) and the caps
   // proof counts it. The slab blocks (509–511) take most of the pieces, a storey each at every
   // footprint vertex, since their LINES draw the corners only at the void deck and the parapet; the
   // car park's and the hawker centre's footprints are their sites' boxes, so the hall's outline is its
-  // eaves and the car park's its box's corners and its tops.
+  // eaves and the car park's its box's corners and its tops. v1.3 (2026-11-28): the car park's massing
+  // edges 460 → 442, its roof garden's trees re-shaped upstream; nothing else moved.
   const OUTLINES: Record<string, [outline: number, massingEdges: number, cornerPieces: number]> = {
     BLK_501: [334, 78, 31], BLK_502: [332, 78, 31], BLK_503: [410, 84, 57], BLK_504: [407, 84, 57], BLK_505: [455, 84, 63],
     BLK_506: [400, 78, 36], BLK_507: [674, 194, 165], BLK_508: [675, 194, 165], BLK_509: [1056, 252, 901], BLK_510: [908, 212, 776],
-    BLK_511: [991, 230, 862], BLK_512: [502, 160, 134], MSCP_513: [198, 460, 28], NC_514: [142, 12, 3],
+    BLK_511: [991, 230, 862], BLK_512: [502, 160, 134], MSCP_513: [198, 442, 28], NC_514: [142, 12, 3],
   };
 
   it('pins each façade’s outline and corner pieces and each massing’s feature edges, the outline a small share of F’s ink', () => {

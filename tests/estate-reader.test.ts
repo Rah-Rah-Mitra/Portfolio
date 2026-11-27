@@ -21,10 +21,10 @@ import { parsePack, type EstatePack, type Geo } from '../lib/estate/schema';
 //  - `_META` is u8 × 4 on every F primitive; every D batch carries `_STOREY`
 //    as u8 × 4 (gltf-transform 4.5.1 corrupts 1-byte instance attributes under
 //    meshopt, so P2 widened it, storey in x).
-// Runs on whatever pack sits under public/estate/v1.2 and skips without one.
+// Runs on whatever pack sits under public/estate/v1.3 and skips without one.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasGeometry = packFile !== undefined && existsSync(join(packDir, 's0'));
 

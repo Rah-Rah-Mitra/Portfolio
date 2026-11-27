@@ -2,7 +2,7 @@ import { Matrix4, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { threeToEstate, type Vec3 } from '../../../../lib/estate/frames';
 import { ESTATE_SITE_IDS, type EstateSiteId } from '../../../../lib/estate/ids';
-import { TYPICAL_STOREY_M } from '../../../../lib/estate/inkFade';
+import { stepInkReach } from '../../../../lib/estate/inkFade';
 import { LOD_MASSING, modeVfov, sseScale } from '../../../../lib/estate/lod';
 import { EstateScheduler, type PlanContext } from '../../../../lib/estate/scheduler';
 import { ESTATE_SETTINGS_DEFAULTS, type EstateDetail, type EstateViewerSettings } from '../../../../lib/estate/settings';
@@ -27,8 +27,11 @@ import { StaticRig, type CameraRig } from './rig';
 import { EstateScene } from './scene';
 import { clearReadouts, READOUT_ATTRIBUTES, readoutValues, ReadoutThrottle, writeReadouts, type FrameStats } from './stats';
 import { Streaming, type DecodedFile } from './streaming';
+import { INK_WIDTH_CSS_PX } from './ink';
 import { GeometryUploader } from './upload';
-import { LevelWiring, type LevelFrame } from './levels';
+import {
+  EDGE_MIN_STOREY_PX, INK_RETREAT_MS, LevelWiring, TOON_EDGE_MIN_STOREY_PX, edgeReachM, type LevelFrame,
+} from './levels';
 import { browserLoopHost, RenderLoop, type LoopHost } from './loop';
 import { posterPose, resumePose, type ThreePose } from './views';
 
@@ -62,14 +65,8 @@ import { posterPose, resumePose, type ThreePose } from './views';
 // the start tier) or the sessionStorage hint applyNotch writes.
 
 const PROGRESS_INTERVAL_MS = 250;
-/**
- * Edge lines draw only while a typical storey (2.8 m) spans at least this many
- * pixels on screen: at K = 519 (600 px, 60°) that is within ~180 m. Farther
- * out, 1 px lines a few pixels apart read as a dark mass, not as line work.
- */
-export const EDGE_MIN_STOREY_PX = 8;
-/** Toon shading's ink outlines reach a third farther: a storey 6 px tall is enough (at 4 the line work of windows merged into a dark mass). */
-export const TOON_EDGE_MIN_STOREY_PX = 6;
+// The ink's reach (levels.ts, beside the cost model that books it).
+export { EDGE_MIN_STOREY_PX, INK_RETREAT_MS, TOON_EDGE_MIN_STOREY_PX };
 const FADE_MS = 200;
 const PACK_RETRIES = 2;
 const PACK_BACKOFF_MS = 1000;
@@ -177,6 +174,8 @@ export class EstateCore {
   private programs = 0;
   private wasMoving = false;
   private lastFrameTime = Number.NaN;
+  /** The façade ink's reach, metres: the edge reach while drawing, 0 not, moving between (INK_RETREAT_MS); NaN before the first frame, which takes it as it stands. */
+  private inkReach = Number.NaN;
   private lastProgress = -Infinity;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private progressBurst = false;
@@ -517,7 +516,8 @@ export class EstateCore {
     const tier = ESTATE_TIER_TABLE[this.tier];
     // Edge lines: the tier's rule, every tier while toon shading outlines the
     // drawing, none when the visitor turns them off. Detail selection counts
-    // the line draw in F's cost (levels.ts), so the draw caps still hold.
+    // the ink's draw and triangles in F's cost wherever it draws (levels.ts),
+    // so the caps still hold.
     const edges = this.settings.edges && (tier.edges || this.settings.toon);
 
     // The camera.
@@ -575,11 +575,24 @@ export class EstateCore {
     // Detail selection, then downloads planned from the same numbers.
     const bufferHeight = Math.floor(this.cssHeight * this.pixelRatio);
     const k = sseScale(bufferHeight, modeVfov(rig.mode, this.settings.fovDeg));
+    // The reach of the ink: a typical storey `minStoreyPx` CSS px tall there.
+    const minStoreyPx = this.settings.toon ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX;
+    const edgeReach = edgeReachM(k, minStoreyPx, this.pixelRatio);
+    // The façade ink's own reach moves toward the edge reach (0 while `edges`
+    // is off) over INK_RETREAT_MS, frames running meanwhile (activity.tweens),
+    // so a notch, toon, a lens change or the switch moves its edge rather than
+    // popping it; detail selection counts the ink while any still draws.
+    const inkTarget = edges ? edgeReach : 0;
+    this.inkReach = stepInkReach(this.inkReach, inkTarget, edgeReach, dt, INK_RETREAT_MS, this.options.motionHalted());
+    const inkReach = this.inkReach;
+    const inkMoving = inkReach !== inkTarget;
+    const inkDrawn = inkReach > 0;
     const lf = this.levelFrame;
     lf.now = now;
     lf.k = k;
     lf.tier = tier;
-    lf.edges = edges;
+    lf.edges = inkDrawn;
+    lf.inkReach = inkReach;
     lf.lean = this.lean;
     lf.focus = this.planFocus();
     lf.inside = interiors?.insideIndex ?? -1;
@@ -593,12 +606,10 @@ export class EstateCore {
     this.armHold(selector.holdUntil, now);
 
     // Levels, then the planes and fog for this pose.
-    const minStoreyPx = this.settings.toon ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX;
-    const edgeReach = (TYPICAL_STOREY_M * k) / (minStoreyPx * this.pixelRatio);
     // The shaders fade ink in from this storey height (lib/estate/inkFade.ts), so
     // at edgeReach, where applyLevels switches it off, there is none left to pop.
     kit.setInkPx(minStoreyPx * this.pixelRatio);
-    if (scene.applyLevels(selector.level, edges, this.distances(levels), edgeReach, this.settings.edges) > 0 && this.ready) this.loop?.markChanged();
+    if (scene.applyLevels(selector.level, inkDrawn, this.distances(levels), edgeReach, this.settings.edges, inkReach) > 0 && this.ready) this.loop?.markChanged();
     // Plan holds its building at F; should detail selection still have it at
     // massing (F not yet in, or a starved budget), the box would cover the cut
     // storey: it goes, and the lower storeys wait for F.
@@ -624,6 +635,9 @@ export class EstateCore {
     applyClip(camera, rig.mode, pose, this.clipScratch);
     fogRange(rig.mode, orbitDistance, this.fog);
     kit.setFog(this.fog.near, this.fog.far);
+    // The façade ink fades by distance to nothing at its own reach (ink.ts),
+    // and clips its segments at this pose's near plane.
+    kit.setInk(INK_WIDTH_CSS_PX * this.pixelRatio, Math.floor(this.cssWidth * this.pixelRatio), bufferHeight, inkReach, camera.near);
 
     // Draw, once stage 0 can.
     let drew = false;
@@ -675,7 +689,7 @@ export class EstateCore {
     this.progress();
 
     activity.controls = moving;
-    activity.tweens = rig.busy;
+    activity.tweens = rig.busy || inkMoving;
     activity.uploads = scheduler.uploadsPending(now);
     return activity;
   }
@@ -1061,7 +1075,7 @@ export class EstateCore {
     this.invalidate();
   }
 
-  /** The material kit, once the scene exists (Plan's room marker draws with its line and glass programs). */
+  /** The material kit, once the scene exists (Plan's room marker draws with its glass program). */
   get materialKit(): MaterialKit | null { return this.kit; }
 
   /** The poster camera (home in Overview). */

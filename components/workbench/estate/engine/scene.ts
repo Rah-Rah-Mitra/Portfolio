@@ -1,5 +1,5 @@
 import {
-  Frustum, Group, Scene, Sphere, Vector3, type InstancedMesh, type LineSegments, type Material, type Matrix4, type Mesh,
+  Frustum, Group, Scene, Sphere, Vector3, type InstancedMesh, type Material, type Matrix4, type Mesh,
   type Object3D,
 } from 'three';
 import { ESTATE_STOREY_FFL } from '../../../../lib/estate/ids';
@@ -21,7 +21,7 @@ import { createTreePartition, gatherMatrices, partitionTrees, TREE_REPARTITION_M
 //         ─ site: 4 quadrant Meshes · per species near (full) + far (crown) InstancedMesh
 //         └ building ×14: Group at (at.x, 0, −at.y), turned by rot about +Y
 //             ├ massing  Mesh                         (stage 0)
-//             ├ facade   node (dequant TRS) › Mesh + edges LineSegments
+//             ├ facade   node (dequant TRS) › Mesh + ink Mesh (ink.ts quads)
 //             ├ detail   InstancedMesh per kit (_STOREY)
 //             └ interior Group (P5: shown only while resident and active,
 //                 interior.ts): T InstancedMesh ×2 · R · specials · furniture
@@ -48,9 +48,9 @@ export interface BuildingNode {
   readonly group: Group;
   /** Bounding sphere, three world: the centre of pack bounds, pack radius. */
   readonly sphere: Sphere;
-  /** Shared by the building's F, D and edge materials (and P5's interior). */
+  /** Shared by the building's F, D and ink materials (and P5's interior). */
   readonly storey: StoreyUniforms;
-  readonly materials: { massing: Material; facade: Material; detail: Material; edge: Material };
+  readonly materials: { massing: Material; facade: Material; detail: Material; ink: Material };
   /** The interior's objects (P5): hidden unless interior.ts says it is resident and active. */
   readonly interior: Group;
   /**
@@ -106,7 +106,7 @@ const freeze = (object: Object3D) => {
 
 // The loader's materials are placeholders (MeshStandardMaterial by name); every
 // object draws with the kit's. They were never compiled, so disposing is free.
-const replaceMaterial = (object: Mesh | InstancedMesh | LineSegments, material: Material) => {
+const replaceMaterial = (object: Mesh | InstancedMesh, material: Material) => {
   const old = object.material;
   if (Array.isArray(old)) old.forEach((m) => m.dispose());
   else if (old !== material) old.dispose();
@@ -179,7 +179,7 @@ export class EstateScene {
           massing: kit.opaque(massingStorey, massingFloors(site)),
           facade: kit.opaque(storey),
           detail: kit.opaque(storey),
-          edge: kit.edge(storey),
+          ink: kit.ink(storey),
         },
         massing: null,
         facade: null,
@@ -223,8 +223,8 @@ export class EstateScene {
         if (!building) return;
         for (const p of decoded.meshes) replaceMaterial(p.object, building.materials.facade);
         for (const p of decoded.edges) {
-          replaceMaterial(p.object, building.materials.edge);
-          p.object.renderOrder = DRAW_ORDER.edge;
+          replaceMaterial(p.object, building.materials.ink);
+          p.object.renderOrder = DRAW_ORDER.ink;
         }
         for (const p of decoded.parts) p.object.visible = false;
         decoded.node.removeFromParent();
@@ -409,22 +409,25 @@ export class EstateScene {
 
   /**
    * Shows each building at its level and the site as culled. `levels[i]` is
-   * lod.ts' shown level. Edge lines draw where the tier allows them and the
-   * building is within `edgeReach` metres (`distances[i]`, eye to its box), and
-   * the massing storey lines within the same reach: beyond it storeys are a few
-   * pixels apart and 1 px lines only alias into a dark mass. `lines` false (the
-   * viewer's Edge lines switch off) drops the storey lines too. Returns the
-   * number of buildings whose level changed (a geometry swap: two settle
-   * frames, §7.8).
+   * lod.ts' shown level. The façade ink draws where `edges` allows it and the
+   * building is within `inkReach` metres (`distances[i]`, eye to its box; the
+   * ink's own fade is gone there, ink.ts), and the massing storey lines within
+   * `edgeReach`: beyond it storeys are a few pixels apart and lines only alias
+   * into a dark mass. The two are the same reach but while core.ts moves the
+   * ink's toward a new one (to 0 over a tier notch, back out, or by a third when
+   * toon or the lens changes the edge reach) so it travels rather than popping.
+   * `lines` false (the viewer's Edge lines switch off) drops the
+   * storey lines too. Returns the number of buildings whose level changed (a
+   * geometry swap: two settle frames, §7.8).
    */
-  applyLevels(levels: ArrayLike<number>, edges: boolean, distances: ArrayLike<number>, edgeReach: number, lines = true): number {
+  applyLevels(levels: ArrayLike<number>, edges: boolean, distances: ArrayLike<number>, edgeReach: number, lines = true, inkReach = edgeReach): number {
     let swaps = 0;
     const buildings = this.buildings;
     for (let k = 0; k < buildings.length; k += 1) {
       const b = buildings[k];
       const level = levels[b.index];
       const near = distances[b.index] <= edgeReach;
-      const lined = edges && near;
+      const lined = edges && distances[b.index] <= inkReach;
       if (level !== b.shown) swaps += 1;
       b.shown = level;
       b.group.visible = b.inView && level !== LEVEL_NONE;
@@ -435,7 +438,7 @@ export class EstateScene {
       if (b.facade) {
         showParts(b.facade.meshes, facade);
         showParts(b.facade.edges, facade && lined);
-        // polygonOffset(1, 1) on F and massing whenever edge lines draw (§7.2).
+        // polygonOffset(1, 1) on F and massing whenever their ink draws (§7.2).
         this.setOffset(b.materials.facade, lined);
       }
       this.setOffset(b.materials.massing, lined);

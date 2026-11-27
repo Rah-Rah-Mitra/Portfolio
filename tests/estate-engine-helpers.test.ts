@@ -213,9 +213,9 @@ describe('levels', () => {
   });
   const sites = ESTATE_SITE_IDS.map((_, i) => site(i));
 
-  it('costs massing, F (its line draw only on edge tiers) and D over F', () => {
+  it('costs massing, F (its ink only on edge tiers: its draw, two triangles a segment) and D over F', () => {
     const on = levelCosts(sites[0], true);
-    expect([...on.tris]).toEqual([200, 50000, 150000]);
+    expect([...on.tris]).toEqual([200, 50000 + 2 * 4000, 150000 + 2 * 4000]);
     expect([...on.draws]).toEqual([1, 2, 22]);
     const off = levelCosts(sites[0], false);
     expect([...off.draws]).toEqual([1, 1, 21]);
@@ -258,6 +258,27 @@ describe('levels', () => {
     expect(wiring.inputs[0].draws[1]).toBe(2);
     wiring.update({ ...frame, edges: false }, scheduler);
     expect(wiring.inputs[0].draws[1]).toBe(1);
+  });
+
+  it('counts F’s ink only on buildings within the ink’s reach, where scene.ts draws it', () => {
+    const wiring = new LevelWiring(sites);
+    const scheduler = { residentMask: () => RESIDENT_MASSING | RESIDENT_FACADE, levelCap: () => LOD_FACADE } as never;
+    const frame = {
+      now: 0, k: 606, tier: ESTATE_TIER_TABLE.high, lean: false, focus: -1, edges: true,
+      eye: [15, -8, 2], visible: ESTATE_SITE_IDS.map(() => true), reserveTris: 0, reserveDraws: 0,
+    };
+    // Site 0 spans x −10…10: 5 m from the eye; site 1 (x 20…40) is 5 m too, site 3 (x 80…100) 65 m.
+    wiring.update({ ...frame, inkReach: 30 }, scheduler);
+    expect(wiring.inputs[0].tris[1]).toBe(58000);
+    expect(wiring.inputs[0].draws[1]).toBe(2);
+    expect(wiring.inputs[3].tris[1]).toBe(50000);
+    expect(wiring.inputs[3].draws[1]).toBe(1);
+    // A notch's retreat run to 0: no building books it.
+    wiring.update({ ...frame, inkReach: 0 }, scheduler);
+    expect(wiring.inputs[0].tris[1]).toBe(50000);
+    // No reach given: every building's F books its ink.
+    wiring.update(frame, scheduler);
+    expect(wiring.inputs[3].tris[1]).toBe(58000);
   });
 });
 

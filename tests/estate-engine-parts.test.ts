@@ -1,13 +1,17 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ShaderLib, type InstancedMesh, type Mesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from 'three';
+import {
+  ShaderLib, type InstancedBufferGeometry, type InstancedMesh, type Mesh, type WebGLProgramParametersWithUniforms, type WebGLRenderer,
+} from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ESTATE_SITE_IDS } from '../lib/estate/ids';
 import { LOD_DETAIL, LOD_FACADE, LOD_MASSING } from '../lib/estate/lod';
 import { parsePack, type EstatePack } from '../lib/estate/schema';
 import { createGlbLoader, parseGlb, readPayload } from '../components/workbench/estate/engine/loaders';
 import { DRAW_ORDER, FLAT_NORMAL_GUARDED, createMaterialKit, createStoreyUniforms } from '../components/workbench/estate/engine/materials';
+import { INK_TRIS_PER_SEGMENT } from '../components/workbench/estate/engine/levels';
+import { INK_WOBBLE_MAX_PX } from '../components/workbench/estate/engine/ink';
 import { createPalette } from '../components/workbench/estate/engine/palette';
 import {
   detailParts, facadeParts, massingParts, siteParts, type DecodedParts,
@@ -50,14 +54,14 @@ describe('the estate shader patch', () => {
 
   it('adds toon shading as one uniform every material shares: Lambert only, before the lit colour is written, no new program', () => {
     const kit = createMaterialKit(createPalette(COLOURS));
-    const patch = (material: ReturnType<typeof kit.opaque> | ReturnType<typeof kit.edge>, source: { vertexShader: string; fragmentShader: string }) => {
+    const patch = (material: ReturnType<typeof kit.opaque>, source: { vertexShader: string; fragmentShader: string }) => {
       const shader = { uniforms: {} as Record<string, unknown>, ...source } as unknown as WebGLProgramParametersWithUniforms;
       material.onBeforeCompile(shader, undefined as unknown as WebGLRenderer);
       return shader;
     };
     const opaque = kit.opaque(createStoreyUniforms());
     const glass = kit.glass(createStoreyUniforms());
-    const edge = kit.edge(createStoreyUniforms());
+    const ink = kit.ink(createStoreyUniforms());
     const lit = patch(opaque, ShaderLib.lambert);
     const toon = lit.fragmentShader.indexOf('uToon > 0.5 && estateColour.a > 0.99');
     expect(toon).toBeGreaterThan(0);
@@ -65,24 +69,24 @@ describe('the estate shader patch', () => {
     expect(lit.fragmentShader.lastIndexOf('#ifdef LAMBERT', toon)).toBeGreaterThan(lit.fragmentShader.indexOf('vec3 outgoingLight'));
     expect(toon).toBeLessThan(lit.fragmentShader.indexOf('#include <opaque_fragment>'));
     expect(lit.fragmentShader).not.toMatch(/uToon[^;]*discard/);
-    // The line work turns to ink with it: the edge slot reads the cut slot (accent-900) while toon is on.
-    expect(patch(edge, ShaderLib.basic).fragmentShader).toContain('float estateInk = uToon > 0.5 ? 31.0 : 30.0;');
-    // …in the lines' (unlit) program only: a lit surface in the edge slot (Plan's room marker) keeps its colour.
-    expect(lit.fragmentShader).toMatch(/#ifdef LAMBERT\s*vec4 estateColour = estatePalette\( vEstateSlot \);\s*#else/);
-    // Lines are meshbasic: no LAMBERT, so the block never compiles there.
-    expect(ShaderLib.basic.fragmentShader).not.toContain('#define LAMBERT');
+    // The line work turns to ink with it: the massing's storey lines and the
+    // façade ink read the cut slot (accent-900) while toon is on…
+    expect(lit.fragmentShader).toContain('float estateInk = uToon > 0.5 ? 31.0 : 30.0;');
+    expect(ink.fragmentShader).toContain('abs( vInkSlot - 30.0 ) < 0.5 ? ( uToon > 0.5 ? 31.0 : 30.0 ) : vInkSlot');
+    // …while a lit surface in the edge slot (Plan's room marker) keeps its colour.
+    expect(lit.fragmentShader).toContain('vec4 estateColour = estatePalette( vEstateSlot );');
     expect(ShaderLib.lambert.fragmentShader).toContain('#define LAMBERT');
     // One uniform object for the whole kit: a single write flips every material.
     const uniformsOf = (m: { userData: Record<string, unknown> }) => m.userData.estate as { uToon: { value: number }; uToonCuts: unknown };
     expect(uniformsOf(opaque).uToon).toBe(kit.toon.uToon);
     expect(uniformsOf(glass).uToon).toBe(kit.toon.uToon);
-    expect(uniformsOf(edge).uToon).toBe(kit.toon.uToon);
+    expect(ink.uniforms.uToon).toBe(kit.toon.uToon);
     expect(patch(glass, ShaderLib.lambert).uniforms.uToon).toBe(kit.toon.uToon);
     expect(kit.setToon(true)).toBe(true);
     expect(kit.toon.uToon.value).toBe(1);
     expect(kit.setToon(true)).toBe(false);
     // The program key is the shared onBeforeCompile's source, whatever the uniform says.
-    expect(opaque.customProgramCacheKey()).toBe(edge.customProgramCacheKey());
+    expect(opaque.customProgramCacheKey()).toBe(glass.customProgramCacheKey());
     const keyOn = opaque.customProgramCacheKey();
     kit.setToon(false);
     expect(opaque.customProgramCacheKey()).toBe(keyOn);
@@ -97,11 +101,53 @@ describe('the estate shader patch', () => {
     kit.dispose();
   });
 
-  it('draws the ground grid after every opaque surface and edge line, so early depth testing rejects the ground it lies under', () => {
+  it('draws the ground grid after every opaque surface, so early depth testing rejects the ground it lies under', () => {
     const kit = createMaterialKit(createPalette(COLOURS));
-    expect(DRAW_ORDER.surface).toBeLessThan(DRAW_ORDER.edge);
-    expect(DRAW_ORDER.edge).toBeLessThan(DRAW_ORDER.grid);
+    expect(DRAW_ORDER.surface).toBeLessThan(DRAW_ORDER.grid);
     expect(kit.gridMesh.renderOrder).toBe(DRAW_ORDER.grid);
+    kit.dispose();
+  });
+
+  it('draws the façade ink blended, without depth writes, after Plan’s interior and before the glass in the transparent list', () => {
+    const kit = createMaterialKit(createPalette(COLOURS));
+    const storey = createStoreyUniforms();
+    const ink = kit.ink(storey);
+    expect(ink.transparent).toBe(true);
+    expect(ink.depthWrite).toBe(false);
+    expect(ink.fog).toBe(true);
+    // Both faces in one pass: one program, not a back pass and a front pass.
+    expect(ink.forceSinglePass).toBe(true);
+    // After Plan's two-sided interior (0, depth-writing: drawn after the ink it
+    // painted over the half of a line overhanging a face), before the interior
+    // glass (1, scene.ts) and Plan's marker (2, 3).
+    expect(DRAW_ORDER.ink).toBeGreaterThan(0);
+    expect(DRAW_ORDER.ink).toBeLessThan(1);
+    // The building's own storey uniforms (Walk's façade mask, Plan) and the kit's shared ones.
+    expect(ink.uniforms.uStoreyMask).toBe(storey.uStoreyMask);
+    expect(ink.uniforms.uBand).toBe(storey.uBand);
+    expect(ink.uniforms.uInkReach).toBe(kit.inkUniforms.uInkReach);
+    kit.setInk(2.5, 1280, 720, 140, 0.5);
+    expect(kit.inkUniforms.uInkWidth.value).toBe(2.5);
+    expect(kit.inkUniforms.uInkViewport.value.toArray()).toEqual([1280, 720]);
+    expect(kit.inkUniforms.uInkReach.value).toBe(140);
+    // Segments clip just beyond the camera's own near plane.
+    expect(kit.inkUniforms.uInkNear.value).toBeCloseTo(0.5005, 6);
+    expect(kit.inkUniforms.uInkWobble.value).toBe(0);
+    expect(kit.setInkWobble(0.4)).toBe(true);
+    expect(kit.setInkWobble(0.4)).toBe(false);
+    // Clamped to what P3 may set, and never negative.
+    expect(kit.setInkWobble(5)).toBe(true);
+    expect(kit.inkUniforms.uInkWobble.value).toBe(INK_WOBBLE_MAX_PX);
+    kit.setInkWobble(-1);
+    expect(kit.inkUniforms.uInkWobble.value).toBe(0);
+    // One program source for every building's ink.
+    const other = kit.ink(createStoreyUniforms());
+    expect(other.vertexShader).toBe(ink.vertexShader);
+    expect(other.fragmentShader).toBe(ink.fragmentShader);
+    // Warm-up holds one object per program: two Lambert × two, the ink, the grid.
+    expect(kit.warmup).toHaveLength(6);
+    const inkWarmup = kit.warmup.filter((o) => (o as unknown as { material: { name?: string } }).material?.name === 'estate-ink');
+    expect(inkWarmup).toHaveLength(1);
     kit.dispose();
   });
 });
@@ -167,6 +213,18 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
       expect(f.node.name).toBe('facade');
       expect(f.meshes.length + f.edges.length).toBe(s.facade!.prims);
       expect(f.edges).toHaveLength(s.facade!.edges > 0 ? 1 : 0);
+      // The LINES primitive became the ink: one quad instance per segment, under the facade node.
+      for (const p of f.edges) {
+        const g = p.object.geometry as InstancedBufferGeometry;
+        expect(g.isInstancedBufferGeometry).toBe(true);
+        expect(g.instanceCount).toBe(s.facade!.edges);
+        expect(g.index!.count).toBe(3 * INK_TRIS_PER_SEGMENT);
+        expect(p.object.parent).toBe(f.node);
+        // 16 bytes a segment (the pack's 16-bit ends, storey, slot) plus the quad.
+        expect(p.bytes).toBe(16 * s.facade!.edges + 4 * 3 * 4 + 6 * 2);
+        expect(g.boundingSphere!.radius).toBeGreaterThan(0);
+      }
+      expect(f.node.getObjectsByProperty('isLineSegments', true)).toHaveLength(0);
       const d = decoded.get(s.detail!.path);
       if (d?.kind !== 'detail') throw new Error(`${s.id} detail`);
       expect(d.parts).toHaveLength(s.detail!.draws);
@@ -198,7 +256,7 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     expect(blk.group.position.toArray()).toEqual([blk.site.at[0], 0, -blk.site.at[1]]);
     // Every estate material shares one onBeforeCompile (one program per kind).
     expect(blk.materials.facade.onBeforeCompile).toBe(blk.materials.massing.onBeforeCompile);
-    expect(blk.materials.edge.onBeforeCompile).toBe(blk.materials.detail.onBeforeCompile);
+    expect(blk.materials.ink.type).toBe('ShaderMaterial');
 
     const levels = ESTATE_SITE_IDS.map((_, i) => (i === blk.index ? LOD_DETAIL : i === 0 ? LOD_FACADE : LOD_MASSING));
     for (const b of scene.buildings) b.inView = true;
@@ -209,8 +267,9 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     expect(blk.massing!.parts.every((p) => !visible(p.object))).toBe(true);
     expect(blk.facade!.meshes.every((p) => visible(p.object))).toBe(true);
     expect(blk.facade!.edges.every((p) => visible(p.object))).toBe(true);
-    // The lines keep their place after the surfaces in the nearest-first list.
-    expect(blk.facade!.edges.every((p) => p.object.renderOrder === DRAW_ORDER.edge)).toBe(true);
+    // The ink leads the transparent list; the surfaces keep the opaque list's order.
+    expect(blk.facade!.edges.every((p) => p.object.renderOrder === DRAW_ORDER.ink)).toBe(true);
+    expect(blk.facade!.edges.every((p) => p.object.material === blk.materials.ink)).toBe(true);
     expect(blk.facade!.meshes.every((p) => p.object.renderOrder === DRAW_ORDER.surface)).toBe(true);
     expect(blk.detail!.parts.every((p) => visible(p.object))).toBe(true);
     expect(blk.materials.facade.polygonOffset).toBe(true);
@@ -234,6 +293,11 @@ describe.skipIf(!hasGeometry)('the engine on the pack in public/estate/v1.2', ()
     scene.applyLevels(levels, false, near, 100, false);
     expect(massingLines(third)).toBe(0);
     scene.applyLevels(levels, false, near, 100);
+    expect(massingLines(third)).toBe(1);
+    // A notch's retreat: the ink's own reach shrinks while the storey lines keep theirs.
+    scene.applyLevels(levels, true, near, 100, true, 5);
+    expect(blk.facade!.edges.some((p) => visible(p.object))).toBe(false);
+    expect(blk.materials.facade.polygonOffset).toBe(false);
     expect(massingLines(third)).toBe(1);
     // Same levels again: no swaps.
     expect(scene.applyLevels(levels, true, near, 100)).toBe(0);

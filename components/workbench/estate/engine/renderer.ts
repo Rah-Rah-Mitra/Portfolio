@@ -188,8 +188,9 @@ export interface SortItem {
  * whatever their building. z is the sort depth three already negates under a
  * reversed depth buffer, so ascending is nearest first either way. Depth
  * testing is order-independent but for exactly equal depths, which the pack
- * keeps apart (no façade panel within 2 mm of a detail face); the edge lines
- * and the ground grid keep their places by renderOrder (materials.ts DRAW_ORDER).
+ * keeps apart (no façade panel within 2 mm of a detail face); the ground grid
+ * keeps its place, last, by renderOrder (materials.ts DRAW_ORDER; the façade
+ * ink is blended, in the transparent list).
  */
 export const nearestFirst = (a: SortItem, b: SortItem): number =>
   a.groupOrder - b.groupOrder

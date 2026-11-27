@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, HemisphereLight, InstancedMesh, LineSegments, Mesh, Scene,
+  DirectionalLight, HemisphereLight, InstancedMesh, Mesh, Scene,
   type Camera, type Fog, type WebGLRenderer,
 } from 'three';
 import type { DrawObject } from './parts';
@@ -29,7 +29,6 @@ export class GeometryUploader {
   private readonly renderer: WebGLRenderer;
   private readonly mesh = new Mesh();
   private readonly instanced = new WeakMap<InstancedMesh, InstancedMesh>();
-  private readonly lines = new LineSegments();
 
   constructor(renderer: WebGLRenderer, fog: Fog) {
     this.renderer = renderer;
@@ -42,17 +41,18 @@ export class GeometryUploader {
     scene.add(hemisphere, sun);
     hemisphere.updateMatrixWorld();
     sun.updateMatrixWorld();
-    for (const proxy of [this.mesh, this.lines]) this.addProxy(proxy);
+    // The façade ink (ink.ts) is a plain Mesh over an InstancedBufferGeometry: the plain stand-in serves it.
+    this.addProxy(this.mesh);
   }
 
-  private addProxy(proxy: Mesh | InstancedMesh | LineSegments) {
+  private addProxy(proxy: Mesh | InstancedMesh) {
     proxy.frustumCulled = false;
     proxy.matrixAutoUpdate = false;
     proxy.visible = false;
     this.scene.add(proxy);
   }
 
-  private standIn(object: DrawObject): Mesh | InstancedMesh | LineSegments {
+  private standIn(object: DrawObject): Mesh | InstancedMesh {
     if ((object as InstancedMesh).isInstancedMesh) {
       const real = object as InstancedMesh;
       let proxy = this.instanced.get(real);
@@ -67,11 +67,6 @@ export class GeometryUploader {
       proxy.instanceColor = real.instanceColor;
       proxy.count = real.count;
       return proxy;
-    }
-    if ((object as LineSegments).isLineSegments) {
-      this.lines.geometry = object.geometry;
-      this.lines.material = (object as LineSegments).material;
-      return this.lines;
     }
     this.mesh.geometry = object.geometry;
     this.mesh.material = (object as Mesh).material;

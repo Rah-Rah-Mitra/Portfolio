@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, DirectionalLight, DoubleSide, Fog, FrontSide, HemisphereLight, InstancedBufferAttribute,
-  InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshLambertMaterial, PlaneGeometry, ShaderChunk, ShaderMaterial, Vector2,
+  InstancedMesh, Mesh, MeshLambertMaterial, PlaneGeometry, ShaderChunk, ShaderMaterial, Vector2,
   type IUniform, type Material, type Object3D, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { PALETTE_SIZE, extraSlot } from '../../../../lib/estate/palette';
@@ -9,6 +9,7 @@ import {
   BAND_INNER_PX, BAND_OUTER_PX, GRID_FADE_END, GRID_FADE_START, INK_FULL_RATIO, TYPICAL_STOREY_M, glslFloat,
 } from '../../../../lib/estate/inkFade';
 import { ESTATE_LIGHT, toonBands } from '../../../../lib/estate/toon';
+import { INK_WOBBLE_MAX_PX, createInkMaterial, createInkUniforms, inkGeometry, type InkUniforms } from './ink';
 import type { EnginePalette } from './palette';
 
 // Materials and lights from the design tokens (plan §7.3, decision C8). Every
@@ -40,24 +41,25 @@ import type { EnginePalette } from './palette';
 //                       uToonLevels, from lib/estate/toon.ts toonBands over the
 //                       scene's own light colours): the top band is the token
 //                       itself. Glass (palette alpha below 1) keeps its light,
-//                       the edge lines (meshbasic, no LAMBERT) are not lit at
-//                       all, and the Plan cut's poché fill still wins after it.
-//                       The line work turns to ink with it: the edge lines
-//                       (the only unlit program) and the massing's storey lines
-//                       take the palette's cut slot (--color-accent-900) instead
-//                       of the edge slot; a lit surface drawn in the edge slot
-//                       (Plan's room marker) keeps it.
+//                       the façade ink (its own unlit program, ink.ts) is not
+//                       lit at all, and the Plan cut's poché fill still wins
+//                       after it. The line work turns to ink with it: the
+//                       façade ink and the massing's storey lines take the
+//                       palette's cut slot (--color-accent-900) instead of the
+//                       edge slot; a lit surface drawn in the edge slot (Plan's
+//                       room marker) keeps it.
 // A vertex's storey is _META.z on a Mesh and _STOREY.x on an InstancedMesh
 // (D and furniture carry it per instance; P5 gives T its own).
 //
 // Because the switches are uniforms and every material shares one
 // onBeforeCompile (three keys programs by its source), the whole estate draws
-// with six programs: Lambert {Mesh, InstancedMesh} × {opaque, glass}, the edge
-// lines and the ground grid. Opaque draws front faces only, nearest first
-// (renderer.ts nearestFirst; DRAW_ORDER puts the edge lines and then the grid
-// after the surfaces); glass (interior, P5) is two-sided in one pass, alpha
-// from the palette, no depth write, and so sorted after every opaque draw.
-// Façade glass is an opaque slot.
+// with six programs: Lambert {Mesh, InstancedMesh} × {opaque, glass}, the
+// façade ink (ink.ts: one ShaderMaterial source, antialiased screen-space
+// quads) and the ground grid. Opaque draws front faces only, nearest first
+// (renderer.ts nearestFirst; DRAW_ORDER puts the grid after the surfaces);
+// glass (interior, P5) is two-sided in one pass, alpha from the palette, no
+// depth write, and so sorted after every opaque draw and after the ink
+// (DRAW_ORDER). Façade glass is an opaque slot.
 //
 // Plan's cut (P6, §7.3): above the cut every pixel of the planned building's
 // interior is discarded, and where the cut opens a closed solid (a wall, a
@@ -72,15 +74,19 @@ import type { EnginePalette } from './palette';
 // is below 1) and is drawn after them (renderOrder 1, scene.ts).
 
 /**
- * renderOrder within the opaque list, which draws nearest first (renderer.ts
- * nearestFirst): every surface, then the façade edge lines (the faces they
- * outline are pushed back by polygonOffset while they draw, so the order only
- * keeps today's "faces, then lines"), then the ground grid, last, so early
- * depth testing rejects the 4 km quad wherever the site or a building already
- * covers it. Glass and Plan's two-sided interior are in the transparent list,
- * which draws after all of these whatever their renderOrder.
+ * renderOrder. In the opaque list, which draws nearest first (renderer.ts
+ * nearestFirst): every surface, then the ground grid, last, so early depth
+ * testing rejects the 4 km quad wherever the site or a building already covers
+ * it. The façade ink (ink.ts) is blended, so it is in the transparent list,
+ * which draws after every opaque draw whatever its renderOrder; `ink` puts it
+ * after Plan's two-sided interior (renderOrder 0, which writes depth: drawn
+ * after the ink, it painted over the half of a line that overhangs a face) and
+ * before the interior glass (1) and Plan's marker (2 and 3), so the ink is
+ * depth-tested against every surface that writes depth and glass blends over
+ * the ink behind it. The faces it outlines are pushed back by polygonOffset
+ * while it draws (scene.ts).
  */
-export const DRAW_ORDER = Object.freeze({ surface: 0, edge: 1, grid: 2 });
+export const DRAW_ORDER = Object.freeze({ ink: 0.5, surface: 0, grid: 1 });
 
 /** A huge cut height: nothing is above it, so Plan's cut is off. */
 export const PLAN_CUT_OFF = 1e9;
@@ -89,7 +95,7 @@ export const BAND_ALL = Object.freeze({ lo: 0, hi: 255 });
 /** uMassingLines holds at most this many storey floors. */
 export const MASSING_LINES_MAX = 32;
 
-/** The per-building uniforms its F, D, edge (and P5 interior) materials share. */
+/** The per-building uniforms its F, D, ink (and P5 interior) materials share. */
 export interface StoreyUniforms {
   uStoreyMask: IUniform<Vector2>;
   uBand: IUniform<Vector2>;
@@ -163,11 +169,7 @@ vec4 estatePalette( float slot ) {
 }`;
 
 const FRAGMENT_COLOUR = /* glsl */ `float estateInk = uToon > 0.5 ? ${CUT_SLOT} : ${EDGE_SLOT};
-#ifdef LAMBERT
 vec4 estateColour = estatePalette( vEstateSlot );
-#else
-vec4 estateColour = estatePalette( abs( vEstateSlot - ${EDGE_SLOT} ) < 0.5 ? estateInk : vEstateSlot );
-#endif
 vec4 diffuseColor = vec4( estateColour.rgb, opacity * estateColour.a );
 float estateSlope = fwidth( vEstateY );
 if ( uMassingLines > 0.5 && estateSlope > 1e-4 ) {
@@ -183,8 +185,8 @@ if ( uMassingLines > 0.5 && estateSlope > 1e-4 ) {
 if ( vEstateY > uPlanCut ) discard;
 #endif`;
 
-// Toon shading, just before the lit colour is written (Lambert only: the edge
-// lines are meshbasic): the light's ratio to the token (constant per face under
+// Toon shading, just before the lit colour is written (Lambert only; every
+// estate material this patch serves is Lambert, the guard documents it): the light's ratio to the token (constant per face under
 // flat shading and these two lights) snapped to one of three bands. No discard,
 // so early depth testing stays; the branch is the same for every pixel of a draw.
 const FRAGMENT_TOON = /* glsl */ `#ifdef LAMBERT
@@ -293,7 +295,8 @@ export interface MaterialKit {
   opaque(storey: StoreyUniforms, ffl?: readonly number[]): MeshLambertMaterial;
   /** Interior glass (P5): two-sided in one pass, alpha from the palette, no depth write. */
   glass(storey: StoreyUniforms): MeshLambertMaterial;
-  edge(storey: StoreyUniforms): LineBasicMaterial;
+  /** The façade ink for one building (ink.ts): its storey uniforms, the kit's shared ink uniforms. */
+  ink(storey: StoreyUniforms): ShaderMaterial;
   grid: ShaderMaterial;
   gridMesh: Mesh;
   hemisphere: HemisphereLight;
@@ -307,8 +310,18 @@ export interface MaterialKit {
   setToon(on: boolean): boolean;
   /** The storey height in device pixels at the ink reach (core.ts, per frame); returns whether it changed. */
   setInkPx(px: number): boolean;
+  /**
+   * The façade ink's per-frame state (core.ts): width (device px), the drawing
+   * buffer, the reach in metres where it is gone (moved over a notch), and the
+   * camera's near distance (segments are clipped just beyond it).
+   */
+  setInk(widthPx: number, viewportWidth: number, viewportHeight: number, reachM: number, nearM: number): void;
+  /** The ink's static wobble, device pixels (0 straight; P3), clamped to 0…INK_WOBBLE_MAX_PX. Returns whether it changed. */
+  setInkWobble(px: number): boolean;
   /** The shared toon uniforms (tests read them). */
   readonly toon: ToonUniforms;
+  /** The shared ink uniforms (tests read them). */
+  readonly inkUniforms: InkUniforms;
   dispose(): void;
 }
 
@@ -369,7 +382,8 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
     depthWrite: false,
   }), estateUniforms(palette, toon, storey)));
 
-  const edge = (storey: StoreyUniforms) => keep(tag(new LineBasicMaterial({ fog: true }), estateUniforms(palette, toon, storey)));
+  const inkUniforms = createInkUniforms();
+  const ink = (storey: StoreyUniforms) => keep(createInkMaterial(palette.texture, toon, inkUniforms, storey));
 
   const fog = new Fog(s.fog.clone(), 150, 800);
   const grid = keep(new ShaderMaterial({
@@ -422,8 +436,11 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
     mesh.frustumCulled = false;
     return mesh;
   };
-  const lines = new LineSegments(meshGeometry, edge(dummyStorey));
-  lines.frustumCulled = false;
+  // The ink's own geometry kind (one segment), with the material config every building's ink has.
+  const inkWarmupGeometry = inkGeometry({ array: new Float32Array([0, 0, 0, 0, 1, 0, 0, 30]), normalized: false, count: 1 });
+  geometries.push(inkWarmupGeometry);
+  const inkLines = new Mesh(inkWarmupGeometry, ink(dummyStorey));
+  inkLines.frustumCulled = false;
   const warmupGrid = new Mesh(gridGeometry, grid);
   warmupGrid.frustumCulled = false;
   const warmup: Object3D[] = [
@@ -431,7 +448,7 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
     instanced(opaque(dummyStorey)),
     plain(glass(dummyStorey)),
     instanced(glass(dummyStorey)),
-    lines,
+    inkLines,
     warmupGrid,
   ];
   for (const object of warmup) object.updateMatrixWorld(true);
@@ -440,7 +457,7 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
     palette,
     opaque,
     glass,
-    edge,
+    ink,
     grid,
     gridMesh,
     hemisphere,
@@ -454,6 +471,20 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
       grid.uniforms.uFogFar.value = far;
     },
     toon,
+    inkUniforms,
+    setInk(widthPx: number, viewportWidth: number, viewportHeight: number, reachM: number, nearM: number) {
+      inkUniforms.uInkWidth.value = widthPx;
+      inkUniforms.uInkViewport.value.set(viewportWidth, viewportHeight);
+      inkUniforms.uInkReach.value = reachM;
+      // A hair beyond the near plane, so a clipped end is never clipped again by the GPU.
+      inkUniforms.uInkNear.value = nearM * 1.001;
+    },
+    setInkWobble(px: number) {
+      const value = Math.min(Math.max(px, 0), INK_WOBBLE_MAX_PX);
+      if (inkUniforms.uInkWobble.value === value) return false;
+      inkUniforms.uInkWobble.value = value;
+      return true;
+    },
     setInkPx(px: number) {
       if (toon.uInkPx.value === px) return false;
       toon.uInkPx.value = px;

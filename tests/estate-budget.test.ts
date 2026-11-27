@@ -16,7 +16,9 @@ import { EYE_HEIGHT } from '../lib/estate/storeys';
 import { FOV_RANGE } from '../lib/estate/settings';
 import { ESTATE_TIERS, ESTATE_TIER_TABLE, type EstateTier } from '../lib/estate/tiers';
 import { InteriorSystem, type InteriorScheduler } from '../components/workbench/estate/engine/interior';
-import { levelCosts, type LevelCosts } from '../components/workbench/estate/engine/levels';
+import {
+  EDGE_MIN_STOREY_PX, TOON_EDGE_MIN_STOREY_PX, edgeReachM, levelCosts, type LevelCosts,
+} from '../components/workbench/estate/engine/levels';
 import { createGlbLoader, parseGlb, readPayload } from '../components/workbench/estate/engine/loaders';
 import { createMaterialKit } from '../components/workbench/estate/engine/materials';
 import { createPalette } from '../components/workbench/estate/engine/palette';
@@ -70,7 +72,8 @@ const STEP_M = 20;
  * face, looking at it, high tier, everything resident.
  *  - pack.4a3c0883.json: the published v1.2 release (the GitHub release's
  *    zips, packed with --release; the committed pack), measured 2026-10-06:
- *    S1 37,929 / 24, S2 572,413 / 38 and S3 558,929 / 60, all far inside the
+ *    S1 37,929 / 24, S2 572,413 / 38 and S3 558,929 / 60 (before P2's ink,
+ *    below), all far inside the
  *    high tier's 1.2 M / 150, against §7.11's 37 k / 24, 549 k / 38 and
  *    ~677 k / ~87 (the estate's detail is lighter than the plan's estimate).
  * History (candidate packs of the same rc2 zips, never committed, so no
@@ -84,9 +87,22 @@ const STEP_M = 20;
  *    F, S3 +17,440; draws unchanged. The release changed only the interior
  *    files (one quantisation lattice per file, profile stand-ins for
  *    furniture), and S1–S3 draw no interior, so its pins equal rc2b's.
+ * Engine changes on the same pack:
+ *  - P2 of the render-quality plan (2026-11-27): the façade's 1 px GL lines
+ *    became ink quads (engine/ink.ts), two triangles a segment (72,547
+ *    segments over the 14 façades, pack facade.edges), in the same one draw,
+ *    and the engine books the ink (its draw and triangles) only on buildings
+ *    within the ink's reach, where scene.ts draws it; this model does the same
+ *    (`pose`'s inkReach, the engine's own reach at pixel ratio 1). S2 (the
+ *    poster's overview, every building at F): the buildings within the reach
+ *    book their ink, +100,404 triangles, and the 4 beyond it no longer book
+ *    the line draw the old model counted on every building, −4 draws, so
+ *    672,817 / 34; S3 (street level, every visible building within the reach)
+ *    +113,206 triangles, draws unchanged; S1 (massing only) unchanged. Was
+ *    S2 572,413 / 38 and S3 558,929 / 60.
  */
 const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readonly [number, number]>>>> = {
-  'pack.4a3c0883.json': { S1: [37_929, 24], S2: [572_413, 38], S3: [558_929, 60] },
+  'pack.4a3c0883.json': { S1: [37_929, 24], S2: [672_817, 34], S3: [672_135, 60] },
 };
 
 /**
@@ -114,10 +130,15 @@ const PINNED: Readonly<Record<string, Readonly<Record<'S1' | 'S2' | 'S3', readon
  *    one lattice) and moved S5 by +4,008: the hall's 501 furniture stand-ins
  *    beyond the high tier's 25 m are 20 triangles each (a top over a pedestal
  *    or body), not the 12-triangle box.
+ *  - P2 of the render-quality plan (2026-11-27, same pack): the façade ink's
+ *    two triangles a segment, booked within the ink's reach (see PINNED; at
+ *    eye level every visible building's F is within it): S4 +145,094 and S5
+ *    +145,094 (high tier); S4-min unchanged (the min tier draws no edges);
+ *    draws unchanged. Was S4 730,461 / 46 and S5 673,569 / 54.
  */
 type InsideId = 'S4' | 'S4-min' | 'S5';
 const PINNED_INSIDE: Readonly<Record<string, Readonly<Record<InsideId, readonly [number, number]>>>> = {
-  'pack.4a3c0883.json': { S4: [730_461, 46], 'S4-min': [295_749, 27], S5: [673_569, 54] },
+  'pack.4a3c0883.json': { S4: [875_555, 46], 'S4-min': [295_749, 27], S5: [818_663, 54] },
 };
 
 interface SpeciesCost { centres: Float32Array; count: number; fullTris: number; crownTris: number }
@@ -127,7 +148,8 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
   const species: SpeciesCost[] = [];
   const spheres: Sphere[] = [];
   const quadrants: Array<{ sphere: Sphere; tris: number }> = [];
-  const costs: Record<EstateTier, LevelCosts[]> = { high: [], mid: [], low: [], min: [] };
+  /** Per building: costs without the façade ink, and with it (levels.ts LevelWiring keeps the same two). */
+  let plainCosts: LevelCosts[] = [];
   let edgedCosts: LevelCosts[] = [];
 
   beforeAll(async () => {
@@ -157,8 +179,7 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       const centre = new Vector3(...estateToThree([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]));
       quadrants.push({ sphere: new Sphere(centre, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2), tris: q.tris });
     }
-    for (const tier of ESTATE_TIERS) costs[tier] = pack.sites.map((b) => levelCosts(b, ESTATE_TIER_TABLE[tier].edges));
-    // Toon shading draws the edge lines on every tier: F's cost with its line draw.
+    plainCosts = pack.sites.map((b) => levelCosts(b, false));
     edgedCosts = pack.sites.map((b) => levelCosts(b, true));
   }, 60_000);
 
@@ -201,6 +222,14 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       resident?: number; fullTrees?: boolean; force?: number; vfov?: number; position?: readonly number[]; target?: readonly number[]; fov?: number;
       /** Edge lines on whatever the tier says (toon shading). */
       edges?: boolean;
+      /**
+       * Metres within which a building's F books its ink (as the engine's
+       * LevelWiring does, eye to the building's box). Default the engine's own
+       * reach at this K, pixel ratio 1 (the farthest it reaches): a typical
+       * storey EDGE_MIN_STOREY_PX tall, TOON_EDGE_MIN_STOREY_PX under toon.
+       * Infinity books it on every building, an upper bound.
+       */
+      inkReach?: number;
       /** The active interior's reserve (InteriorSystem.reserveTris/-Draws) and the building the camera is inside (held at F). */
       interior?: { tris: number; draws: number; inside: number };
     } = {},
@@ -241,7 +270,12 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     }
     const eye = [camera.position.x, -camera.position.z, camera.position.y];
     const k = sseScale(Math.floor(Math.sqrt(row.pixelCap / STAGE_ASPECT)), vfov);
-    const tierCosts = options.edges ? edgedCosts : costs[tier];
+    // The ink, as the engine books it: while the tier (or toon) draws edges, on
+    // the buildings within the ink's reach.
+    const inked = options.edges === true || row.edges;
+    const reach = options.inkReach ?? edgeReachM(k, options.edges ? TOON_EDGE_MIN_STOREY_PX : EDGE_MIN_STOREY_PX, 1);
+    const distances = pack.sites.map((b) => pointBoxDistance(eye, b.bounds[0], b.bounds[1]));
+    const tierCosts = pack.sites.map((_, i) => (inked && distances[i] <= reach ? edgedCosts[i] : plainCosts[i]));
     if (options.force !== undefined) {
       let tris = reserveTris;
       let draws = reserveDraws;
@@ -256,7 +290,7 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
     }
     const inputs: LodBuildingInput[] = pack.sites.map((b, i) => ({
       visible: visible[i],
-      distance: pointBoxDistance(eye, b.bounds[0], b.bounds[1]),
+      distance: distances[i],
       massingError: b.massing?.error ?? 0,
       resident: options.resident ?? RESIDENT_ALL,
       tris: tierCosts[i].tris,
@@ -312,6 +346,8 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
   // every tier. A wider frustum takes in more buildings, so the floor (all of
   // them at massing plus the reserve) is what could pass a cap: every height
   // and tier at the widest lens with the lines' draws counted, on a 40 m grid.
+  // The ink is booked on every building at any distance (inkReach Infinity), an
+  // upper bound on what the engine books (only within the reach).
   it('keeps the widest first-person lens, outlined on every tier (toon), inside each tier’s caps', () => {
     let poses = 0;
     const failures: string[] = [];
@@ -321,7 +357,7 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
         for (let gy = 0; gy <= 400; gy += 2 * STEP_M) {
           for (const h of HEIGHTS) {
             for (let a = 0; a < HEADINGS; a += 1) {
-              const r = pose(gx, gy, h, (a * 2 * Math.PI) / HEADINGS, PITCH_DEG[h], tier, { fov: FOV_RANGE.max, edges: true });
+              const r = pose(gx, gy, h, (a * 2 * Math.PI) / HEADINGS, PITCH_DEG[h], tier, { fov: FOV_RANGE.max, edges: true, inkReach: Infinity });
               poses += 1;
               if ((r.overBudget || r.tris > row.maxTris || r.draws > row.maxDraws) && failures.length < 10) {
                 failures.push(`${tier} (${gx}, ${gy}, ${h}) heading ${a * 45}°: ${r.tris} tris, ${r.draws} draws (caps ${row.maxTris}, ${row.maxDraws})`);
@@ -388,7 +424,8 @@ describe.skipIf(!hasGeometry)('the caps over the pose grid, on the pack in publi
       expect(interior.inside).toBe(index);
       let worst = { tris: 0, draws: 0, overBudget: false };
       for (let a = 0; a < HEADINGS; a += 1) {
-        const r = pose(eye[0], eye[1], eye[2], (a * 2 * Math.PI) / HEADINGS, 0, tier, { fov, interior, edges });
+        // The widest-lens check (edges on) books the ink at any distance: an upper bound.
+        const r = pose(eye[0], eye[1], eye[2], (a * 2 * Math.PI) / HEADINGS, 0, tier, { fov, interior, edges, ...(edges ? { inkReach: Infinity } : {}) });
         expect(r.levels[index], 'the building the camera is in is held at F or below').toBeLessThanOrEqual(LOD_FACADE);
         if (r.tris > worst.tris) worst = { tris: r.tris, draws: Math.max(worst.draws, r.draws), overBudget: r.overBudget };
         else worst.draws = Math.max(worst.draws, r.draws);

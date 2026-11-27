@@ -231,11 +231,35 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        of the kit snaps a Lambert surface's lit ratio to three bands
        (`uToonCuts`/`uToonLevels` from `lib/estate/toon.ts toonBands` over the
        scene's own sky and ground colours, the top band the token itself; glass
-       untouched, no discard) and turns the line work to ink (the edge lines and
+       untouched, no discard) and turns the line work to ink (the façade ink and
        the massing's storey lines read the cut slot, accent-900; Plan's room
        marker, a lit surface in the edge slot, keeps accent-700), with the
        program key unchanged — no colour in
-       engine code; three's flat-shading normal is guarded
+       engine code; the façade's edges are **ink quads** (`engine/ink.ts`, the
+       sixth program in place of the old `LineBasicMaterial`): `facadeParts`
+       turns each F file's LINES primitive into a plain Mesh over an
+       InstancedBufferGeometry (one quad a segment, 16 B: the 16-bit ends, the
+       storey for `uStoreyMask`/`uBand`, the slot), a constant
+       `INK_WIDTH_CSS_PX` × pixel ratio wide, coverage antialiased in the
+       fragment shader with butt ends (`inkFade.ts inkAlongCoverage`: square
+       caps blended every joint twice and beaded a fading line), clipped at the
+       camera's near plane (`uInkNear`), and faded by distance to nothing at the
+       ink's reach (`inkReachFade`; `uInkWobble`, a static sin-free 2-D offset
+       per stored end, so segments sharing a vertex stay joined, is 0 until P3
+       and clamped to `INK_WOBBLE_MAX_PX`); blended, no depth write,
+       `forceSinglePass`, `DRAW_ORDER.ink` (0.5) in the transparent list after
+       Plan's depth-writing interior (0; drawn after the ink it painted over
+       half of each overhanging line) and before the interior glass (1), each
+       end pulled toward the eye by the depth its half width plus
+       `INK_DEPTH_MARGIN_PX` spans on screen (a pixel footprint, not a share of
+       the distance, which showed ink through parapets far out), F and massing
+       keeping polygonOffset while it draws. The ink's reach is moved, never
+       set (`stepInkReach`: a whole reach in `INK_RETREAT_MS`, to 0 over a tier
+       notch or the switch, back out, a third when toon or the lens moves the
+       edge reach; a cut when halted, frames through `activity.tweens`), so its
+       edge travels rather than popping; F's cost counts the ink's draw and two
+       triangles a segment on buildings within that reach (as
+       `tests/estate-budget.test.ts` models it); three's flat-shading normal is guarded
        against a zero screen derivative, `materials.ts FLAT_NORMAL_GUARDED`:
        SwiftShader gave one at eye-level poses on a heading that is a multiple
        of 90°, `normalize(0)` is NaN and the face drew black, 17 % of the frame
@@ -519,8 +543,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        and GPU drain), never through `options.tier` or `applyNotch`, never
        touching MSAA or `estate:msaa`; the governor is not sampled meanwhile (a
        second "meter" governor keeps the readout live) and Auto resumes its
-       ladder where it stood. Toon draws the edge lines on every tier (detail
-       selection counts their draw, `LevelFrame.edges`, so the caps hold) out to
+       ladder where it stood. Toon draws the façade ink on every tier (detail
+       selection counts it, `LevelFrame.edges`/`inkReach`, so the caps hold) out to
        a 6 px storey (`TOON_EDGE_MIN_STOREY_PX`; at 4 px the windows' line work
        merged into a dark mass), and Edge lines off also drops the massing's
        storey lines. Walk's near plane follows the lens (`frames.ts
@@ -544,8 +568,9 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
        two-sided programs. The opaque list draws **nearest first**
        (`renderer.ts nearestFirst`, installed by `configureRenderer`: three's
        default sorts by material before depth, and per-building materials made it
-       building order, the room underfoot last), the edge lines after the
-       surfaces and the 4 km ground grid last (`materials.ts DRAW_ORDER`), and an
+       building order, the room underfoot last), the 4 km ground grid after the
+       surfaces (`materials.ts DRAW_ORDER`; the façade ink is blended, drawn
+       after them all in the transparent list), and an
        instanced set whose instances are rewritten drops the bounding sphere three
        keeps as its sort depth. Same image (an exact 11-pose pixel diff against
        the previous order), same draws and triangles; the saving is fill, which
@@ -628,9 +653,9 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   interior, walk and nav file), checked by estate:check and
   `tests/estate-pack.test.ts`: the P5 real-data suites skip without them, so
   the gate is what fails. The engine pins are a tripwire at measured + 5 %
-  (942,000 B for the engine chunk since P5, which measures 913,125 B with the
-  viewer settings and toon shading; 278,000 B gzip for the Load click since P7,
-  which measures 269,562 B with the SETTINGS panel); the plan's 950,000 / 307,200 B are the hard ceiling. The chunk the engine shares with its HUD is named
+  (942,000 B for the engine chunk since P5, which measures 920,031 B with the
+  viewer settings, toon shading and the ink quads; 278,000 B gzip for the Load
+  click since P7, which measures 271,866 B with the SETTINGS panel and the ink); the plan's 950,000 / 307,200 B are the hard ceiling. The chunk the engine shares with its HUD is named
   `estate-shared-<hash>.js` in `vite.config.ts` (Rollup otherwise names it after
   whichever pure module it lists first), and the engine chunk is found by the
   module it holds, not by its facade, which Rollup drops once the bench chunk

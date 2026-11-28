@@ -2,7 +2,7 @@
 // release (plan §6). Runbook: docs/portfolio/estate-pack.md.
 //
 //   npm run estate:pack -- --zips <dir> --out <dir> [--classes poster,s0,f,d,i,w,nav,ground] [--release [--expect-assets <candidate pack.json>]] [--verify]
-//   npm run estate:pack -- --dev-src <extracted export> [--out artifacts/estate/v1.2-dev] [--classes …] [--verify]
+//   npm run estate:pack -- --dev-src <extracted export> [--out artifacts/estate/v1.3-dev] [--classes …] [--verify]
 //
 // --verify rebuilds into a temporary folder and compares every file — raw
 // payload and stored bytes — and pack.json with what --out already holds,

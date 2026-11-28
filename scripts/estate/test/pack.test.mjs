@@ -33,27 +33,27 @@ const miniPack = (dir, payload = 'glTF payload') => {
 
 // A web project of its own, so nothing here touches this checkout's public/.
 const proj = join(tmp, 'proj');
-mkdirSync(join(proj, 'public', 'estate', 'v1.2'), { recursive: true });
+mkdirSync(join(proj, 'public', 'estate', 'v1.3'), { recursive: true });
 writeFileSync(join(proj, 'package.json'), '{}');
-writeFileSync(join(proj, 'public', 'estate', 'v1.2', 'keep.txt'), 'untracked and precious');
+writeFileSync(join(proj, 'public', 'estate', 'v1.3', 'keep.txt'), 'untracked and precious');
 writeFileSync(join(proj, 'public', 'photo.txt'), 'untracked and precious');
 
 describe('where a run may write', () => {
   it('finds any web project\'s public/ folder, not only this checkout\'s', () => {
-    assert.equal(publicRootOf(join(proj, 'public', 'estate', 'v1.2', 'x')), join(proj, 'public'));
-    assert.equal(publicRootOf(join(REPO_ROOT, 'public', 'estate', 'v1.2')), join(REPO_ROOT, 'public'));
+    assert.equal(publicRootOf(join(proj, 'public', 'estate', 'v1.3', 'x')), join(proj, 'public'));
+    assert.equal(publicRootOf(join(REPO_ROOT, 'public', 'estate', 'v1.3')), join(REPO_ROOT, 'public'));
     assert.equal(publicRootOf(join(tmp, 'elsewhere', 'public-ish')), null);
   });
 
   it('refuses a dev pack under any public/, a release pack anywhere under public/ but public/estate/<edition>, and that only with --release', () => {
     const base = { classes: ['poster'], release: false, verify: false, catalogue: null };
-    assert.match(writeTargetProblem({ ...base, devSrc: 'x', out: join(proj, 'public', 'estate', 'v1.2') }), /--dev-src pack may not be written under public/);
+    assert.match(writeTargetProblem({ ...base, devSrc: 'x', out: join(proj, 'public', 'estate', 'v1.3') }), /--dev-src pack may not be written under public/);
     assert.equal(writeTargetProblem({ ...base, devSrc: 'x', out: join(tmp, 'dev') }), null);
-    assert.match(writeTargetProblem({ ...base, zips: 'z', out: join(proj, 'public', 'estate', 'v1.2'), release: true }), /goes to public\/estate\/v1\.2 and nowhere else/);
+    assert.match(writeTargetProblem({ ...base, zips: 'z', out: join(proj, 'public', 'estate', 'v1.3'), release: true }), /goes to public\/estate\/v1.3 and nowhere else/);
     assert.match(writeTargetProblem({ ...base, zips: 'z', out: join(REPO_ROOT, 'public') , release: true }), /nowhere else/);
-    assert.match(writeTargetProblem({ ...base, zips: 'z', out: join(REPO_ROOT, 'public', 'estate', 'v1.2') }), /needs --release/);
-    assert.equal(writeTargetProblem({ ...base, zips: 'z', out: join(REPO_ROOT, 'public', 'estate', 'v1.2'), release: true }), null);
-    assert.equal(writeTargetProblem({ ...base, zips: 'z', out: join(REPO_ROOT, 'public', 'estate', 'v1.2'), verify: true }), null);
+    assert.match(writeTargetProblem({ ...base, zips: 'z', out: join(REPO_ROOT, 'public', 'estate', 'v1.3') }), /needs --release/);
+    assert.equal(writeTargetProblem({ ...base, zips: 'z', out: join(REPO_ROOT, 'public', 'estate', 'v1.3'), release: true }), null);
+    assert.equal(writeTargetProblem({ ...base, zips: 'z', out: join(REPO_ROOT, 'public', 'estate', 'v1.3'), verify: true }), null);
     assert.match(writeTargetProblem({ ...base, zips: 'z', out: join(tmp, 'cand'), catalogue: join(proj, 'public', 'c.ts') }), /--catalogue may not point under public/);
     assert.match(writeTargetProblem({ ...base, zips: 'z', out: join(tmp, 'cand'), catalogue: join(REPO_ROOT, 'lib', 'estate', 'catalogue.generated.ts') }), /belongs to the committed pack/);
   });
@@ -67,12 +67,12 @@ describe('where a run may write', () => {
     const env = { ...process.env, INIT_CWD: '' };
     const run = (...args) => spawnSync(process.execPath, [PACK, ...args], { encoding: 'utf8', env });
     // Under someone else's public/: refused before anything is opened.
-    let r = run('--zips', join(tmp, 'nowhere'), '--out', join(proj, 'public', 'estate', 'v1.2'), '--release');
+    let r = run('--zips', join(tmp, 'nowhere'), '--out', join(proj, 'public', 'estate', 'v1.3'), '--release');
     assert.equal(r.status, 2, r.stderr);
     r = run('--zips', join(tmp, 'nowhere'), '--out', join(proj, 'public'), '--release');
     assert.equal(r.status, 2, r.stderr);
     // This checkout's own pack folder: the run fails on the missing zips, before it takes the folder over.
-    const pub = join(REPO_ROOT, 'public', 'estate', 'v1.2');
+    const pub = join(REPO_ROOT, 'public', 'estate', 'v1.3');
     const before = existsSync(pub) ? listFiles(pub) : null;
     r = run('--zips', join(tmp, 'nowhere'), '--out', pub, '--release');
     assert.equal(r.status, 1, r.stderr);
@@ -84,7 +84,7 @@ describe('where a run may write', () => {
     r = run('--zips', join(tmp, 'nowhere'), '--out', odd);
     assert.equal(r.status, 1);
     assert.equal(readFileSync(join(odd, 'notes.txt'), 'utf8'), 'mine');
-    assert.equal(readFileSync(join(proj, 'public', 'estate', 'v1.2', 'keep.txt'), 'utf8'), 'untracked and precious');
+    assert.equal(readFileSync(join(proj, 'public', 'estate', 'v1.3', 'keep.txt'), 'utf8'), 'untracked and precious');
     assert.equal(readFileSync(join(proj, 'public', 'photo.txt'), 'utf8'), 'untracked and precious');
   });
 
@@ -143,18 +143,18 @@ describe('gzip headers and the leak scan (§6.2 step 15)', () => {
 describe('estate:check (§6.6)', () => {
   it('public/estate holds LICENSE.txt and one version folder, and no dev pack lives anywhere under public/', () => {
     const repo = join(tmp, 'repo');
-    mkdirSync(join(repo, 'public', 'estate', 'v1.2'), { recursive: true });
+    mkdirSync(join(repo, 'public', 'estate', 'v1.3'), { recursive: true });
     writeFileSync(join(repo, 'public', 'estate', 'LICENSE.txt'), 'CC BY 4.0');
-    assert.deepEqual(checkPublicEstate(repo), { problems: [], versions: ['v1.2'] });
-    mkdirSync(join(repo, 'public', 'estate', 'v1.2-dev'));
-    writeFileSync(join(repo, 'public', 'estate', 'v1.2-dev', 'pack.12345678.json'), JSON.stringify({ source: { dev: true } }));
+    assert.deepEqual(checkPublicEstate(repo), { problems: [], versions: ['v1.3'] });
+    mkdirSync(join(repo, 'public', 'estate', 'v1.3-dev'));
+    writeFileSync(join(repo, 'public', 'estate', 'v1.3-dev', 'pack.12345678.json'), JSON.stringify({ source: { dev: true } }));
     mkdirSync(join(repo, 'public', 'estate', 'v1.1'));
     writeFileSync(join(repo, 'public', 'estate', 'notes.md'), 'x');
     const problems = checkPublicEstate(repo).problems.join('\n');
-    assert.match(problems, /public\/estate\/v1\.2-dev: only LICENSE\.txt and one vX\.Y folder/);
+    assert.match(problems, /public\/estate\/v1.3-dev: only LICENSE\.txt and one vX\.Y folder/);
     assert.match(problems, /public\/estate\/notes\.md/);
     assert.match(problems, /2 version folders/);
-    assert.match(problems, /estate\/v1\.2-dev\/pack\.12345678\.json is a dev pack/);
+    assert.match(problems, /estate\/v1.3-dev\/pack\.12345678\.json is a dev pack/);
   });
 
   it('--provenance --zips: the downloaded zips must hash to source.assets', () => {

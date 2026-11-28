@@ -72,7 +72,7 @@ export interface EstateEngineOptions {
   token: number;
   /**
    * ESTATE_CATALOGUE.packUrl: the content-hashed pack.json, e.g.
-   * '/estate/v1.2/pack.4a3c0883.json'. The engine fetches and parsePack()s it;
+   * '/estate/v1.3/pack.4a3c0883.json'. The engine fetches and parsePack()s it;
    * every FileRef.path resolves against this URL's folder.
    */
   packUrl: string;
@@ -701,7 +701,7 @@ export interface EstateErrorEvent extends EstateEventBase {
 
 /**
  * A content-hashed pack file (pack.json or anything it lists, under
- * /estate/v1.2/) 404'd: the site was re-packed under this page (§7.6, no retry).
+ * /estate/v1.3/) 404'd: the site was re-packed under this page (§7.6, no retry).
  * Terminal; the shell offers Reload.
  */
 export interface EstateStaleEvent extends EstateEventBase {

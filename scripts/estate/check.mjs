@@ -4,7 +4,7 @@
 //
 //   node scripts/estate/check.mjs                      the committed pack: public/estate/v*/
 //   node scripts/estate/check.mjs --pack <dir>         one pack folder (a dev or candidate pack)
-//   node scripts/estate/check.mjs --provenance         also: source.commit = gitlink = v1.2^{commit}
+//   node scripts/estate/check.mjs --provenance         also: source.commit = gitlink = v1.3^{commit}
 //   node scripts/estate/check.mjs --provenance --zips <downloaded release folder>
 //                                                      also: the zips hash to source.assets
 //

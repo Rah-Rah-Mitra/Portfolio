@@ -1,7 +1,7 @@
 // The desk drawing set's generator (docs/portfolio/desk-drawing-set.md §4).
 //
 // Reads the committed estate pack — pack.json, nav/*.json.gz and the SN5G
-// ground raster under public/estate/v1.2, never external/ — and writes the
+// ground raster under public/estate/v1.3, never external/ — and writes the
 // line work the desk draws as committed TypeScript modules under lib/drawings:
 // site.generated.ts (the site plan, the poster camera, each building's
 // footprint and levels), sheets/<ID>.generated.ts (each building's plans) and

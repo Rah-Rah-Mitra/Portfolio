@@ -24,12 +24,12 @@ import { WalkController, type WalkWorld } from '../components/workbench/estate/e
 // touches the swept storeys are climbed: the ramp by walking it, the stairs by
 // Take stairs (lib/estate/climb.ts) along their walking lines.
 //
-// Runs on the pack in public/estate/v1.2 (or ESTATE_PACK_DIR), skipped without
+// Runs on the pack in public/estate/v1.3 (or ESTATE_PACK_DIR), skipped without
 // one that carries walk grids, nav files and the ground.
 
 const root = path.join(__dirname, '..');
 const named = process.env.ESTATE_PACK_DIR ? path.resolve(process.env.ESTATE_PACK_DIR) : null;
-const candidates = [named, path.join(root, 'public', 'estate', 'v1.2')].filter((d): d is string => d !== null);
+const candidates = [named, path.join(root, 'public', 'estate', 'v1.3')].filter((d): d is string => d !== null);
 const packFile = (dir: string) => (existsSync(dir) ? readdirSync(dir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined);
 const dir = candidates.find((d) => {
   const f = packFile(d);

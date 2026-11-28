@@ -24,7 +24,7 @@ const templateName = navjson.templateName as (text: string, n: number) => string
 // The nav reader (lib/estate/nav.ts, plan §6.2 step 11): expands what the pack
 // tool's navjson.mjs packs, exactly as its own expandRooms/expandDoors do, and
 // answers the engine's room, lift and stair questions. Then every nav file of
-// the pack under public/estate/v1.2, when one is there.
+// the pack under public/estate/v1.3, when one is there.
 
 // MSCP_513: 8 storeys, L1 (0), L2…L7 (3 m apart), RF (21). A small synthetic file for it.
 const SITE = 'MSCP_513' as const;
@@ -209,12 +209,12 @@ describe('nav queries', () => {
 // ---- the real files -----------------------------------------------------------------------
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasNav = packFile !== undefined
   && (JSON.parse(readFileSync(join(packDir, packFile), 'utf8')) as { classes: string[] }).classes.includes('nav');
 
-describe.skipIf(!hasNav)('the pack’s nav files (public/estate/v1.2)', () => {
+describe.skipIf(!hasNav)('the pack’s nav files (public/estate/v1.3)', () => {
   it('parses all 14 against their sites, with rooms on every storey that has any and spawns matching pack.json', () => {
     const pack = parsePack(JSON.parse(readFileSync(join(packDir, packFile as string), 'utf8')));
     const counts: Record<string, number> = {};

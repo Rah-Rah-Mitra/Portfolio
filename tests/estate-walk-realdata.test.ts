@@ -10,16 +10,16 @@ import { decodeWalk, floorAt, nearestWalkable, type FloorHit, type WalkFile, typ
 // ESTATE_PACK_DIR (P2: a candidate or dev pack built with walk grids) or, from
 // P5, on the committed pack; otherwise the suite is skipped.
 //
-//   ESTATE_PACK_DIR=artifacts/estate/v1.2 npx vitest run tests/estate-walk-realdata.test.ts
+//   ESTATE_PACK_DIR=artifacts/estate/v1.3 npx vitest run tests/estate-walk-realdata.test.ts
 //
 // A dev pack (source.dev, built with --dev-src) is checked only when named by
-// ESTATE_PACK_DIR. One can sit in public/estate/v1.2 uncommitted while the
+// ESTATE_PACK_DIR. One can sit in public/estate/v1.3 uncommitted while the
 // window is developed against it (it is never committed: check.mjs refuses one
 // there), and the committed-pack run is for the published release, whose
 // upstream walk export these checks gate.
 
 const root = path.join(__dirname, '..');
-const committed = path.join(root, 'public', 'estate', 'v1.2');
+const committed = path.join(root, 'public', 'estate', 'v1.3');
 const named = process.env.ESTATE_PACK_DIR ? path.resolve(process.env.ESTATE_PACK_DIR) : null;
 const candidates = [named, committed].filter((d): d is string => d !== null);
 const packFile = (dir: string) => (existsSync(dir) ? readdirSync(dir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined);

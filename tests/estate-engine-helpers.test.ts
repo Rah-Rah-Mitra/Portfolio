@@ -268,17 +268,57 @@ describe('levels', () => {
       eye: [15, -8, 2], visible: ESTATE_SITE_IDS.map(() => true), reserveTris: 0, reserveDraws: 0,
     };
     // Site 0 spans x −10…10: 5 m from the eye; site 1 (x 20…40) is 5 m too, site 3 (x 80…100) 65 m.
-    wiring.update({ ...frame, inkReach: 30 }, scheduler);
+    // Outlines reach 40 m: site 3 books no ink at all.
+    wiring.update({ ...frame, inkReach: 30, outlineReach: 40 }, scheduler);
     expect(wiring.inputs[0].tris[1]).toBe(58000);
     expect(wiring.inputs[0].draws[1]).toBe(2);
     expect(wiring.inputs[3].tris[1]).toBe(50000);
     expect(wiring.inputs[3].draws[1]).toBe(1);
     // A notch's retreat run to 0: no building books it.
-    wiring.update({ ...frame, inkReach: 0 }, scheduler);
+    wiring.update({ ...frame, inkReach: 0, outlineReach: 0 }, scheduler);
     expect(wiring.inputs[0].tris[1]).toBe(50000);
     // No reach given: every building's F books its ink.
     wiring.update(frame, scheduler);
     expect(wiring.inputs[3].tris[1]).toBe(58000);
+  });
+
+  it('books F’s outline alone beyond the detail reach, and the massing’s edges at every level, once the files give their counts', () => {
+    const wiring = new LevelWiring(sites);
+    const scheduler = { residentMask: () => RESIDENT_MASSING | RESIDENT_FACADE, levelCap: () => LOD_FACADE } as never;
+    const frame = {
+      now: 0, k: 606, tier: ESTATE_TIER_TABLE.high, lean: false, focus: -1, edges: true,
+      eye: [15, -8, 2], visible: ESTATE_SITE_IDS.map(() => true), reserveTris: 0, reserveDraws: 0, inkReach: 30,
+    };
+    // Before F attaches its outline count is unknown: beyond the detail reach F books every segment (an upper bound).
+    wiring.update(frame, scheduler);
+    expect(wiring.inputs[3].tris[1]).toBe(58000);
+    expect(wiring.inputs[3].draws[0]).toBe(1);
+    // F's 300 outline segments and the massing's 40 edges: two triangles each, the massing's one draw more.
+    expect(wiring.setInkCounts(3, 300, 40)).toBe(true);
+    expect(wiring.setInkCounts(3, 300, 40)).toBe(false);
+    wiring.update(frame, scheduler);
+    expect([wiring.inputs[3].tris[0], wiring.inputs[3].draws[0]]).toEqual([200 + 80, 2]);
+    expect([wiring.inputs[3].tris[1], wiring.inputs[3].draws[1]]).toEqual([50000 + 600, 2]);
+    // Within the detail reach F books every segment, the massing its edges too.
+    wiring.setInkCounts(0, 300, 40);
+    wiring.update(frame, scheduler);
+    expect([wiring.inputs[0].tris[0], wiring.inputs[0].draws[0]]).toEqual([280, 2]);
+    expect([wiring.inputs[0].tris[1], wiring.inputs[0].draws[1]]).toEqual([58000, 2]);
+    // F's segments once known (the pack's 4,000 plus 100 corner pieces its triangles add) are what it books within the reach.
+    wiring.setInkCounts(0, 300, 40, 4100);
+    wiring.update(frame, scheduler);
+    expect(wiring.inputs[0].tris[1]).toBe(50000 + 8200);
+    // A detail reach of 0 (a tier without line work) books the outline alone, even on a building whose box holds the eye.
+    wiring.update({ ...frame, inkReach: 0, eye: [0, 0, 5] }, scheduler);
+    expect(wiring.inputs[0].distance).toBe(0);
+    expect(wiring.inputs[0].tris[1]).toBe(50000 + 600);
+    // An F without outline segments draws no ink beyond the reach: no draw for it.
+    wiring.setInkCounts(3, 0, 40);
+    wiring.update(frame, scheduler);
+    expect([wiring.inputs[3].tris[1], wiring.inputs[3].draws[1]]).toEqual([50000, 1]);
+    // Edges off: nothing.
+    wiring.update({ ...frame, edges: false }, scheduler);
+    expect([wiring.inputs[3].tris[0], wiring.inputs[3].draws[0]]).toEqual([200, 1]);
   });
 });
 

@@ -19,6 +19,18 @@ export const TYPICAL_STOREY_M = 2.8;
 export const INK_FULL_RATIO = 1.5;
 
 /**
+ * The outline ink (engine/ink.ts, lib/estate/outline.ts) is whole within its
+ * reach (the fog's end) divided by this, and gone at the reach: it fades only
+ * over the last fifth of the way to the fog's end, where the fog has already
+ * taken most of its colour.
+ */
+export const OUTLINE_FULL_RATIO = 1.25;
+
+/** The outline ink's weight at `distanceM` from the eye, given its reach (the shader's restatement). */
+export const outlineReachFade = (reachM: number, distanceM: number): number =>
+  smoothstep(1, OUTLINE_FULL_RATIO, reachM / Math.max(distanceM, 1e-3));
+
+/**
  * A storey line's coverage, by distance from its centre in device pixels: whole
  * within BAND_INNER_PX, none beyond BAND_OUTER_PX (about 1.5 px wide overall,
  * the old hard band's width, now with a smooth edge instead of a stair-step).

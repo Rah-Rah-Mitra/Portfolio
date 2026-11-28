@@ -59,7 +59,7 @@ export interface BenchFrame {
 }
 
 export interface BenchResource {
-  /** URL path, e.g. /estate/v1.2/i/BLK_509.<h8>.glb.gz. */
+  /** URL path, e.g. /estate/v1.3/i/BLK_509.<h8>.glb.gz. */
   path: string;
   /** Bytes over the wire (transferSize; encodedBodySize when the cache answered with 0 and a body). */
   bytes: number;

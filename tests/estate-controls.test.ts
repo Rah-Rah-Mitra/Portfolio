@@ -375,12 +375,12 @@ describe('the Fly controller', () => {
   });
 });
 
-// The same rules on the estate's own outlines (whatever pack sits in public/estate/v1.2).
+// The same rules on the estate's own outlines (whatever pack sits in public/estate/v1.3).
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 
-describe.skipIf(packFile === undefined)('picking on the pack in public/estate/v1.2', () => {
+describe.skipIf(packFile === undefined)('picking on the pack in public/estate/v1.3', () => {
   const pack = packFile ? parsePack(JSON.parse(readFileSync(join(packDir, packFile), 'utf8'))) : null;
   const prisms = pack ? buildPrisms(pack.sites) : [];
 

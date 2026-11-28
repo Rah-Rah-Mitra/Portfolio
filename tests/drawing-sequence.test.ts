@@ -153,7 +153,7 @@ describe('drawing sequence — sheets', () => {
     const sheets = sheetsFor(site('MSCP_513'));
     expect(sheets[2].title).toBe('03 DECK PLAN L2–L7 (×6) · FFL +3.00 TO +18.00');
     expect(sheets[2].word).toBe('DECK');
-    expect(sheets[3].title).toBe('04 ROOF PLAN · RF +21.00 · MODEL TOP +28.04');
+    expect(sheets[3].title).toBe('04 ROOF PLAN · RF +21.00 · MODEL TOP +28.21');
     expect(sheets[4].title).toBe('05 EXPLODED AXONOMETRIC · L1 / L2–L7 / RF');
     expect(sheets[5].title).toBe('06 AXONOMETRIC · BLOCK · L1–L7 + RF');
   });

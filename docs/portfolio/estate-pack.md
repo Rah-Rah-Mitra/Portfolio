@@ -41,14 +41,15 @@ The only real input is a **Bonsai-Estate release**: a folder holding
 ```powershell
 # P2: the candidate, from upstream's release folder (R2a). For v1.2, <candidate>
 # was v1.2-rc2 (..\Bonsai-Estate-release\v1.2-rc2), re-packed as
-# artifacts\estate\v1.2-rc2b once P5's pack fixes were in.
+# artifacts\estate\v1.2-rc2b once P5's pack fixes were in. For v1.3 it was
+# upstream's ..\Bonsai-Estate-release\v1.3, packed as artifacts\estate\v1.3-candidate.
 npm run estate:pack -- --zips ..\Bonsai-Estate-release\<candidate> --out artifacts\estate\<candidate>
 # The release pack: the published zips, checked against the candidate's own record.
 # It carries every class: the engine reads all eight, and estate:check and
 # tests/estate-pack.test.ts refuse a committed pack without them (SHIPPED_CLASSES).
 Copy-Item ..\Bonsai-Estate-release\<candidate>\release_manifest.json <downloaded>\
-npm run estate:pack -- --zips <downloaded> --classes poster,s0,f,d,i,w,nav,ground --out public\estate\v1.2 --release --expect-assets artifacts\estate\<candidate>\pack.<h8>.json
-npm run estate:pack -- --zips <downloaded> --classes poster,s0,f,d,i,w,nav,ground --out public\estate\v1.2 --verify
+npm run estate:pack -- --zips <downloaded> --classes poster,s0,f,d,i,w,nav,ground --out public\estate\v1.3 --release --expect-assets artifacts\estate\<candidate>\pack.<h8>.json
+npm run estate:pack -- --zips <downloaded> --classes poster,s0,f,d,i,w,nav,ground --out public\estate\v1.3 --verify
 npm run estate:check -- --provenance --zips <downloaded>
 ```
 
@@ -375,9 +376,42 @@ the SN5W header — are small import-free ports under `scripts/estate/lib/pure/`
 and `tests/estate-pipeline-pure.test.ts` imports **both** sides and proves they
 agree. Change both or neither.
 
-## Measured (the committed v1.2 release pack, 2026-10-06)
+## Measured (the committed v1.3 release pack, 2026-11-28)
 
-**The committed pack** is `public/estate/v1.2/pack.4a3c0883.json` and its 76
+**The committed pack** is `public/estate/v1.3/pack.81601b6c.json` and its 76
+files, 2,408,673 B (78 files under `public/estate` with `LICENSE.txt`). Built
+from the **published** v1.3 release (tag `v1.3` = `c9ff55a`, the reports
+commit; `buildCommit` `0b9cc4b`), both assets downloaded with `gh release
+download` (model 105,483,309 B, sha256
+`47ba7db922f381b6cce7d90d145019e19b73a11f28635b78e825317ef1396b27`; reports
+79,744,198 B, `dc2a42746b1416c23c760e7b30a620745cd0cd60538e27e57eb6607b0cc7b900`),
+with the release's own `release_manifest.json`:
+
+```powershell
+npm run estate:pack -- --zips ..\Bonsai-Estate-release\v1.3 --classes poster,s0,f,d,i,w,nav,ground --out artifacts\estate\v1.3-candidate
+npm run estate:pack -- --zips artifacts\estate\zips-v1.3 --classes poster,s0,f,d,i,w,nav,ground --out public\estate\v1.3 --release --expect-assets artifacts\estate\v1.3-candidate\pack.81601b6c.json
+npm run estate:pack -- --zips artifacts\estate\zips-v1.3 --classes poster,s0,f,d,i,w,nav,ground --out public\estate\v1.3 --verify   # identical
+npm run estate:check -- --provenance --zips artifacts\estate\zips-v1.3                                                         # exit 0
+```
+
+v1.3 changes only the trees (a crown silhouette per species; full trees
+172–348 triangles where v1.2 drew 108 for every species, far crowns still 12).
+Against v1.2's pack only seven files changed: `s0/site`, `s0/massing`, the
+car park's F and I (its roof garden's trees; F 22,016 → 24,064 triangles) and
+the three posters. Every other file is byte for byte v1.2's. The car park's
+model top is 28.21 m (was 28.04: a taller crown on its roof). Upstream's
+exporter wrote Yellow flame's one mesh as five identical copies; the tool packs
+byte-identical copies of a species' mesh as one, with the warning
+"species Yellow_flame came as 5 identical copies of one mesh; packed as one"
+(`lib/site.mjs meshContent`), and still refuses copies that differ. The harness
+(`node scripts/estate/harness.mjs --pack public/estate/v1.3`) holds all counts,
+attributes, frames, caps and scenarios. S1–S5 are re-pinned in
+`tests/estate-budget.test.ts` (S3 +19,792, S4 +19,780, S5 +16,700: the
+heavier near trees).
+
+## Measured (the v1.2 release pack, committed 2026-10-06 to 2026-11-28)
+
+**The pack** was `public/estate/v1.2/pack.4a3c0883.json` and its 76
 files, 2,406,539 B (78 files under `public/estate` with `LICENSE.txt`). Built
 from the **published** v1.2 release: both assets downloaded anonymously from
 `github.com/Rah-Rah-Mitra/Bonsai-Estate/releases/download/v1.2/` (model
@@ -598,7 +632,15 @@ real GPUs: not run here (Rahul's §12 sign-off).
 ## Moving to a new version
 
 1. Upstream releases `vX.Y` (deterministic zips, `release_manifest.json`).
-2. `git -C external/Bonsai-Estate checkout <tag commit>`.
+2. `git -C external/Bonsai-Estate checkout <tag commit>`, then
+   `git add external/Bonsai-Estate`: the tool reads the gitlink from the index,
+   so an unstaged move still packs against the old commit and is refused. Bump
+   the edition in both its homes, `EDITION` in `scripts/estate/lib/manifest.mjs`
+   and `ESTATE_PACK_EDITION` in `lib/estate/schema.ts`
+   (tests/estate-pipeline-pure.test.ts holds them equal), and move every test's
+   `public/estate/vX.Y` folder with it: the real-data suites skip when that
+   folder is missing, so a stale one passes silently (`git grep -n
+   "'estate', 'v"` lists them).
 3. Copy the candidate's `release_manifest.json` beside the downloaded zips, then
    `npm run estate:pack -- --zips <downloaded> --classes poster,s0,f,d,i,w,nav,ground --out public\estate\vX.Y --release --expect-assets <candidate pack.json>`, then `--verify` (the full set, `SHIPPED_CLASSES` in `scripts/estate/check.mjs`).
 4. `git rm -r public/estate/v<old>`; exactly one version folder may exist.

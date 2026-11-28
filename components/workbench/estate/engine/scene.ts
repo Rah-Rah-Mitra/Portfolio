@@ -1,6 +1,6 @@
 import {
-  BufferAttribute, Frustum, Group, Scene, Sphere, Vector3, type BufferGeometry, type InstancedBufferAttribute, type InstancedMesh,
-  type Material, type Matrix4, type Mesh, type Object3D,
+  BufferAttribute, Frustum, Group, Scene, Sphere, Vector3, type BufferGeometry, type InstancedBufferAttribute, type InstancedBufferGeometry,
+  type InstancedMesh, type Material, type Matrix4, type Mesh, type Object3D,
 } from 'three';
 import { ESTATE_STOREY_FFL } from '../../../../lib/estate/ids';
 import { FOLIAGE_SLOT, ROOF_SLOT_OFF, accentRoofs, crownNormalBytes } from '../../../../lib/estate/illustration';
@@ -29,7 +29,7 @@ import {
 //         ─ site: 4 quadrant Meshes · per species near (full trees, then their
 //           lobes, one draw) + far (crowns, then their lobes) InstancedMesh
 //         └ building ×14: Group at (at.x, 0, −at.y), turned by rot about +Y
-//             ├ massing  Mesh                         (stage 0)
+//             ├ massing  Mesh › its feature edges' ink Mesh (stage 0)
 //             ├ facade   node (dequant TRS) › Mesh + ink Mesh (ink.ts quads)
 //             ├ detail   InstancedMesh per kit (_STOREY)
 //             └ interior Group (P5: shown only while resident and active,
@@ -72,7 +72,8 @@ export interface BuildingNode {
    * its own uFade, since D fades in over an F that does not fade (P6).
    */
   readonly detailUniforms: StoreyUniforms;
-  readonly materials: { massing: Material; facade: Material; detail: Material; ink: Material };
+  /** `massingInk` draws the massing's feature edges over the massing's uniforms (its uFade fades them with the box). */
+  readonly materials: { massing: Material; facade: Material; detail: Material; ink: Material; massingInk: Material };
   /** The interior's objects (P5): hidden unless interior.ts says it is resident and active. */
   readonly interior: Group;
   /**
@@ -91,6 +92,11 @@ export interface BuildingNode {
   detail: DetailParts | null;
   facadeId: string | null;
   detailId: string | null;
+  /** F's ink: every segment, and the outline segments first in its buffer (FacadeParts); 0 until F attaches. */
+  facadeSegments: number;
+  facadeOutline: number;
+  /** The massing's feature-edge ink segments (MassingNode); 0 until the massing attaches. */
+  massingInk: number;
   /** The level drawn last frame (lod.ts numbers; −1 nothing). */
   shown: number;
   /** The cross-fade drawn last frame (lod.ts FADE_*): FADE_DOWN keeps F's files seen until it ends. */
@@ -314,12 +320,16 @@ export class EstateScene {
           facade: kit.opaque(storey),
           detail: kit.opaque(detailStorey),
           ink: kit.ink(storey),
+          massingInk: kit.ink(massingStorey),
         },
         massing: null,
         facade: null,
         detail: null,
         facadeId: site.facade?.path ?? null,
         detailId: site.detail?.path ?? null,
+        facadeSegments: 0,
+        facadeOutline: 0,
+        massingInk: 0,
         shown: LEVEL_NONE,
         fade: FADE_NONE,
         inView: false,
@@ -340,6 +350,13 @@ export class EstateScene {
             replaceMaterial(p.object, building.materials.massing);
             p.object.visible = false;
           }
+          for (const ink of entry.ink) {
+            replaceMaterial(ink, building.materials.massingInk);
+            ink.renderOrder = DRAW_ORDER.ink;
+            ink.visible = false;
+          }
+          // Every segment of the massing's edges is an outline (ink.ts inkFromEdges).
+          building.massingInk = entry.inkSegments;
           entry.node.removeFromParent();
           building.group.add(entry.node);
           freeze(entry.node);
@@ -362,6 +379,8 @@ export class EstateScene {
           p.object.renderOrder = DRAW_ORDER.ink;
         }
         for (const p of decoded.parts) p.object.visible = false;
+        building.facadeSegments = decoded.segments;
+        building.facadeOutline = decoded.outline;
         decoded.node.removeFromParent();
         building.group.add(decoded.node);
         freeze(decoded.node);
@@ -617,9 +636,12 @@ export class EstateScene {
 
   /**
    * Shows each building at its level and the site as culled. `levels[i]` is
-   * lod.ts' shown level. The façade ink draws where `edges` allows it and the
-   * building is within `inkReach` metres (`distances[i]`, eye to its box; the
-   * ink's own fade is gone there, ink.ts), and the massing storey lines within
+   * lod.ts' shown level. The façade ink draws where `edges` allows it: every
+   * segment on a building within `inkReach` metres (`distances[i]`, eye to its
+   * box; the line work's own fade is gone there, ink.ts), its outline segments
+   * alone (geometry.instanceCount, the outline first in the buffer) beyond it
+   * within `outlineReach` (the fog's end, core.ts), and the massing's
+   * feature-edge ink with the massing within `outlineReach` too. The massing storey lines within
    * `edgeReach`: beyond it storeys are a few pixels apart and lines only alias
    * into a dark mass. The two are the same reach but while core.ts moves the
    * ink's toward a new one (to 0 over a tier notch, back out, or by a third when
@@ -635,7 +657,7 @@ export class EstateScene {
    */
   applyLevels(
     levels: ArrayLike<number>, edges: boolean, distances: ArrayLike<number>, edgeReach: number, lines = true, inkReach = edgeReach,
-    fades: LevelFades | null = null,
+    fades: LevelFades | null = null, outlineReach = inkReach,
   ): number {
     let swaps = 0;
     this.sidesChanged = false;
@@ -644,7 +666,9 @@ export class EstateScene {
       const b = buildings[k];
       const level = levels[b.index];
       const near = distances[b.index] <= edgeReach;
-      const lined = edges && distances[b.index] <= inkReach;
+      // A detail reach of 0 (the tier draws no line work) draws none, even on a building whose box holds the eye.
+      const detailed = edges && inkReach > 0 && distances[b.index] <= inkReach;
+      const outlined = edges && distances[b.index] <= outlineReach;
       if (level !== b.shown) swaps += 1;
       b.shown = level;
       b.group.visible = b.inView && level !== LEVEL_NONE;
@@ -657,14 +681,26 @@ export class EstateScene {
       this.fadeMaterial(b.materials.massing, b.massingUniforms, amount, fade === FADE_UP ? -1 : fade === FADE_DOWN ? 1 : 0);
       this.fadeMaterial(b.materials.facade, b.storey, amount, fade === FADE_UP ? 1 : fade === FADE_DOWN ? -1 : 0);
       this.fadeMaterial(b.materials.detail, b.detailUniforms, amount, detail && (fade === FADE_UP || fade === FADE_DETAIL) ? 1 : 0);
-      if (b.massing) showParts(b.massing.parts, massing);
+      const massingInked = massing && outlined && b.massingInk > 0;
+      if (b.massing) {
+        showParts(b.massing.parts, massing);
+        // A child of its mesh: drawn only while the mesh is (shown and uploaded).
+        for (let n = 0; n < b.massing.ink.length; n += 1) b.massing.ink[n].visible = massingInked;
+      }
+      // F's ink: every segment within the detail reach, the outline first in its buffer beyond it.
+      const facadeInk = detailed ? b.facadeSegments : outlined ? b.facadeOutline : 0;
       if (b.facade) {
         showParts(b.facade.meshes, facade);
-        showParts(b.facade.edges, facade && lined);
+        showParts(b.facade.edges, facade && facadeInk > 0);
+        for (let e = 0; e < b.facade.edges.length; e += 1) {
+          const g = b.facade.edges[e].object.geometry as InstancedBufferGeometry;
+          const all = (g.userData.inkSegments as number | undefined) ?? g.instanceCount;
+          g.instanceCount = detailed ? all : Math.min(all, (g.userData.inkOutline as number | undefined) ?? 0);
+        }
         // polygonOffset(1, 1) on F and massing whenever their ink draws (§7.2).
-        this.setOffset(b.materials.facade, lined);
+        this.setOffset(b.materials.facade, facadeInk > 0);
       }
-      this.setOffset(b.materials.massing, lined);
+      this.setOffset(b.materials.massing, facadeInk > 0 || massingInked);
       setMassingLines(b.materials.massing, near && lines);
       if (b.detail) showParts(b.detail.parts, detail);
     }
@@ -775,6 +811,7 @@ export class EstateScene {
         p.uploaded = false;
         p.object.visible = false;
         p.object.geometry.dispose();
+        if (p.children) for (let c = 0; c < p.children.length; c += 1) p.children[c].geometry.dispose();
         if ((p.object as InstancedMesh).isInstancedMesh) (p.object as InstancedMesh).dispose();
         // Uploaded by a stand-in and never drawn here: the stand-in holds three's dispose hook (upload.ts).
         release?.(p.object);

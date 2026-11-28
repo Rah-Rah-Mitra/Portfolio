@@ -1,14 +1,18 @@
 import {
-  BufferAttribute, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, LineBasicMaterial, LineSegments,
-  type InstancedBufferGeometry, type InterleavedBufferAttribute as IBA,
+  BoxGeometry, BufferAttribute, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, LineBasicMaterial, LineSegments, Mesh,
+  MeshBasicMaterial, type InstancedBufferGeometry, type InterleavedBufferAttribute as IBA,
 } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  INK_DEPTH_MARGIN_PX, INK_DEPTH_PULL_MAX, INK_FRAGMENT, INK_STRIDE, INK_VERTEX, INK_WOBBLE_MAX_PX, inkData, inkFromLines, inkGeometry, lineSource,
+  INK_DEPTH_MARGIN_PX, INK_DEPTH_PULL_MAX, INK_FRAGMENT, INK_OUTLINE_SLOT, INK_STRIDE, INK_VERTEX, INK_WOBBLE_MAX_PX, MASSING_INK_ANGLE_DEG,
+  cornerPieces, inkCounts, inkData, inkFromEdges, inkFromLines, inkGeometry, lineEnds, lineSource,
 } from '../components/workbench/estate/engine/ink';
 import { INK_RETREAT_MS, INK_TRIS_PER_SEGMENT, levelCosts } from '../components/workbench/estate/engine/levels';
 import { gpuBytes } from '../components/workbench/estate/engine/parts';
-import { INK_FULL_RATIO, inkAlongCoverage, inkCoverage, inkReachFade, stepInkReach } from '../lib/estate/inkFade';
+import {
+  INK_FULL_RATIO, OUTLINE_FULL_RATIO, inkAlongCoverage, inkCoverage, inkReachFade, outlineReachFade, stepInkReach,
+} from '../lib/estate/inkFade';
+import { PALETTE_SIZE } from '../lib/estate/palette';
 import type { PackBuilding } from '../lib/estate/schema';
 
 // The façade ink (engine/ink.ts, plan P2): an F file's LINES primitive turned
@@ -43,6 +47,99 @@ describe('the façade ink', () => {
     expect([...data.array.subarray(8, 16)]).toEqual([100, 0, 0, 2, 100, 200, 0, 30]);
     // The raw 16-bit values carry over untouched (the node's TRS dequantises them, as it did the line).
     expect([...data.array.subarray(16, 24)]).toEqual([100, 200, 0, 5, -300, 32767, -32767, 30]);
+  });
+
+  it('puts the outline segments first when given a mask, each run in source order, and counts them', () => {
+    // Segments: 0 (0→1), 1 (1→2), 2 (2→3); 1 and 2 are outline.
+    const data = inkData(lineSource(packLike(positions, meta, [0, 1, 1, 2, 2, 3])), [0, 1, 1]);
+    expect(data.outline).toBe(2);
+    // Outline records carry their flag in the slot: stored plus INK_OUTLINE_SLOT (the palette's size).
+    expect(INK_OUTLINE_SLOT).toBe(PALETTE_SIZE);
+    expect([...data.array.subarray(0, 8)]).toEqual([100, 0, 0, 2, 100, 200, 0, 30 + INK_OUTLINE_SLOT]);
+    expect([...data.array.subarray(8, 16)]).toEqual([100, 200, 0, 5, -300, 32767, -32767, 30 + INK_OUTLINE_SLOT]);
+    expect([...data.array.subarray(16, 24)]).toEqual([0, 0, 0, 2, 100, 0, 0, 30]);
+    const geometry = inkGeometry(data);
+    expect(inkCounts(geometry)).toEqual({ segments: 3, outline: 2 });
+    // Without a mask, nothing is outline and the order is the source's.
+    expect(inkData(lineSource(packLike(positions, meta, [0, 1, 1, 2]))).outline).toBe(0);
+    // Extra records (F's corner pieces) join the outline run after the flagged segments, flagged too.
+    const withExtra = inkData(lineSource(packLike(positions, meta, [0, 1, 1, 2, 2, 3])), [0, 1, 0], [7, 8, 9, 3, 7, 18, 9, 30]);
+    expect(withExtra.count).toBe(4);
+    expect(withExtra.outline).toBe(2);
+    expect([...withExtra.array.subarray(0, 8)]).toEqual([100, 0, 0, 2, 100, 200, 0, 30 + INK_OUTLINE_SLOT]);
+    expect([...withExtra.array.subarray(8, 16)]).toEqual([7, 8, 9, 3, 7, 18, 9, 30 + INK_OUTLINE_SLOT]);
+    expect([...withExtra.array.subarray(16, 24)]).toEqual([0, 0, 0, 2, 100, 0, 0, 30]);
+  });
+
+  it('adds F’s triangle corners its LINES lack, in the line’s own frame and type, and draws none twice', () => {
+    // A 2 × 2 m box of triangles, 6 m tall, quantised like F (int16 normalised under a node scaled 10):
+    // its four vertical corners are feature edges; one LINES segment already draws the corner at (−1, −1) to 3 m.
+    const node = new Group();
+    node.scale.set(10, 10, 10);
+    const box = new BoxGeometry(0.2, 0.6, 0.2).translate(0, 0.3, 0).toNonIndexed();
+    const q = box.getAttribute('position');
+    const stored = new Int16Array(q.count * 3);
+    for (let i = 0; i < q.count * 3; i += 1) stored[i] = Math.round((q.array as Float32Array)[i] * 32767);
+    const quantised = new BufferGeometry();
+    quantised.setAttribute('position', new BufferAttribute(stored, 3, true));
+    quantised.setAttribute('_meta', new BufferAttribute(new Uint8Array(q.count * 4).map((_, i) => (i % 4 === 2 ? 4 : 0)), 4));
+    const mesh = new Mesh(quantised, new MeshBasicMaterial());
+    const lineGeometry = new BufferGeometry();
+    const c = Math.round(0.1 * 32767);
+    lineGeometry.setAttribute('position', new BufferAttribute(new Int16Array([-c, 0, c, -c, Math.round(0.3 * 32767), c]), 3, true));
+    lineGeometry.setAttribute('_meta', new BufferAttribute(new Uint8Array([30, 0, 1, 0, 30, 0, 1, 0]), 4));
+    const lines = new LineSegments(lineGeometry, new LineBasicMaterial());
+    node.add(mesh, lines);
+    const footprint: Array<[number, number]> = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const pieces = cornerPieces(lines, [mesh], footprint, 30);
+    expect(pieces.count).toBe(4);
+    // Records in the line's stored frame: the corner's quantised ends, the triangle's storey, the line's slot.
+    const corners = Array.from({ length: 4 }, (_, e) => [...pieces.records.subarray(8 * e, 8 * e + 8)]);
+    expect(corners).toContainEqual([-c, 0, c, 4, -c, Math.round(0.6 * 32767), c, 30]);
+    const ink = inkFromLines(lines, footprint, [mesh]);
+    // The LINES segment covers half of its corner's run, so that corner's piece is drawn too (it covers less than 80 %);
+    // all four corners plus the LINES segment itself are outline.
+    expect(inkCounts(ink.geometry)).toEqual({ segments: 5, outline: 5 });
+  });
+
+  it('reads a LINES object’s ends block-local, through its world matrix', () => {
+    const node = new Group();
+    node.position.set(10, 0, 0);
+    node.scale.set(2, 2, 2);
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2, 0]), 3));
+    const lines = new LineSegments(geometry, new LineBasicMaterial());
+    node.add(lines);
+    const { ends, count } = lineEnds(lines);
+    expect(count).toBe(2);
+    expect([...ends]).toEqual([10, 0, 0, 12, 0, 0, 10, 2, 0, 10, 4, 0]);
+  });
+
+  it('draws a massing’s feature edges as ink, every segment an outline, a child of the mesh', () => {
+    const mesh = new Mesh(new BoxGeometry(2, 4, 2), new MeshBasicMaterial());
+    mesh.name = 'BLK_501_massing';
+    const ink = inkFromEdges(mesh, 30);
+    expect(ink.parent).toBe(mesh);
+    expect(ink.name).toBe('BLK_501_massing_ink');
+    // A box's 12 edges (its faces' diagonals are coplanar, under MASSING_INK_ANGLE_DEG).
+    expect(MASSING_INK_ANGLE_DEG).toBe(30);
+    expect(inkCounts(ink.geometry)).toEqual({ segments: 12, outline: 12 });
+    const slot = ink.geometry.getAttribute('inkSlot') as IBA;
+    expect(slot.getX(0)).toBe(30 + INK_OUTLINE_SLOT);
+    expect((ink.geometry.getAttribute('inkStorey') as IBA).getX(0)).toBe(0);
+    expect(ink.geometry.boundingSphere!.radius).toBeCloseTo(Math.hypot(1, 2, 1));
+  });
+
+  it('fades the outline by its own reach (the fog’s end) and the switch’s weight, and tells it from the line work by its slot', () => {
+    expect(outlineReachFade(800, 800)).toBe(0);
+    expect(outlineReachFade(800, 800 / OUTLINE_FULL_RATIO)).toBe(1);
+    expect(outlineReachFade(800, 400)).toBe(1);
+    expect(outlineReachFade(0, 10)).toBe(0);
+    expect(OUTLINE_FULL_RATIO).toBeLessThan(INK_FULL_RATIO);
+    expect(INK_VERTEX).toContain(`vInkOutline = inkSlot > ${(PALETTE_SIZE - 0.5).toFixed(1)} ? 1.0 : 0.0;`);
+    expect(INK_VERTEX).toContain(`vInkSlot = inkSlot - vInkOutline * ${PALETTE_SIZE.toFixed(1)};`);
+    expect(INK_VERTEX).not.toContain('gl_InstanceID');
+    expect(INK_FRAGMENT).toContain(`smoothstep( 1.0, ${OUTLINE_FULL_RATIO}, uInkOutlineReach / d ) * uInkOutlineFade`);
   });
 
   it('reads an unindexed primitive as consecutive pairs, and float positions as floats', () => {
@@ -112,7 +209,8 @@ describe('the façade ink', () => {
     expect(mid).toBeLessThan(1);
     // A reach of 0 (the notch's retreat finished) draws nothing anywhere.
     expect(inkReachFade(0, 0.5)).toBe(0);
-    expect(INK_FRAGMENT).toContain(`smoothstep( 1.0, ${INK_FULL_RATIO}, uInkReach / max( vInkDistance, 1e-3 ) )`);
+    expect(INK_FRAGMENT).toContain(`smoothstep( 1.0, ${INK_FULL_RATIO}, uInkReach / d )`);
+    expect(INK_FRAGMENT).toContain('float d = max( vInkDistance, 1e-3 );');
   });
 
   it('covers a pixel by its overlap with the line: the coverage across a line integrates to its width', () => {

@@ -14,7 +14,7 @@ import {
 } from '../components/workbench/estate/engine/lifts';
 import { WalkController, type WalkWorld } from '../components/workbench/estate/engine/controls/walk';
 
-// Plan §10.2 estate-spawns, on the real pack (public/estate/v1.2 or
+// Plan §10.2 estate-spawns, on the real pack (public/estate/v1.3 or
 // ESTATE_PACK_DIR; skipped without walk grids, nav files and the ground):
 //  - every entrance spawn (pack.json, estate frame) is within 0.4 m of a
 //    walkable L1 cell of its own building, and the Walk controller placed
@@ -28,7 +28,7 @@ import { WalkController, type WalkWorld } from '../components/workbench/estate/e
 
 const root = path.join(__dirname, '..');
 const named = process.env.ESTATE_PACK_DIR ? path.resolve(process.env.ESTATE_PACK_DIR) : null;
-const candidates = [named, path.join(root, 'public', 'estate', 'v1.2')].filter((d): d is string => d !== null);
+const candidates = [named, path.join(root, 'public', 'estate', 'v1.3')].filter((d): d is string => d !== null);
 const packFile = (dir: string) => (existsSync(dir) ? readdirSync(dir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined);
 const dir = candidates.find((d) => {
   const f = packFile(d);

@@ -68,16 +68,16 @@ const makePack = (full: boolean): Json => {
   const sites = ESTATE_SITE_IDS.map((id) => building(id, full));
   const pack: Json = {
     schema: 'portfolio/estate-pack/1',
-    edition: 'v1.2',
+    edition: 'v1.3',
     classes: full ? ['poster', 's0', 'f', 'd', 'i', 'w', 'nav', 'ground'] : ['poster'],
     source: {
-      repo: 'https://github.com/Rah-Rah-Mitra/Bonsai-Estate', tag: 'v1.2',
+      repo: 'https://github.com/Rah-Rah-Mitra/Bonsai-Estate', tag: 'v1.3',
       commit: sha('commit').slice(0, 40), buildCommit: sha('build').slice(0, 40),
       manifestSha256: sha('manifest'), exportInfoSha256: sha('export_info'),
-      assets: [{ name: 'SampleTownN5_v1.2_model.zip', sha256: sha('zip'), bytes: 184_024_821 }],
+      assets: [{ name: 'SampleTownN5_v1.3_model.zip', sha256: sha('zip'), bytes: 184_024_821 }],
     },
     tool: { pipeline: 'scripts/estate/pack.mjs', gltfTransform: '4.5.1', meshoptimizer: '1.3.0', node: '24' },
-    licence: { data: 'CC-BY-4.0', attribution: 'Model data © Rahul Mitra · CC BY 4.0 · Bonsai-Estate v1.2', url: '/estate/LICENSE.txt' },
+    licence: { data: 'CC-BY-4.0', attribution: 'Model data © Rahul Mitra · CC BY 4.0 · Bonsai-Estate v1.3', url: '/estate/LICENSE.txt' },
     frame: ESTATE_PACK_FRAME,
     estate: { name: 'Sample Town N5', code: 'SN5', extent: [0, 0, 400, 400], flats: 1206, storeys: 245 },
     palette: ESTATE_PALETTE.materials.map((m) => ({ slot: m.slot, material: m.material, role: m.role, token: m.token, source: m.sourceRGBA })),
@@ -235,7 +235,7 @@ describe('parsePack rejects', () => {
 
   it('an unknown schema or edition, before anything else', () => {
     rejects(broken(false, (p) => { p.schema = 'portfolio/estate-pack/2'; p.newKey = 1; }), /^pack\.schema: unknown schema "portfolio\/estate-pack\/2"/);
-    rejects(broken(false, (p) => { p.edition = 'v1.3'; }), /^pack\.edition: unknown edition "v1\.3"/);
+    rejects(broken(false, (p) => { p.edition = 'v9.9'; }), /^pack\.edition: unknown edition "v9\.9"/);
     rejects(() => parsePack(null), /^pack: expected an object/);
     rejects(() => parsePack([]), /^pack: expected an object/);
   });
@@ -371,10 +371,11 @@ describe('pack budgets (plan §6.5, §7.4)', () => {
     // Top-level keys, named as plan §4 and §6.5 name them: a dependency-free
     // check-bundle.mjs written to the plan reads exactly these, and an undefined
     // cap would compare false and never fail the build.
-    // Re-pinned in P4b and P5 at the measured size + 5%, and engineGzip again in P7 (the
-    // units note says from what); a re-pin may move them, but never above the plan caps.
-    expect(budgets.engineGzip).toBe(278_000);
-    expect(budgets.engineMinified).toBe(942_000);
+    // Re-pinned in P4b and P5 at the measured size + 5%, engineGzip again in P7, and both for
+    // the aerial ink (2026-11-28; engineMinified at the plan cap itself, its +5% being over it;
+    // the units note says from what); a re-pin may move them, but never above the plan caps.
+    expect(budgets.engineGzip).toBe(296_000);
+    expect(budgets.engineMinified).toBe(950_000);
     expect(budgets.engineGzip).toBeLessThanOrEqual(307_200);
     expect(budgets.engineMinified).toBeLessThanOrEqual(950_000);
     expect('engine' in budgets).toBe(false);

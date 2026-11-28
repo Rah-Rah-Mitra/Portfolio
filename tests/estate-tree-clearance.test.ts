@@ -21,7 +21,7 @@ import { EstateScene } from '../components/workbench/estate/engine/scene';
 // z = −y). Skips without the pack.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const packDir = join(root, 'public', 'estate', 'v1.2');
+const packDir = join(root, 'public', 'estate', 'v1.3');
 const packFile = existsSync(packDir) ? readdirSync(packDir).find((f) => /^pack\.[0-9a-f]{8}\.json$/.test(f)) : undefined;
 const hasGeometry = packFile !== undefined && existsSync(join(packDir, 's0'));
 const COLOURS = new Proxy({}, { get: () => 'rgb(140, 150, 160)' }) as Record<string, string>;
@@ -42,7 +42,7 @@ const depthInside = (x: number, y: number, ring: ReadonlyArray<readonly [number,
   return inside ? nearest : -nearest;
 };
 
-describe.skipIf(!hasGeometry)('varied trees against the buildings, on the pack in public/estate/v1.2', () => {
+describe.skipIf(!hasGeometry)('varied trees against the buildings, on the pack in public/estate/v1.3', () => {
   let pack: EstatePack;
   let fresh: SiteParts;
   let scene: EstateScene;
@@ -113,8 +113,8 @@ describe.skipIf(!hasGeometry)('varied trees against the buildings, on the pack i
     });
     expect(trees).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
-    // On v1.2 no crown, the pack's or varied, touches a footprint: the nearest
-    // leaves are about 4 m off a wall either way, so the test bites well before
+    // On v1.3 no crown, the pack's or varied, touches a footprint: the nearest
+    // leaves are 3.8 m off a wall as packed and 3.5 m varied, so the test bites well before
     // a variation could reach one.
     expect(closest).toBeLessThan(0);
     expect(worst).toBeLessThan(0);

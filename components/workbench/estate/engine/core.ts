@@ -3,7 +3,7 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { threeToEstate, type Vec3 } from '../../../../lib/estate/frames';
 import { ESTATE_SITE_IDS, type EstateSiteId } from '../../../../lib/estate/ids';
 import { STYLE_ATTRIBUTE_VALUE, STYLE_INK_WOBBLE_PX } from '../../../../lib/estate/illustration';
-import { stepInkReach } from '../../../../lib/estate/inkFade';
+import { OUTLINE_FULL_RATIO, stepInkReach } from '../../../../lib/estate/inkFade';
 import { FADE_UP, LOD_MASSING, LodFades, modeVfov, sseScale, type LodFadeFrame } from '../../../../lib/estate/lod';
 import { EstateScheduler, type PlanContext } from '../../../../lib/estate/scheduler';
 import { ESTATE_SETTINGS_DEFAULTS, type EstateDetail, type EstateViewerSettings } from '../../../../lib/estate/settings';
@@ -184,6 +184,8 @@ export class EstateCore {
   private lastFrameTime = Number.NaN;
   /** The façade ink's reach, metres: the edge reach while drawing, 0 not, moving between (INK_RETREAT_MS); NaN before the first frame, which takes it as it stands. */
   private inkReach = Number.NaN;
+  /** The outline ink's weight (0…1): 1 while the Edge lines are on, 0 off, moving between over INK_RETREAT_MS; NaN before the first frame. */
+  private outlineOn = Number.NaN;
   private lastProgress = -Infinity;
   private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private progressBurst = false;
@@ -312,6 +314,15 @@ export class EstateCore {
     if (decoded.kind === 'ground') { this.interiors?.addGround(decoded.ground); return; }
     if (!this.scene) return; // attached in bulk once the scene exists
     this.scene.attach(file.info.id, decoded, file.info.siteIndex >= 0 ? file.info.siteIndex : null);
+    if (decoded.kind === 'facade' || decoded.kind === 'massing') this.syncInkCounts();
+  }
+
+  /** The decoded files' ink counts (F's outline, the massing's edges) into detail selection's costs (levels.ts). */
+  private syncInkCounts() {
+    const levels = this.levels;
+    const scene = this.scene;
+    if (!levels || !scene) return;
+    for (const b of scene.buildings) levels.setInkCounts(b.index, b.facade ? b.facadeOutline : -1, b.massingInk, b.facade ? b.facadeSegments : -1);
   }
 
   private wake() {
@@ -413,6 +424,7 @@ export class EstateCore {
     for (const file of streaming.decoded.values()) this.attach(file);
     this.uploader = new GeometryUploader(created.renderer, kit.fog);
     this.levels = new LevelWiring(pack.sites);
+    this.syncInkCounts();
     this.fades = new LodFades(pack.sites.length);
     streaming.scheduler.setTier(this.tier);
     this.gpuTimer = GpuTimer.create(created.gl);
@@ -525,8 +537,9 @@ export class EstateCore {
     const dt = continuous && !Number.isNaN(this.lastFrameTime) ? Math.min(0.1, Math.max(0, (time - this.lastFrameTime) / 1000)) : 0;
     this.lastFrameTime = time;
     const tier = ESTATE_TIER_TABLE[this.tier];
-    // Edge lines: the tier's rule, every tier while toon shading outlines the
-    // drawing, none when the visitor turns them off. Detail selection counts
+    // The line work (window and storey ink): the tier's rule, every tier while
+    // toon shading outlines the drawing, none when the visitor turns the Edge
+    // lines off; the outlines follow the switch alone (below). Detail selection counts
     // the ink's draw and triangles in F's cost wherever it draws (levels.ts),
     // so the caps still hold.
     const edges = this.settings.edges && (tier.edges || this.settings.toon);
@@ -556,6 +569,7 @@ export class EstateCore {
       const part: Part | undefined = streaming.partsOf(ticket.id)?.[ticket.part];
       if (part) {
         uploader.upload(part.object, camera);
+        if (part.children) for (let c = 0; c < part.children.length; c += 1) uploader.upload(part.children[c], camera);
         part.uploaded = true;
         uploaded = true;
         if (part.role === 'trees') scene.invalidateTrees();
@@ -596,14 +610,25 @@ export class EstateCore {
     const inkTarget = edges ? edgeReach : 0;
     this.inkReach = stepInkReach(this.inkReach, inkTarget, edgeReach, dt, INK_RETREAT_MS, this.options.motionHalted());
     const inkReach = this.inkReach;
-    const inkMoving = inkReach !== inkTarget;
-    const inkDrawn = inkReach > 0;
+    // The outlines (F's beyond the detail reach, the massing's) reach to the
+    // fog's end on every tier while the Edge lines are on — the tier's rule and
+    // toon decide only the line work — and never end short of the line work's
+    // reach (a narrow lens in Walk takes that past the fog's end). The switch
+    // fades their weight over INK_RETREAT_MS rather than moving their reach, so
+    // they leave everywhere at once instead of sweeping in from the horizon.
+    const outlineTarget = this.settings.edges ? 1 : 0;
+    this.outlineOn = stepInkReach(this.outlineOn, outlineTarget, 1, dt, INK_RETREAT_MS, this.options.motionHalted());
+    fogRange(rig.mode, orbitDistance, this.fog);
+    const outlineReach = this.outlineOn > 0 ? Math.max(this.fog.far, inkReach * OUTLINE_FULL_RATIO) : 0;
+    const inkMoving = inkReach !== inkTarget || this.outlineOn !== outlineTarget;
+    const inkDrawn = inkReach > 0 || outlineReach > 0;
     const lf = this.levelFrame;
     lf.now = now;
     lf.k = k;
     lf.tier = tier;
     lf.edges = inkDrawn;
     lf.inkReach = inkReach;
+    lf.outlineReach = outlineReach;
     lf.lean = this.lean;
     lf.focus = this.planFocus();
     lf.inside = interiors?.insideIndex ?? -1;
@@ -630,7 +655,7 @@ export class EstateCore {
     // The shaders fade ink in from this storey height (lib/estate/inkFade.ts), so
     // at edgeReach, where applyLevels switches it off, there is none left to pop.
     kit.setInkPx(minStoreyPx * this.pixelRatio);
-    if (scene.applyLevels(selector.level, inkDrawn, this.distances(levels), edgeReach, this.settings.edges, inkReach, fades) > 0 && this.ready) this.loop?.markChanged();
+    if (scene.applyLevels(selector.level, inkDrawn, this.distances(levels), edgeReach, this.settings.edges, inkReach, fades, outlineReach) > 0 && this.ready) this.loop?.markChanged();
     // Plan holds its building at F; should detail selection still have it at
     // massing (F not yet in, or a starved budget), the box would cover the cut
     // storey: it goes, and the lower storeys wait for F. So does a box still
@@ -655,11 +680,10 @@ export class EstateCore {
     pose.vfovDeg = camera.fov;
     pose.aspect = camera.aspect;
     applyClip(camera, rig.mode, pose, this.clipScratch);
-    fogRange(rig.mode, orbitDistance, this.fog);
     kit.setFog(this.fog.near, this.fog.far);
     // The façade ink fades by distance to nothing at its own reach (ink.ts),
     // and clips its segments at this pose's near plane.
-    kit.setInk(INK_WIDTH_CSS_PX * this.pixelRatio, Math.floor(this.cssWidth * this.pixelRatio), bufferHeight, inkReach, camera.near);
+    kit.setInk(INK_WIDTH_CSS_PX * this.pixelRatio, Math.floor(this.cssWidth * this.pixelRatio), bufferHeight, inkReach, camera.near, outlineReach, this.outlineOn);
 
     // Draw, once stage 0 can.
     let drew = false;

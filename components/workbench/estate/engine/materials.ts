@@ -539,10 +539,12 @@ export interface MaterialKit {
   setInkPx(px: number): boolean;
   /**
    * The façade ink's per-frame state (core.ts): width (device px), the drawing
-   * buffer, the reach in metres where it is gone (moved over a notch), and the
-   * camera's near distance (segments are clipped just beyond it).
+   * buffer, the reach in metres where its line work is gone (moved over a
+   * notch), the camera's near distance (segments are clipped just beyond it),
+   * the outlines' reach (the fog's end; default the line work's) and their
+   * weight, 0…1 (the Edge lines switch, eased; default 1).
    */
-  setInk(widthPx: number, viewportWidth: number, viewportHeight: number, reachM: number, nearM: number): void;
+  setInk(widthPx: number, viewportWidth: number, viewportHeight: number, reachM: number, nearM: number, outlineReachM?: number, outlineFade?: number): void;
   /** The ink's static wobble, device pixels (0 straight; P3), clamped to 0…INK_WOBBLE_MAX_PX. Returns whether it changed. */
   setInkWobble(px: number): boolean;
   /** The shared toon uniforms (tests read them). */
@@ -702,7 +704,9 @@ export const createMaterialKit = (palette: EnginePalette): MaterialKit => {
     },
     toon,
     inkUniforms,
-    setInk(widthPx: number, viewportWidth: number, viewportHeight: number, reachM: number, nearM: number) {
+    setInk(widthPx: number, viewportWidth: number, viewportHeight: number, reachM: number, nearM: number, outlineReachM = reachM, outlineFade = 1) {
+      inkUniforms.uInkOutlineReach.value = outlineReachM;
+      inkUniforms.uInkOutlineFade.value = outlineFade;
       inkUniforms.uInkWidth.value = widthPx;
       toon.uPixelScale.value = widthPx / INK_WIDTH_CSS_PX;
       inkUniforms.uInkViewport.value.set(viewportWidth, viewportHeight);

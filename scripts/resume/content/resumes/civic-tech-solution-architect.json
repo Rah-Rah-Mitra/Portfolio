@@ -33,8 +33,9 @@
         {
           "id": "abbott-contract",
           "bullets": [
-            "ai-systems",
-            "supply-chain"
+            "fault-detection",
+            "setpoint",
+            "validation"
           ]
         },
         {

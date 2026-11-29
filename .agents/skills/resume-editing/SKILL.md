@@ -47,7 +47,7 @@ Read each config rather than assuming a size.
 Shared by both styles: A4; one contact line (5 items, 5 live hyperlinks
 including `tel:` — must stay on ONE line; since 8 Nov 2026 the portfolio and
 GitHub links print as "Portfolio" and "GitHub", which is what makes room for
-profile.json's `availability`, "Expected Start Date: July 2027", in bold: `nus`
+profile.json's `availability`, "Expected Start Date: Jul 2027", in bold: `nus`
 closes the contact line with it, 488pt of 523pt at 8.5pt, while `harvard`'s
 9.5pt Times line has no room and gives it a centered line of its own); 1–3
 bullets per entry and 4 where the material earns it (People's Association on

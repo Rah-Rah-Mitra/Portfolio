@@ -199,7 +199,7 @@
     },
     {
       "id": "pa",
-      "organization": "People's Association (Pro bono)",
+      "organization": "People's Association (Pro Bono)",
       "location": "Singapore",
       "role": {
         "default": "Software Engineer (Sparks Citizen Developer)"
@@ -260,7 +260,7 @@
     },
     {
       "id": "churp-founding",
-      "organization": "Churp (Pro bono)",
+      "organization": "Churp (Pro Bono)",
       "company": "People's Association",
       "location": "Singapore",
       "role": {
@@ -273,28 +273,28 @@
           "id": "support",
           "rank": 1,
           "text": {
-            "full": "Serve as first point of contact for garden operators, PA staff, and 358+ users who joined within a day of Churp's 29 Nov 2026 launch, handling questions and concerns through community centres and the Residents' Network."
+            "full": "Fielded questions from residents, garden operators, and PA staff through community centres and the Residents' Network as first point of contact for Churp, a garden-plot balloting platform that drew 350+ users within a day of launch."
           }
         },
         {
           "id": "feedback",
           "rank": 2,
           "text": {
-            "full": "Turn user feedback into prioritised fixes and features, shipped to production through the existing gated CI/CD with auto-rollback."
+            "full": "Turned user feedback into prioritised fixes, shipped to production through the platform's existing CI/CD."
           }
         },
         {
           "id": "triage",
           "rank": 3,
           "text": {
-            "full": "Triage issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one."
+            "full": "Triaged issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one."
           }
         },
         {
           "id": "audit",
           "rank": 4,
           "text": {
-            "full": "Explain allocation outcomes to residents and PA staff using the platform's 4-control-point audit trail, so contested results get an evidence-based answer rather than an opinion."
+            "full": "Explained allocation outcomes to residents and PA staff from the platform's 4-control-point audit trail, giving contested results an evidence-based answer."
           }
         },
         {

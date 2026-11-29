@@ -36,7 +36,7 @@ EXPECTED_URIS = [
 # The contact line shows the portfolio and GitHub links as "Portfolio" and
 # "GitHub" since 8 Nov 2026, so their URLs are pinned in EXPECTED_URIS only; the
 # bold start date that took their room is pinned here.
-REQUIRED_TEXT = ["RAHUL MITRA", "Expected Start Date: July 2027", "STMicroelectronics", "put-away",
+REQUIRED_TEXT = ["RAHUL MITRA", "Expected Start Date: Jul 2027", "STMicroelectronics", "put-away",
                  "Amazon", "super-resolution"]
 FORBIDDEN_TEXT = ["PROFILE SUMMARY", "vercel.app", "�"]
 # A heading whose date the right tab could not hold prints it against the text:

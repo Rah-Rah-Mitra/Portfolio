@@ -114,7 +114,7 @@ describe('résumé renderer', () => {
     // The portfolio and GitHub links print as "Portfolio" and "GitHub" since
     // 8 Nov 2026, so their URLs are pinned as link annotations above; the bold
     // start date that took their room on the contact line is pinned here.
-    for (const needle of ['RAHUL MITRA', '**Expected Start Date: July 2027**', 'STMicroelectronics', 'put-away', 'Amazon', 'super-resolution']) {
+    for (const needle of ['RAHUL MITRA', '**Expected Start Date: Jul 2027**', 'STMicroelectronics', 'put-away', 'Amazon', 'super-resolution']) {
       expect(markdown).toContain(needle);
     }
     expect(markdown).not.toContain('PROFILE SUMMARY');
@@ -179,7 +179,7 @@ describe('résumé renderer', () => {
     expect(deep).toContain('Coordinated weekly senior-engagement activities');
   });
 
-  it('reports deep detail on the master CV running past two pages in both styles', async () => {
+  it('holds deep detail on the master CV in two pages in harvard, and reports nus at three', async () => {
     // Deep detail fitted both styles in 2026-11 (the A-Level entry dropped, the
     // skills lines narrowed to the master CV's nine, 0.5in margins). Edition
     // 2026-12 took Rahul's own Oct 2026 master CV wording, five Amazon bullets
@@ -189,14 +189,16 @@ describe('résumé renderer', () => {
     // a third page; the CV of 8 Nov 18:31 shortened nearly every bullet to two
     // lines and dropped the Theory line, so it fits in both again. Churp's
     // post-launch role (2026-11-29, five bullets; the default general CV still
-    // fits at 8.5pt) runs deep detail to a third page in both styles again. The
-    // nus overflow report is still pinned by the oversized spec above; this one
-    // keeps both styles honest at the bottom of their ladders, and flips back
-    // the day deep detail fits again.
+    // fits at 8.5pt) ran deep detail to a third page in both styles; the same
+    // day a review cut that role to three bullets on general, which brought
+    // harvard back to two pages, while nus, with the rewritten summary, still
+    // runs to a third. The nus overflow report is still pinned by the oversized
+    // spec above; this one keeps both styles honest at the bottom of their
+    // ladders, and flips back the day nus deep detail fits again.
     const general = configBySlug('general') as Spec;
     const harvard = await renderResumePdf({ ...general, detail: 'deep', style: 'harvard' }, pools, profile) as { fit: Fit; pages: number };
-    expect(harvard.fit.fitted).toBe(false);
-    expect(harvard.pages).toBe(3);
+    expect(harvard.fit.fitted).toBe(true);
+    expect(harvard.pages).toBe(2);
     const nus = await renderResumePdf({ ...general, detail: 'deep', style: 'nus' }, pools, profile) as { fit: Fit; pages: number };
     expect(nus.fit.fitted).toBe(false);
     expect(nus.pages).toBe(3);

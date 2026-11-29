@@ -42,10 +42,10 @@ export const experienceResponsibilities: Record<string, string[]> = {
     'Documented deployment, access provisioning, and technical handover across 3 procedures, so internal manufacturing and engineer-training users stayed supported after transfer to owning teams.',
   ],
   'career-churp-founding': [
-    "Serve as first point of contact for garden operators, PA staff, and 358+ users who joined within a day of Churp's 29 Nov 2026 launch, handling questions and concerns through community centres and the Residents' Network.",
-    'Turn user feedback into prioritised fixes and features, shipped to production through the existing gated CI/CD with auto-rollback.',
-    'Triage issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one.',
-    "Explain allocation outcomes to residents and PA staff using the platform's 4-control-point audit trail, so contested results get an evidence-based answer rather than an opinion.",
+    "Fielded questions from residents, garden operators, and PA staff through community centres and the Residents' Network as first point of contact for Churp, a garden-plot balloting platform that drew 350+ users within a day of launch.",
+    "Turned user feedback into prioritised fixes, shipped to production through the platform's existing CI/CD.",
+    'Triaged issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one.',
+    "Explained allocation outcomes to residents and PA staff from the platform's 4-control-point audit trail, giving contested results an evidence-based answer.",
     "Coordinate incidents and releases with People's Association, Tengah community partners, and PA ICT, and prepare for onboarding further sites for national rollout.",
   ],
   'career-pa-churp': [

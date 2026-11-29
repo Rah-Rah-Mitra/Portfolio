@@ -155,14 +155,22 @@ describe('the shipped documents are a function of the content pool', () => {
       // post-launch Churp role's five bullets, grouped above PA. cyber-security
       // carries no PA bullet and did not move. Every DOCX holds each selected
       // sentence verbatim (164 checked).
+      // Two moved again the same day after an outside review, rebuilt in place
+      // through Word: general's Churp role prints three bullets, in the past
+      // tense ("Fielded", "Triaged", "Turned"), and its summary was rewritten
+      // (real operations, ADAM's 6 dryers and 4 sites, Churp, CS4277); civic swaps
+      // the Abbott contract's two job-description bullets for ADAM, the APC
+      // rebuild and its verification. The "Jul 2027" start date, "(Pro Bono)"
+      // and Volt Pulse's "(Top 8 of 50+ teams)" are headings and header, which
+      // this does not hash, so the other six did not move.
       'software-engineer': '375a7bf03691da8e',
       'solution-architect': '85505380845131f3',
       'ai-engineer': '4bc694841b4fefd7',
       'operations-research-engineer': '899008ea1f492306',
       'cyber-security': '0375f1757dcf595d',
-      'civic-tech-solution-architect': '50ee4928fe4d397c',
+      'civic-tech-solution-architect': 'c333dd7a1c43ff8e',
       highlights: '6255a992cf32857f',
-      general: '2b8a0cd062d6309e',
+      general: '2348b0a1adf07995',
     });
   });
 

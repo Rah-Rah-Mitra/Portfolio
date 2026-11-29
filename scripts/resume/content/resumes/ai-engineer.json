@@ -78,6 +78,7 @@
     {
       "type": "projects",
       "title": "PROJECTS",
+      "render": "cv-inline",
       "entries": [
         {
           "id": "swarmline",

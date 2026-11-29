@@ -26,10 +26,7 @@
         {
           "id": "churp-founding",
           "bullets": [
-            {
-              "id": "support",
-              "tier": "short"
-            }
+            "support"
           ]
         },
         {
@@ -79,12 +76,12 @@
     {
       "type": "projects",
       "title": "PROJECTS",
+      "render": "cv-inline",
       "entries": [
         {
           "id": "swarmline",
           "bullets": [
-            "coordination",
-            "main"
+            "combined"
           ]
         },
         {

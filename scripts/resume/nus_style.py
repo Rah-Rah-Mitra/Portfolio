@@ -25,7 +25,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Inches, Mm, Pt
 
-from docx_base import add_hyperlink, blank, bottom_border, content_width, para, right_tab
+from docx_base import add_hyperlink, blank, bottom_border, content_width, left_border, para, right_tab
 
 STYLE = "nus"
 FONT = "Arial"
@@ -48,6 +48,17 @@ SEP = " | "  # NBSPs so the contact line never breaks at a separator
 BULLET_LEFT_IN = 780 / 1440  # w:ind w:left="780": the text column for bullets
 
 # Width of "• " in ems under Arial/Helvetica metrics (bullet 350 + space 278).
+# The progression line (2026-11-29, Rahul): when one company's entries sit
+# together (build_resumes.py:group_by_company), a thin vertical rule joins the
+# first entry's bold line to the next one's, as LinkedIn draws a progression.
+# It is a left border on the bullets between the two lines and on the blank line
+# before the second, all carrying the bullets' indents so Word draws one
+# unbroken rule in the empty column left of the bullet glyphs. No text moves and
+# no line is added. server/resumeStyles.mjs draws the same rule in the PDF.
+CONNECTOR_SZ = 4          # w:sz in eighths of a point: a 0.5pt rule
+CONNECTOR_COLOR = "808080"
+CONNECTOR_SPACE = 31      # pt left of the text indent; 31 is Word's maximum
+
 # Used as the hanging indent so wrapped lines land under the first line's text
 # rather than under the bullet -- the source document gets this from a numbering
 # tab stop, which a literal bullet has to reproduce arithmetically.
@@ -137,7 +148,17 @@ def _entry_line(doc, width, text, right, space_after=0):
     return p
 
 
-def add_entry(doc, width, section_type, entry, role, first=False, body_pt=BODY_PT):
+def _connect(p, body_pt):
+    """Give a paragraph the bullets' indents and the progression rule."""
+    pf = p.paragraph_format
+    pf.left_indent = Inches(BULLET_LEFT_IN)
+    pf.first_line_indent = -Pt(BULLET_EM * body_pt)
+    left_border(p, CONNECTOR_SZ, CONNECTOR_COLOR, CONNECTOR_SPACE)
+    return p
+
+
+def add_entry(doc, width, section_type, entry, role, first=False, body_pt=BODY_PT,
+              connect_above=False):
     """One bold line per entry, right-flush dates, with the name order set by
     the section:
 
@@ -149,9 +170,14 @@ def add_entry(doc, width, section_type, entry, role, first=False, body_pt=BODY_P
     the older source document flipped leadership; only national service still
     leads with the organisation ("Republic of Singapore Navy, Naval Chef &
     Base Support Assistant"). server/resumeStyles.mjs:nusEntryHead agrees.
+
+    `connect_above`: the entry before belongs to the same company, so the blank
+    line between them carries the progression rule down to this one.
     """
     if not first:
-        blank(doc, body_pt)
+        spacer = blank(doc, body_pt)
+        if connect_above:
+            _connect(spacer, body_pt)
     org = entry["organization"]
     date = entry["dateLabel"]
     if section_type == "education":
@@ -163,12 +189,16 @@ def add_entry(doc, width, section_type, entry, role, first=False, body_pt=BODY_P
     return _entry_line(doc, width, head, date)
 
 
-def add_bullet(doc, text, body_pt=BODY_PT):
+def add_bullet(doc, text, body_pt=BODY_PT, connect=False):
+    """`connect`: the next entry belongs to the same company, so this bullet
+    carries the progression rule (see CONNECTOR_*)."""
     p = para(doc)
     pf = p.paragraph_format
     pf.left_indent = Inches(BULLET_LEFT_IN)
     pf.first_line_indent = -Pt(BULLET_EM * body_pt)
     p.add_run(BULLET + text)
+    if connect:
+        left_border(p, CONNECTOR_SZ, CONNECTOR_COLOR, CONNECTOR_SPACE)
     return p
 
 

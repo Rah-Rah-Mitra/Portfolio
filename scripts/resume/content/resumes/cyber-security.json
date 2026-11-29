@@ -26,10 +26,7 @@
         {
           "id": "churp-founding",
           "bullets": [
-            {
-              "id": "support",
-              "tier": "short"
-            }
+            "support"
           ]
         },
         {
@@ -41,10 +38,7 @@
         {
           "id": "abbott-contract",
           "bullets": [
-            {
-              "id": "fault-detection",
-              "tier": "short"
-            },
+            "fault-detection",
             "guardrails"
           ]
         },
@@ -64,10 +58,7 @@
         {
           "id": "amazon-vision",
           "bullets": [
-            {
-              "id": "sr-reproduction",
-              "tier": "short"
-            },
+            "sr-reproduction",
             {
               "id": "recognition",
               "tier": "short"
@@ -79,6 +70,7 @@
     {
       "type": "projects",
       "title": "PROJECTS",
+      "render": "cv-inline",
       "entries": [
         {
           "id": "swarmline",

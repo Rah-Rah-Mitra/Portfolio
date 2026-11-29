@@ -170,6 +170,12 @@ const draw = (doc, placed, pages, marginLR, style) => {
       const ruleY = PAGE_H - (item.boxTop - item.lines.length * item.size * LINE_RATIO) + (style.ruleGap ?? 0);
       style.drawRule(doc, marginLR, ruleY, contentWidth);
     }
+    // The progression rule: the paragraph's whole line box, so consecutive
+    // linked paragraphs draw one unbroken line, as Word joins their borders.
+    if (item.connector && style.connector) {
+      const { dx, width, color } = style.connector;
+      doc.rect(marginLR + dx, PAGE_H - item.boxTop, width, item.lines.length * item.size * LINE_RATIO).fillColor(color).fill();
+    }
   }
 };
 

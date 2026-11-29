@@ -231,8 +231,14 @@ export const assemble = (spec, pools) => {
       ? selected.sort((a, b) => b.entry.sort.localeCompare(a.entry.sort))
       : groupByCompany(selected.sort((a, b) => entryOrder(b.entry).localeCompare(entryOrder(a.entry))));
     const inline = section.render === 'cv-inline';
+    // One company's neighbouring entries are joined by the style's progression
+    // rule (Rahul, 2026-11-29): the bullets of the first carry `connect`, and the
+    // next one's entry item `connectAbove` for the blank line between them.
+    // Projects are never grouped, so never joined. build_resumes.py does the same.
+    const linked = chosen.map((item, index) => section.type !== 'projects' && index + 1 < chosen.length
+      && company(item.entry) === company(chosen[index + 1].entry));
 
-    for (const { entry, bullets, variant, role, dateLabel } of chosen) {
+    for (const [position, { entry, bullets, variant, role, dateLabel }] of chosen.entries()) {
       if (inline && bullets.length !== 1) {
         throw new Error(`a cv-inline section prints each entry as one bullet; ${entry.id} selects ${bullets.length}`);
       }
@@ -245,6 +251,7 @@ export const assemble = (spec, pools) => {
         role,
         dateLabel,
         ...(inline ? { inline: true } : {}),
+        ...(position > 0 && linked[position - 1] ? { connectAbove: true } : {}),
       });
       const byId = new Map((entry.bullets ?? []).map((bullet) => [bullet.id, bullet]));
       for (const { id, tier: bulletTier } of bullets) {
@@ -273,6 +280,7 @@ export const assemble = (spec, pools) => {
           ...(bullet.requires ? { requires: bullet.requires } : {}),
           ...(phrasing ? { phrasing } : {}),
           ...(inline ? { label: inlineLabel(entry, role) } : {}),
+          ...(linked[position] ? { connect: true } : {}),
           text,
         });
       }

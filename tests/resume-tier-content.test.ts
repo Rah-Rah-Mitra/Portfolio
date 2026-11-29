@@ -93,11 +93,14 @@ describe('the canonical résumés (acceptance checks)', () => {
     // wording yet; each role résumé that selects one says so. Rahul to supply.
     const fallbacks = Object.fromEntries(roles.map((config) => [config.slug,
       tierFallbacks(assemble(config, pools)).map((row: { block: string }) => row.block).sort()]));
+    // Since 2026-11-29 the one-pagers print projects one line each, as the
+    // master CV does, so the two Swarmline bullets became its combined sentence
+    // where both were picked.
     expect(fallbacks).toEqual({
-      'software-engineer': ['ntuc.main', 'swarmline.coordination', 'swarmline.main'],
-      'solution-architect': ['ntuc.main', 'swarmline.coordination', 'swarmline.main'],
+      'software-engineer': ['ntuc.main', 'swarmline.combined'],
+      'solution-architect': ['ntuc.main', 'swarmline.combined'],
       'ai-engineer': ['ntuc.main', 'swarmline.coordination'],
-      'operations-research-engineer': ['ntuc.main', 'swarmline.coordination', 'swarmline.main'],
+      'operations-research-engineer': ['ntuc.main', 'swarmline.combined'],
       'cyber-security': ['ntuc.main', 'swarmline.main'],
       'civic-tech-solution-architect': ['ntuc.main'],
       highlights: ['ntuc.main', 'swarmline.main'],

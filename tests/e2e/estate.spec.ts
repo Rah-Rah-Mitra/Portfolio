@@ -538,6 +538,10 @@ test.describe('estate window — live 3D view', () => {
     const start = await fades();
     test.info().annotations.push({ type: 'fades', description: `after boot and the warm-up trip: ${start}` });
 
+    // Boot and the warm-up trip faded too (where a new program variant would
+    // first appear): the six programs held there as well.
+    expect(await peakPrograms(page), 'GL programs alive at any point since boot').toBeLessThanOrEqual(6);
+
     // a) With motion running, the fly-to swaps levels and they cross-fade.
     await peakPrograms(page, 'reset');
     await win.locator('[data-estate-site="BLK_509"]').click();
@@ -545,6 +549,7 @@ test.describe('estate window — live 3D view', () => {
     await expect.poll(() => hud(page).getAttribute('data-flight')).toBeNull();
     await settle(page);
     const landed = await fades();
+    const near = [await readout(page, 'draws'), await readout(page, 'tris')];
     test.info().annotations.push({ type: 'fades', description: `after the fly-to: ${landed}` });
     expect(landed, 'level cross-fades started by the fly-to').toBeGreaterThan(start);
     // b) …in the six programs throughout, and the frame after them draws no black.
@@ -561,6 +566,7 @@ test.describe('estate window — live 3D view', () => {
     await expect(chip(page)).not.toHaveText(/^BLK 509 · /);
     await settle(page);
     const back = await fades();
+    const far = [await readout(page, 'draws'), await readout(page, 'tris')];
     test.info().annotations.push({ type: 'fades', description: `after Home: ${back}` });
 
     // d) With motion paused the same trip swaps the same levels, and every swap is a cut.
@@ -569,9 +575,18 @@ test.describe('estate window — live 3D view', () => {
     await fx.getByRole('button', { name: /^Pause all motion/ }).click();
     await expect(page.locator('html')).toHaveAttribute('data-motion-paused', 'true');
     await fx.getByRole('button', { name: 'Close' }).click();
-    await trip();
+    // The paused trip lands on the same detail as the running one (so its levels
+    // did change, by cuts, and the readout was written after each leg).
+    await flyToAndLand(page, 'BLK_509', /^BLK 509 · /);
+    await settle(page);
+    expect([await readout(page, 'draws'), await readout(page, 'tris')], 'paused fly-to: draws and triangles as after the running fly-to').toEqual(near);
+    await home.click();
+    await expect(chip(page)).not.toHaveText(/^BLK 509 · /);
+    await settle(page);
+    expect([await readout(page, 'draws'), await readout(page, 'tris')], 'paused Home: draws and triangles as after the running Home').toEqual(far);
     expect(await fades(), 'level cross-fades started with motion paused').toBe(back);
     expect(await readout(page, 'programs')).toBeLessThanOrEqual(6);
+    expect(await peakPrograms(page), 'GL programs alive at any point of both trips').toBeLessThanOrEqual(6);
     expect(errors).toEqual([]);
   });
 

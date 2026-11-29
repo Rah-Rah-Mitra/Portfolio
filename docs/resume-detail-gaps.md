@@ -837,3 +837,32 @@ Edition 2026-12 was rebuilt in place through Word (all eight verified, page coun
   under its contract.
 - **Checker date.** `checkPool`'s pinned `today` moved to 2026-11 now that PA's
   end month has arrived.
+
+**Outside review, same day.** A fresh reviewer, given only the PDFs, rated the
+set "acceptable with fixes". Rahul took the fixes below and kept four things the
+review questioned as his own choices: the company grouping's order, "Portfolio |
+GitHub" as link text, "Owned most…", and the modest recognition bullet.
+
+- **"Founding" stays.** It matches his LinkedIn. The first bullet now says what
+  Churp is.
+- **The Churp role went from 5 bullets to 3 on general:** support, triage and
+  feedback. Audit and coordination repeated the PA entry's 4 control points and
+  partner list, so they came off; they stay in the pool. Feedback drops "gated …
+  auto-rollback", which the PA infra bullet already says.
+- **Past tense.** Rahul confirmed he has fielded questions, triaged issues,
+  shipped a fix from feedback and explained a ballot result, so those bullets
+  read "Fielded", "Triaged", "Turned" and "Explained". "Rather than an opinion"
+  is gone. Coordination, unconfirmed, stays a present-tense duty.
+- **User count.** "358+" became "350+": a rounded floor, his choice. The exact
+  launch date stays off the bullet for the verifier's sake.
+- **Smaller fixes.**
+  - "(Pro Bono)" capitalised like "(Part-Time)".
+  - Volt Pulse "(Top 8 of 50+ teams)": "Finalist" no longer appears twice.
+  - The start date reads "Jul 2027", like every other date.
+  - Civic prints ADAM, the APC rebuild and its 83% / 0.12 °C verification in
+    place of ai-systems and supply-chain, which read like a job description.
+  - The summary was rewritten at Rahul's request from his own sample, in the
+    same format and in 3 lines.
+- **Left out of the sample.** Its "critical-failure diagnosis from days to under
+  an hour across 5+ plants" is one of the Abbott fault-detection claims retired on
+  8 Nov 2026 (§18), so it did not go in.

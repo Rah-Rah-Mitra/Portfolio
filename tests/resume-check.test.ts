@@ -507,8 +507,12 @@ describe('the real corpus', () => {
     // The Abbott contract joined them with the 8 Nov 2026 master CV, which writes
     // its finished work in the past tense ("Developed ADAM", "Converted"); the
     // four bullets off the CV were put in the same tense so the entry reads in one.
+    // churp-founding joined them on 2026-11-29: a review asked for results over
+    // duties, so the four things Rahul confirmed he had done since the launch read
+    // in the past tense ("Fielded", "Triaged"); coordination, unconfirmed, stays
+    // a present-tense duty and off the master CV.
     const tense = report.findings.filter((item) => item.category === 'tense-vs-dates');
-    expect(tense.map((item) => item.where.entryId).sort()).toEqual(['abbott-contract', 'astar-artc', 'stmicro-or', 'ywh']);
+    expect(tense.map((item) => item.where.entryId).sort()).toEqual(['abbott-contract', 'astar-artc', 'churp-founding', 'stmicro-or', 'ywh']);
     expect(report.counts.errors).toBe(0);
   });
 
@@ -585,7 +589,10 @@ describe('the real corpus', () => {
       'ai-engineer': { bullets: 16, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
       'operations-research-engineer': { bullets: 16, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
       'cyber-security': { bullets: 17, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
-      'civic-tech-solution-architect': { bullets: 15, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence' },
+      // 16 since 2026-11-29: the Abbott contract's two job-description bullets
+      // (ai-systems, supply-chain) gave way to ADAM, the APC rebuild and its
+      // verification, so the contract no longer prints without an outcome.
+      'civic-tech-solution-architect': { bullets: 16, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence' },
       highlights: { bullets: 18, top: 2, codes: 'unquantified,unused-evidence' },
       // R8 counts a verb family anywhere in the sentence, not just as an opener:
       // "Built", "Build", "building" and "hackathon build" are four uses of one
@@ -606,8 +613,9 @@ describe('the real corpus', () => {
       // repeat back. The three family caps hold (build, train, design).
       // 18:31: the shorter wording drops one family cap and the unused-evidence
       // note, and "Led" (stack, sparks, maritime) is the top opener again.
-      // Churp's launch (2026-11-29) adds the post-launch role's five bullets.
-      general: { bullets: 46, top: 2, codes: 'frame-repeat,unquantified,verb-family-cap,verb-family-cap' },
+      // Churp's launch (2026-11-29) adds the post-launch role's bullets: five,
+      // then three the same day after a review found two repeating the PA entry.
+      general: { bullets: 44, top: 2, codes: 'frame-repeat,unquantified,verb-family-cap,verb-family-cap' },
     });
   });
 

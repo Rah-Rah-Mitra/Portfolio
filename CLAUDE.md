@@ -1067,7 +1067,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   update (§17: company grouping, A*STAR's dated heading, 0.5" top and bottom
   margins), again on 2026-11-08 for the next (§18: the Abbott contract and
   People's Association rewritten, the old ADAM claims retired, and a bold
-  "Expected Start Date: July 2027" closing the contact line, whose portfolio and
+  "Expected Start Date: Jul 2027" (July until 2026-11-29) closing the contact line, whose portfolio and
   GitHub links now print as "Portfolio" and "GitHub"; profile.json
   `availability`, printed by both builders, harvard on its own line), and again
   that evening for the CV of 8 Nov 18:31 and the length tiers (§19: the CV's
@@ -1075,8 +1075,12 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   print `standard` at 9pt, `amazon-vision.isp` retired), and on 2026-11-29 for
   Churp's launch (§22: People's Association ends Nov 2026 and is a 9-person team,
   never 11; the 150 waitlist sign-ups gave way to 80 households competing for 44
-  plots; the post-launch role `churp-founding` prints on general above PA,
-  `full` tier only). The Abbott role stays
+  plots; the post-launch role `churp-founding` prints three of its five
+  bullets on general above PA, `full` tier only; both roles titled "(Sparks
+  Citizen Developer)", organizations "(Pro Bono)"; then an outside review's
+  smaller fixes: general's summary rewritten, civic's Abbott bullets made
+  concrete, Volt Pulse "(Top 8 of 50+ teams)", the start date "Jul 2027"). The
+  Abbott role stays
   "Global Operational AI Systems & Data Engineer (Part-Time)" at Rahul's request,
   whatever the VMock CV prints.
   `generated/` keeps the current + previous edition; older sets live in
@@ -1146,7 +1150,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   `organization` minus trailing parentheticals ("Abbott Laboratories
   (Contract)" = "Abbott Laboratories (Converted to Contract)"), or an entry's own
   `company` where its organization line does not carry it ("Churp (Pro
-  bono)", from PA's Sparks programme, names People's Association, 2026-11-29);
+  Bono)", from PA's Sparks programme, names People's Association, 2026-11-29);
   projects are
   never grouped. `company`/`group_by_company` in build_resumes.py and
   `company`/`groupByCompany` in resumeAssemble.mjs are the same rule twice.

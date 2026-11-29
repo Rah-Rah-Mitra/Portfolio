@@ -182,8 +182,14 @@ describe('api/mcp', () => {
     // the Nov 2026 master CV, which drops the JC CCA; the site keeps the record.
     // nus.coursework-full joined it when the PA title line cost the OR résumé its
     // last line and the trim ladder's first rung took it.
+    // Four joined on 2026-11-29 after an outside review: ai-systems and
+    // supply-chain read like a job description on the civic résumé, which now
+    // prints ADAM, the APC rebuild and its verification; churp-founding.audit and
+    // .coordination repeated the PA entry, so the master CV prints three of the
+    // Churp role's five.
     expect(bullets.filter((bullet) => bullet.usedBy.length === 0).map((bullet) => bullet.ref).sort())
-      .toEqual(['abbott-contract.datalayer', 'abbott-contract.hardening', 'asrjc.award', 'navy.data', 'nus.coursework-full', 'steminc.combined']);
+      .toEqual(['abbott-contract.ai-systems', 'abbott-contract.datalayer', 'abbott-contract.hardening', 'abbott-contract.supply-chain',
+        'asrjc.award', 'churp-founding.audit', 'churp-founding.coordination', 'navy.data', 'nus.coursework-full', 'steminc.combined']);
     for (const line of menu.skillLines) expect(Array.isArray(line.usedBy), line.id).toBe(true);
     expect(menu.skillLines.find((line) => line.id === 'se-skills')?.usedBy).toContain('software-engineer');
     expect(menu.skillLines.some((line) => line.usedBy.length === 0)).toBe(true);

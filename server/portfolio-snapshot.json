@@ -14,8 +14,8 @@
   "profile": {
     "tagline": "Systems Architect & AI Engineer · ISE × CS × Mathematics",
     "bio": "NUS Industrial and Systems Engineering (Second Major in Computer Science, Minor in Mathematics). I build intelligent systems at the intersection of agentic AI, operations research, 3D perception, and open-source engineering, from a fine-tuned 109M-parameter transformer to async Python libraries with global PyPI adoption.",
-    "summary": "Data and AI engineer building optimisation, LLM, and data systems for manufacturing, with experience at Abbott, an STMicroelectronics warehouse AI capstone, Amazon Robotics computer vision research, and Churp, a civic platform built with People's Association and PA ICT (GovTech). Final-year NUS Industrial and Systems Engineering and Computer Science student.",
-    "availability": "Expected Start Date: July 2027",
+    "summary": "Data and AI engineer building optimisation and AI systems that run in real operations, from an offline LLM assistant for 6 spray dryers across 4 Abbott sites to Churp, the Singpass-integrated balloting platform behind Tengah's first allotment gardens. Final-year NUS Industrial and Systems Engineering and Computer Science student, top of class in CS4277 3D Computer Vision.",
+    "availability": "Expected Start Date: Jul 2027",
     "skills": [
       "Python (asyncio, FastAPI, Flask)",
       "Deep Learning & Transformers (BERT, GPT-4, RAG)",
@@ -236,18 +236,18 @@
       ],
       "kind": "professional",
       "role": "Founding Software Engineer (Sparks Citizen Developer)",
-      "organization": "Churp (Pro bono)",
+      "organization": "Churp (Pro Bono)",
       "location": "Singapore",
       "scope": "Owns the live Churp platform after launch and is the first point of contact for residents, garden operators, and PA staff.",
       "responsibilities": [
-        "Serve as first point of contact for garden operators, PA staff, and 358+ users who joined within a day of Churp's 29 Nov 2026 launch, handling questions and concerns through community centres and the Residents' Network.",
-        "Turn user feedback into prioritised fixes and features, shipped to production through the existing gated CI/CD with auto-rollback.",
-        "Triage issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one.",
-        "Explain allocation outcomes to residents and PA staff using the platform's 4-control-point audit trail, so contested results get an evidence-based answer rather than an opinion.",
+        "Fielded questions from residents, garden operators, and PA staff through community centres and the Residents' Network as first point of contact for Churp, a garden-plot balloting platform that drew 350+ users within a day of launch.",
+        "Turned user feedback into prioritised fixes, shipped to production through the platform's existing CI/CD.",
+        "Triaged issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one.",
+        "Explained allocation outcomes to residents and PA staff from the platform's 4-control-point audit trail, giving contested results an evidence-based answer.",
         "Coordinate incidents and releases with People's Association, Tengah community partners, and PA ICT, and prepare for onboarding further sites for national rollout."
       ],
       "outcomes": [
-        "358+ users signed up within a day of the 29 Nov 2026 soft public launch."
+        "350+ users signed up within a day of the 29 Nov 2026 soft public launch."
       ]
     },
     {
@@ -411,7 +411,7 @@
       ],
       "kind": "professional",
       "role": "Software Engineer (Sparks Citizen Developer)",
-      "organization": "People’s Association (Pro bono)",
+      "organization": "People’s Association (Pro Bono)",
       "location": "Singapore",
       "scope": "End-to-end civic platform delivery from build to launch: admin and public frontends, backend, GIS allocation, national digital identity, and AWS deployment.",
       "responsibilities": [
@@ -1003,7 +1003,7 @@
         "context": "Community garden-plot allocation needed a complete civic workflow rather than another isolated form.",
         "contribution": "Built the admin and public surfaces, backend, GIS allocation, Singpass/Myinfo identity flow, and the AWS deployment behind it. Singpass secures the sign-in; Myinfo is what keeps the ballot fair. Since launch, owns the live platform as the first point of contact for residents, garden operators, and PA staff.",
         "approach": "Full-stack delivery, GIS-based allocation, OIDC identity, and Terraform-provisioned AWS infrastructure (ECS Fargate, Multi-AZ RDS Postgres with PostGIS, ALB fronted by WAFv2, Route 53, ACM, KMS, and Secrets Manager), with stakeholder coordination, rollout planning, and post-launch user support feeding fixes back through CI/CD.",
-        "outcome": "Launched 29 Nov 2026 alongside Tengah's first allotment garden plots: within a day, 358+ users had signed up and 80 households had entered the first ballot cycle for 44 plots, with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award."
+        "outcome": "Launched 29 Nov 2026 alongside Tengah's first allotment garden plots: within a day, 350+ users had signed up and 80 households had entered the first ballot cycle for 44 plots, with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award."
       }
     },
     {

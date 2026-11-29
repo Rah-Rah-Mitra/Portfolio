@@ -889,3 +889,23 @@ All stay at 9pt. The two that were full paid with the trim ladder and the
 short-first fit: software-engineer dropped `pa.singpass` and took
 `abbott-intern.digital-twin`'s short; highlights dropped `pa.stack` and took
 ADAM's short; cyber-security took the shorts of ADAM and `sr-reproduction`.
+
+**The progression rule and one-line projects, same day.** Rahul asked for the
+progression within a company to be shown "as a simple drawn line connecting the 2
+bold titles", with nothing rearranged and no title changed. Both builders now
+draw a thin grey vertical rule in the empty column left of the bullet glyphs,
+from just under the first bold line down to the next: Churp to People's
+Association, and the Abbott contract to the internship. It is a left paragraph
+border on the bullets and the blank line between, so it costs no space, and
+`verify_resumes.py` checks it.
+
+At his request the one-pagers now print projects one line each, as the master
+CV does. Swarmline's two bullets became its combined sentence where both had
+been picked. The room went back to what the Churp role had cost:
+
+- software-engineer has `pa.singpass` and the digital twin's full wording back;
+- cyber-security has ADAM and super-resolution at full length;
+- Churp prints its 2-line wording on all but highlights.
+
+Highlights kept `pa.stack` off and the Churp line at one line. Putting stack
+back would have shortened both ADAM and STMicro.

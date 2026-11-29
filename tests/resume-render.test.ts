@@ -1,6 +1,7 @@
+import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
-  assemble, decodeSpec, encodeSpec, renderResumeMarkdown, renderResumePdf, specSchema,
+  assemble, decodeSpec, encodeSpec, renderResumeDocx, renderResumeMarkdown, renderResumePdf, specSchema,
 } from '../server/resumeRender.mjs';
 import { configBySlug, pools, profile, resumeBlocks, resumeConfigs } from '../server/resumeContent.mjs';
 import { GET, POST } from '../api/resume.mjs';
@@ -395,6 +396,44 @@ describe('the master CV shapes a spec can ask for', () => {
       ? { ...section, entries: [{ id: 'nus', gpa: false, bullets: ['majors'] }] } : section)) };
     expect((assemble(without, pools) as Rich[]).find((item) => item.entryId === 'nus')?.role)
       .toBe('Bachelor of Engineering, Industrial and Systems Engineering');
+  });
+
+  it('joins one company\'s neighbouring entries with the progression rule', async () => {
+    // Rahul, 2026-11-29: a thin vertical rule joins the bold lines of one
+    // company's entries, as LinkedIn draws a progression, with no title or order
+    // changed. It rides on the first entry's bullets and the blank line before
+    // the next entry; projects are never joined.
+    const items = assemble(general, pools) as Array<{ kind: string; ref?: string; entryId?: string; connect?: boolean; connectAbove?: boolean }>;
+    expect(items.filter((item) => item.connect).map((item) => item.ref)).toEqual([
+      'churp-founding.support', 'churp-founding.triage', 'churp-founding.feedback',
+      'abbott-contract.fault-detection', 'abbott-contract.setpoint', 'abbott-contract.validation', 'abbott-contract.platform',
+      'abbott-contract.guardrails', 'abbott-contract.relaxation', 'abbott-contract.harness',
+    ]);
+    expect(items.filter((item) => item.connectAbove).map((item) => item.entryId)).toEqual(['pa', 'abbott-intern']);
+    // The DOCX carries it as nus_style.py writes it: a left border on those ten
+    // bullets and the two blank lines, which Word joins into one rule per pair.
+    const zip = await renderResumeDocx(general, pools, profile) as Buffer;
+    const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+    let at = zip.readUInt32LE(end + 16);
+    let xml = '';
+    for (let entry = 0; entry < zip.readUInt16LE(end + 10); entry += 1) {
+      const nameLength = zip.readUInt16LE(at + 28);
+      if (zip.toString('utf8', at + 46, at + 46 + nameLength) === 'word/document.xml') {
+        const local = zip.readUInt32LE(at + 42);
+        const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+        const data = zip.subarray(start, start + zip.readUInt32LE(at + 20));
+        xml = (zip.readUInt16LE(at + 10) === 8 ? inflateRawSync(data) : data).toString('utf8');
+      }
+      at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+    }
+    const rules = xml.match(/<w:left\b[^>]*\/>/g) ?? [];
+    expect(rules).toHaveLength(12);
+    for (const rule of rules) {
+      expect(rule).toContain('w:val="single"');
+      expect(rule).toContain('w:sz="4"');
+      expect(rule).toContain('w:space="31"');
+      expect(rule).toContain('w:color="808080"');
+    }
   });
 
   it('keeps one company\'s entries together whatever their dates, by rule', () => {

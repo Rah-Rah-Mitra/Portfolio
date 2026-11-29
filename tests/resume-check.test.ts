@@ -585,12 +585,15 @@ describe('the real corpus', () => {
       // solution-architect R7 notes that the recognition line names none of the
       // brief's terms: advisory, the line is about the work rather than its tools.
       // 2026-11-29: every one-pager carries the Churp role, one bullet (two on
-      // civic). software-engineer and highlights paid for it with a PA bullet
-      // (singpass, stack), so their counts hold.
-      'software-engineer': { bullets: 19, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence' },
-      'solution-architect': { bullets: 18, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
+      // civic). Later that day its projects went one line each, as on the
+      // master CV: two Swarmline bullets became the combined one (one fewer on
+      // solution-architect and operations-research), and the combined
+      // sentence's "building" trips the build family cap on software-engineer
+      // and operations-research. software-engineer got pa.singpass back.
+      'software-engineer': { bullets: 19, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
+      'solution-architect': { bullets: 17, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
       'ai-engineer': { bullets: 17, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
-      'operations-research-engineer': { bullets: 17, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
+      'operations-research-engineer': { bullets: 16, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
       'cyber-security': { bullets: 18, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
       // 16 since 2026-11-29: the Abbott contract's two job-description bullets
       // (ai-systems, supply-chain) gave way to ADAM, the APC rebuild and its

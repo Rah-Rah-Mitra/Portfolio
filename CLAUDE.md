@@ -1155,6 +1155,17 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   projects are
   never grouped. `company`/`group_by_company` in build_resumes.py and
   `company`/`groupByCompany` in resumeAssemble.mjs are the same rule twice.
+  **The progression rule** (Rahul, 2026-11-29): one company's neighbouring
+  entries are joined by a thin vertical line from the first bold line down to
+  the next, as LinkedIn draws a progression, with no title or order changed and
+  no line added. It is a left paragraph border (w:sz 4, w:space 31, 808080) on
+  the first entry's bullets and on the blank line before the next, which takes
+  the bullets' indents so Word joins them into one rule; Word draws it 0.48pt
+  wide, 0.72pt right of the margin. nus only (`nus_style.py CONNECTOR_*`,
+  `resumeStyles.mjs connector`; harvard accepts the flags and draws nothing).
+  `connect`/`connectAbove` on assembled items carry it; `verify_resumes.py`
+  fails a DOCX whose same-company headings are not joined, or whose different
+  companies are.
 - One-page fit trim ladder (in order): drop coursework bullet → reduce
   3-bullet entries to 2 → drop least-relevant project → then typography, which
   is the style's own ladder: `nus` holds 0.5" margins and steps the body
@@ -1188,7 +1199,11 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   paragraph spacing). **It lays out exactly as Word does** (2026-11-13), and
   `npm run resume:word-parity` (Windows with Word only, not in `npm test`)
   proves it: the builder's DOCX for 19 specs opened in Word, per paragraph line
-  count and start page, 1,460 lines identical. What that took, each pinned in
+  count and start page, identical but for one known miss (since 2026-11-29: in
+  "general, deep detail on 3 pages" Word keeps the blank line before the Abbott
+  internship at the foot of page 1, where the builder opens page 2 with it; the
+  page counts agree, it fails with the progression rule off too, and only the
+  deep custom build lands a blank there). What that took, each pinned in
   `tests/resume-word-layout.test.ts`: widths measured unkerned (Word does not
   kern; pdfkit's kerned widths kept words Word wraps); a line break after a
   hyphen between letters or digits; a paragraph may split across pages (no
@@ -1274,7 +1289,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   reads best beside. `tierFallbacks` on every build lists fallbacks that leave a
   bullet over the asked budget (a full sentence already within 2 lines IS the
   standard, so nothing is duplicated); today exactly `swarmline.main`,
-  `swarmline.coordination` and `ntuc.main`, pinned in
+  `swarmline.coordination`, `swarmline.combined` (the one-pagers' one-line
+  projects, since 2026-11-29) and `ntuc.main`, pinned in
   `tests/resume-tier-content.test.ts`, which also guards every stored tier text
   (budget, and no claim its entry's full/deep texts do not make,
   `unattestedTokens`). `fitStrategy: "short-first"` (default for one page) swaps

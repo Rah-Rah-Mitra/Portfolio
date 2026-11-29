@@ -77,8 +77,8 @@ export const wrapRuns = (doc, runs, firstWidth, restWidth) => {
 };
 
 // A block is one Word paragraph: its wrapped lines plus its spacing rules.
-export const block = (lines, { size, spaceBefore = 0, spaceAfter = 0, keepWithNext = false, rule = false, indent = 0, hanging = 0, align = 'left', rightRun = null, heading = null, wrapped = false }) => ({
-  lines, size, spaceBefore, spaceAfter, keepWithNext, rule, indent, hanging, align, rightRun, heading, wrapped,
+export const block = (lines, { size, spaceBefore = 0, spaceAfter = 0, keepWithNext = false, rule = false, indent = 0, hanging = 0, align = 'left', rightRun = null, heading = null, wrapped = false, connector = false }) => ({
+  lines, size, spaceBefore, spaceAfter, keepWithNext, rule, indent, hanging, align, rightRun, heading, wrapped, connector,
 });
 
 const one = (doc, text, font, size, extra = {}) =>
@@ -403,6 +403,11 @@ const nus = {
   // a point below Word's). Word also runs a paragraph border 1.44pt past each
   // margin (x 34.56-560.86 on a 36-559.28 text column).
   ruleGap: 0,
+  // The progression rule between one company's entries (nus_style.py
+  // CONNECTOR_*): a left border at w:sz 4, w:space 31 on the bullets' indents,
+  // which Word draws as a 0.48pt band 0.72pt right of the margin, one per line
+  // box, in 50% grey (measured off Word's own PDF, 2026-11-29).
+  connector: { dx: 0.72, width: 0.48, color: '#808080', sz: 4, space: 31, docxColor: '808080' },
   drawRule(doc, x, y, width) {
     const overhang = 1.44;
     doc.rect(x - overhang, y, width + overhang * 2, 2.16).fillColor('#000000').fill();
@@ -423,8 +428,10 @@ const nus = {
     // docx_base.blank: at a page break Word leaves it at the foot of the page
     // and starts the next one on the heading. Kept-with-next, the builder carried
     // the blank line over and opened the page a line lower than Word.
-    const spacer = () => block([[]], { size: bodyPt });
     const { indent, hanging } = this.bulletIndents(doc, bodyPt);
+    // A spacer under the progression rule takes the bullets' indents, as
+    // nus_style.py's does, so Word joins it to the bullets above into one line.
+    const spacer = (connector = false) => block([[]], connector ? { size: bodyPt, indent, hanging, connector } : { size: bodyPt });
 
     blocks.push(block(one(doc, profile.name.toUpperCase(), this.bold, this.namePt), { size: this.namePt, align: 'right' }));
     const contactRuns = [];
@@ -467,7 +474,7 @@ const nus = {
         // An inline entry is printed inside its own bullet, so it has no line
         // and no blank line of its own: the master CV's projects run as a list.
         if (item.inline) continue;
-        if (!firstInSection) blocks.push(spacer());
+        if (!firstInSection) blocks.push(spacer(Boolean(item.connectAbove)));
         firstInSection = false;
         const line = (text, right) => headingBlock(doc, {
           text, font: this.bold, size: bodyPt, right: right || null, rightFont: this.bold, contentWidth,
@@ -479,7 +486,7 @@ const nus = {
       blocks.push(block(
         wrapRuns(doc, [{ text: this.bullet + bulletLine(item), font: this.regular, size: bodyPt }],
           contentWidth - indent, contentWidth - indent - hanging),
-        { size: bodyPt, indent, hanging },
+        { size: bodyPt, indent, hanging, connector: Boolean(item.connect) },
       ));
     }
     return blocks;
@@ -499,7 +506,16 @@ const nus = {
     const font = this.docxFont;
     const run = (text, extra = {}) => new TextRun({ text, size, font, ...extra });
     const plain = { spacing: { ...single, before: 0, after: 0 } };
-    const spacer = () => new Paragraph({ ...plain, children: [run(' ')] });
+    // 0.5417in text column, glyph hanging to its left by its own width. 0.628
+    // em is "• " under Arial metrics (bullet 350 + space 278 per 1000).
+    const hangingTwips = Math.round(0.628 * bodyPt * 20);
+    const { sz, space, docxColor } = this.connector;
+    const rule = { border: { left: { style: BorderStyle.SINGLE, size: sz, space, color: docxColor } } };
+    const spacer = (connector = false) => new Paragraph({
+      ...plain,
+      ...(connector ? { indent: { left: 780, hanging: hangingTwips }, ...rule } : {}),
+      children: [run(' ')],
+    });
     const children = [];
 
     children.push(new Paragraph({
@@ -519,9 +535,6 @@ const nus = {
     }
     children.push(new Paragraph({ ...plain, alignment: AlignmentType.RIGHT, children: contact }));
 
-    // 0.5417in text column, glyph hanging to its left by its own width. 0.628
-    // em is "• " under Arial metrics (bullet 350 + space 278 per 1000).
-    const hangingTwips = Math.round(0.628 * bodyPt * 20);
     let firstInSection = false;
     for (const item of items) {
       if (item.kind === 'section') {
@@ -541,7 +554,7 @@ const nus = {
       }
       if (item.kind === 'entry') {
         if (item.inline) continue;
-        if (!firstInSection) children.push(spacer());
+        if (!firstInSection) children.push(spacer(Boolean(item.connectAbove)));
         firstInSection = false;
         // A real <w:tab/> before the date, as nus_style.py writes it (this used
         // to be a literal tab character inside <w:t>), and the PDF's own split
@@ -560,6 +573,7 @@ const nus = {
       children.push(new Paragraph({
         ...plain,
         indent: { left: 780, hanging: hangingTwips },
+        ...(item.connect ? rule : {}),
         children: [run(this.bullet + bulletLine(item))],
       }));
     }

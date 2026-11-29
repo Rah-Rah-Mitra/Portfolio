@@ -98,6 +98,16 @@ def verify_grouping(config, docx):
             spots = [k for k, c in enumerate(printed) if c == name]
             check(spots == list(range(spots[0], spots[0] + len(spots))),
                   f"{slug}: {section['type']} splits {name}'s entries")
+        # The progression rule (2026-11-29): every paragraph between two of one
+        # company's headings carries the left border that draws it, and none
+        # between two different companies' headings does.
+        order = sorted(at, key=at.get)
+        for a, b in zip(order, order[1:]):
+            ruled = [bool(p._p.xpath("./w:pPr/w:pBdr/w:left")) for p in paragraphs[at[a] + 1:at[b]]]
+            if company(pool[a]) == company(pool[b]):
+                check(ruled and all(ruled), f"{slug}: no progression rule from {a} to {b}")
+            else:
+                check(not any(ruled), f"{slug}: a progression rule joins {a} and {b}")
 
 
 def verify_slug(slug, pages, edition, style):

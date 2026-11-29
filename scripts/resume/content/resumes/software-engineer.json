@@ -26,10 +26,7 @@
         {
           "id": "churp-founding",
           "bullets": [
-            {
-              "id": "support",
-              "tier": "short"
-            }
+            "support"
           ]
         },
         {
@@ -55,10 +52,7 @@
         {
           "id": "abbott-intern",
           "bullets": [
-            {
-              "id": "digital-twin",
-              "tier": "short"
-            },
+            "digital-twin",
             "apc"
           ]
         },
@@ -69,7 +63,8 @@
               "id": "churp",
               "tier": "short"
             },
-            "stack"
+            "stack",
+            "singpass"
           ]
         }
       ]
@@ -96,12 +91,12 @@
     {
       "type": "projects",
       "title": "PROJECTS",
+      "render": "cv-inline",
       "entries": [
         {
           "id": "swarmline",
           "bullets": [
-            "coordination",
-            "main"
+            "combined"
           ]
         },
         {

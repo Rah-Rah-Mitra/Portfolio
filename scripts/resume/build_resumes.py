@@ -191,6 +191,11 @@ def build_resume(config, pools, profile, edition, style):
             chosen.sort(key=lambda c: entry_order(c["entry"]), reverse=True)
             chosen = group_by_company(chosen)
         inline = section.get("render") == "cv-inline"
+        # One company's neighbouring entries are joined by the style's
+        # progression rule. Projects are never grouped, so never joined.
+        keys = [company(c["entry"]) if section["type"] != "projects" else None for c in chosen]
+        linked = [i + 1 < len(chosen) and keys[i] is not None and keys[i] == keys[i + 1]
+                  for i in range(len(chosen))]
 
         for position, c in enumerate(chosen):
             e = c["entry"]
@@ -204,10 +209,11 @@ def build_resume(config, pools, profile, edition, style):
                 style.add_bullet(doc, f"{inline_label(e, c['role'])}: {text}", body_pt=body_pt)
                 continue
             style.add_entry(doc, width, section["type"], e, c["role"],
-                            first=(position == 0), body_pt=body_pt)
+                            first=(position == 0), body_pt=body_pt,
+                            connect_above=position > 0 and linked[position - 1])
             for b_id, b_tier in c["bullets"]:
                 style.add_bullet(doc, bullet_text(bullets[b_id], slug, b_tier or c["variant"] or detail),
-                                 body_pt=body_pt)
+                                 body_pt=body_pt, connect=linked[position])
 
     props = doc.core_properties
     props.author = profile["name"].title()

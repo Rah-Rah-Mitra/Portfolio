@@ -96,3 +96,29 @@ def bottom_border(p, val, size, color="000000", space=0):
     bottom.set(qn("w:color"), color)
     pbdr.append(bottom)
     ppr.append(pbdr)
+
+
+# w:pPr children that must follow w:pBdr (ECMA-376 CT_PPrBase order).
+_AFTER_PBDR = ("w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap",
+               "w:overflowPunct", "w:topLinePunct", "w:autoSpaceDE", "w:autoSpaceDN",
+               "w:bidi", "w:adjustRightInd", "w:snapToGrid", "w:spacing", "w:ind",
+               "w:contextualSpacing", "w:mirrorIndents", "w:suppressOverlap", "w:jc",
+               "w:textDirection", "w:textAlignment", "w:textboxTightWrap",
+               "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr", "w:pPrChange")
+
+
+def left_border(p, size, color, space):
+    """A vertical rule left of a paragraph (w:pBdr/w:left), drawn `space` points
+    left of its text indent. Word joins the borders of consecutive paragraphs
+    whose borders and indents are identical into one unbroken line, and a left
+    border never moves the text, so it costs no space."""
+    ppr = p._p.get_or_add_pPr()
+    pbdr = OxmlElement("w:pBdr")
+    left = OxmlElement("w:left")
+    left.set(qn("w:val"), "single")
+    left.set(qn("w:sz"), str(size))
+    left.set(qn("w:space"), str(space))
+    left.set(qn("w:color"), color)
+    pbdr.append(left)
+    ppr.insert_element_before(pbdr, *_AFTER_PBDR)
+

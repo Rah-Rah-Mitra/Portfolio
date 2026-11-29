@@ -171,13 +171,20 @@ describe('the shipped documents are a function of the content pool', () => {
       // abbott-contract.fault-detection (cyber-security, highlights) and
       // amazon-vision.sr-reproduction (cyber-security), all at 9pt. general did
       // not move. Every DOCX holds each selected sentence verbatim (169 checked).
-      'software-engineer': 'aa35c58c4c6d9300',
-      'solution-architect': '1d5a3afd4f22bdcb',
+      // Five moved again the same day, rebuilt in place through Word, when the
+      // one-pagers' projects went one line each (Swarmline's two bullets became
+      // its combined sentence) and the room went back to what the Churp role had
+      // cost: software-engineer's pa.singpass and digital-twin, cyber-security's
+      // ADAM and sr-reproduction and highlights' ADAM at full length, Churp's
+      // standard wording wherever it fits. ai-engineer and civic kept their
+      // words; the progression rule all eight now draw is not words.
+      'software-engineer': 'f9fb207b4f5f9314',
+      'solution-architect': '097586d0fb5236f9',
       'ai-engineer': '187df298b565dd68',
-      'operations-research-engineer': '065194856e311005',
-      'cyber-security': 'f4c97e817b479c20',
+      'operations-research-engineer': '4ea746d2d4191026',
+      'cyber-security': '693a79cbc9b04ba4',
       'civic-tech-solution-architect': '4f444d7dd898f649',
-      highlights: 'fcff0b448fe7a18f',
+      highlights: '126fc9959134d313',
       general: '2348b0a1adf07995',
     });
   });

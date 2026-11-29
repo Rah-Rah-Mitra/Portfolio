@@ -1,8 +1,10 @@
 import { inflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
-  assemble, decodeSpec, encodeSpec, renderResumeDocx, renderResumeMarkdown, renderResumePdf, specSchema,
+  assemble, decodeSpec, encodeSpec, layoutResume, measureBulletLines, renderResumeDocx, renderResumeMarkdown, renderResumePdf,
+  specSchema,
 } from '../server/resumeRender.mjs';
+import { measureLines } from '../scripts/resume/measure_lines.mjs';
 import { configBySlug, pools, profile, resumeBlocks, resumeConfigs } from '../server/resumeContent.mjs';
 import { GET, POST } from '../api/resume.mjs';
 
@@ -398,20 +400,28 @@ describe('the master CV shapes a spec can ask for', () => {
       .toBe('Bachelor of Engineering, Industrial and Systems Engineering');
   });
 
-  it('joins one company\'s neighbouring entries with the progression rule', async () => {
-    // Rahul, 2026-11-29: a thin vertical rule joins the bold lines of one
-    // company's entries, as LinkedIn draws a progression, with no title or order
-    // changed. It rides on the first entry's bullets and the blank line before
-    // the next entry; projects are never joined.
-    const items = assemble(general, pools) as Array<{ kind: string; ref?: string; entryId?: string; connect?: boolean; connectAbove?: boolean }>;
+  it('joins one company\'s neighbouring entries with the progression timeline', async () => {
+    // Rahul, 2026-11-29 (design E2 of six drawn through Word): a node beside each
+    // title of one company's neighbouring entries, open while the entry runs and
+    // filled once it has ended, joined by a rail in the left margin, as LinkedIn
+    // draws a progression. No title, order or line changes; projects are never
+    // joined.
+    const items = assemble(general, pools) as Array<{
+      kind: string; ref?: string; entryId?: string; connect?: boolean; connectAbove?: boolean; connectBelow?: boolean; node?: string;
+    }>;
     expect(items.filter((item) => item.connect).map((item) => item.ref)).toEqual([
       'churp-founding.support', 'churp-founding.triage', 'churp-founding.feedback',
       'abbott-contract.fault-detection', 'abbott-contract.setpoint', 'abbott-contract.validation', 'abbott-contract.platform',
       'abbott-contract.guardrails', 'abbott-contract.relaxation', 'abbott-contract.harness',
     ]);
     expect(items.filter((item) => item.connectAbove).map((item) => item.entryId)).toEqual(['pa', 'abbott-intern']);
-    // The DOCX carries it as nus_style.py writes it: a left border on those ten
-    // bullets and the two blank lines, which Word joins into one rule per pair.
+    expect(items.filter((item) => item.connectBelow).map((item) => item.entryId)).toEqual(['churp-founding', 'abbott-contract']);
+    expect(Object.fromEntries(items.filter((item) => item.node).map((item) => [item.entryId, item.node]))).toEqual({
+      'churp-founding': 'open', pa: 'filled', 'abbott-contract': 'open', 'abbott-intern': 'filled',
+    });
+    // The DOCX draws it as nus_style.py does: shapes anchored to the paragraphs
+    // they pass, a node at each of the four titles and a stretch of rail at those
+    // titles, the ten bullets and the two blank lines between them; no border.
     const zip = await renderResumeDocx(general, pools, profile) as Buffer;
     const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
     let at = zip.readUInt32LE(end + 16);
@@ -426,13 +436,49 @@ describe('the master CV shapes a spec can ask for', () => {
       }
       at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
     }
-    const rules = xml.match(/<w:left\b[^>]*\/>/g) ?? [];
-    expect(rules).toHaveLength(12);
-    for (const rule of rules) {
-      expect(rule).toContain('w:val="single"');
-      expect(rule).toContain('w:sz="4"');
-      expect(rule).toContain('w:space="31"');
-      expect(rule).toContain('w:color="808080"');
+    const names = [...xml.matchAll(/<wp:docPr id="\d+" name="([^"]+)"\/>/g)].map((match) => match[1]);
+    expect(names.filter((name) => name === 'progression rail')).toHaveLength(16);
+    expect(names.filter((name) => name.startsWith('progression node'))).toEqual([
+      'progression node open', 'progression node filled', 'progression node open', 'progression node filled',
+    ]);
+    expect(xml).not.toContain('<w:left');
+    // Each shape's run comes before its paragraph's text: Word anchors a shape at
+    // the line its run is on, and one after the text of a paragraph split over a
+    // page break was drawn on the next page.
+    const paragraphs = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) ?? [];
+    const drawn = paragraphs.filter((paragraph) => paragraph.includes('<w:drawing>'));
+    expect(drawn).toHaveLength(16);
+    for (const paragraph of drawn) {
+      expect(paragraph.lastIndexOf('<w:drawing>')).toBeLessThan(paragraph.search(/<w:t[ >]/));
+    }
+  });
+
+  it("counts nus_style.py's lines as the builder breaks them (measure_lines.mjs)", () => {
+    // The canonical builder sizes each stretch of the timeline's rail from these
+    // counts, so they must be the custom builder's own, bullets and headings.
+    const texts = (assemble(general, pools) as Array<{ kind: string; connect?: boolean; text?: string }>)
+      .filter((item) => item.kind === 'bullet' && item.connect).map((item) => item.text as string);
+    expect(measureLines({ bodyPt: 8.5, marginIn: 0.5, items: texts.map((text) => ({ kind: 'bullet', text })) }))
+      .toEqual(measureBulletLines(texts, { bodyPt: 8.5, marginIn: 0.5 }));
+    const heading = { kind: 'heading', text: 'Global Operational AI Systems & Data Engineer (Part-Time), Abbott Laboratories (Contract)', right: 'Jun 2026 – Present' };
+    // One line at the 9pt every build prints it at; wrapped at the 10.5pt the
+    // parity matrix forces (headingLayout keeps the date on line 1).
+    expect(measureLines({ bodyPt: 9, marginIn: 0.5, items: [heading] })).toEqual([1]);
+    expect(measureLines({ bodyPt: 10.5, marginIn: 0.5, items: [heading] })).toEqual([2]);
+  });
+
+  it('never splits a paragraph the timeline passes over a page in a canonical résumé', () => {
+    // nus_style.py cannot paginate, so each stretch of rail it writes is as tall
+    // as its whole paragraph: one Word split over a page would run past the
+    // page foot. The builder's pagination is Word's (word_parity.mjs), so this
+    // holds the eight as they ship to what that stretch assumes. The custom
+    // builder handles a split itself (resumeStyles.mjs docxChildren `pieces`).
+    for (const config of configs) {
+      const { paragraphs } = layoutResume({ ...config, autoFit: false }, pools, profile) as {
+        paragraphs: Array<{ split?: boolean; timeline?: boolean; text: string }>;
+      };
+      const split = paragraphs.filter((paragraph) => paragraph.timeline && paragraph.split);
+      expect(split.map((paragraph) => `${config.slug}: ${paragraph.text.slice(0, 40)}`)).toEqual([]);
     }
   });
 

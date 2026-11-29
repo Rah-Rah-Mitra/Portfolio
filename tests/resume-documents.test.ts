@@ -177,7 +177,7 @@ describe('the shipped documents are a function of the content pool', () => {
       // cost: software-engineer's pa.singpass and digital-twin, cyber-security's
       // ADAM and sr-reproduction and highlights' ADAM at full length, Churp's
       // standard wording wherever it fits. ai-engineer and civic kept their
-      // words; the progression rule all eight now draw is not words.
+      // words; the progression timeline all eight now draw is not words.
       'software-engineer': 'f9fb207b4f5f9314',
       'solution-architect': '097586d0fb5236f9',
       'ai-engineer': '187df298b565dd68',

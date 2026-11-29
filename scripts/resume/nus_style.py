@@ -21,11 +21,15 @@ Two more deliberate departures from the source document:
     flattened the skills-line label, which is why that one is NOT bold here
     either: it is the one place the source is unambiguous about its own intent.
 """
+import json
+import subprocess
+from pathlib import Path
+
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Inches, Mm, Pt
 
-from docx_base import add_hyperlink, blank, bottom_border, content_width, left_border, para, right_tab
+from docx_base import add_hyperlink, anchored_shape, blank, bottom_border, content_width, para, right_tab
 
 STYLE = "nus"
 FONT = "Arial"
@@ -48,16 +52,27 @@ SEP = " | "  # NBSPs so the contact line never breaks at a separator
 BULLET_LEFT_IN = 780 / 1440  # w:ind w:left="780": the text column for bullets
 
 # Width of "• " in ems under Arial/Helvetica metrics (bullet 350 + space 278).
-# The progression line (2026-11-29, Rahul): when one company's entries sit
-# together (build_resumes.py:group_by_company), a thin vertical rule joins the
-# first entry's bold line to the next one's, as LinkedIn draws a progression.
-# It is a left border on the bullets between the two lines and on the blank line
-# before the second, all carrying the bullets' indents so Word draws one
-# unbroken rule in the empty column left of the bullet glyphs. No text moves and
-# no line is added. server/resumeStyles.mjs draws the same rule in the PDF.
-CONNECTOR_SZ = 4          # w:sz in eighths of a point: a 0.5pt rule
-CONNECTOR_COLOR = "808080"
-CONNECTOR_SPACE = 31      # pt left of the text indent; 31 is Word's maximum
+# The progression timeline (Rahul, 2026-11-29; design E2 of six drawn through
+# Word): when one company's entries sit together (build_resumes.py:
+# group_by_company), each one's title gets a node in the left margin -- a ring
+# while the entry runs, a dot once it has ended -- and a rail joins them, as
+# LinkedIn draws a progression. They are shapes anchored to the paragraphs they
+# pass (docx_base.anchored_shape), each with its own stretch of rail, so no text
+# moves, no line is added, nothing reads them as text, and Word carries each
+# stretch with its paragraph over a page break. A border could not do it: Word
+# draws a left border at most 31pt left of the text, and the bullets' text
+# starts 33pt in. server/resumeStyles.mjs `timeline` holds the same numbers.
+TIMELINE_X = -6.5           # pt: centre of nodes and rail, left of the text column
+TIMELINE_COLOR = "808080"
+RAIL_W = 0.5                # pt
+RAIL_OVERLAP = 0.25         # pt each stretch runs into the next, so no seam shows
+NODE_D = 3.2                # pt: a filled node, for an entry that has ended
+OPEN_NODE_D = 3.6           # pt: an open node, for one still running, stroked
+OPEN_NODE_STROKE = 0.7      # pt
+NODE_Y_EM = 0.938 - 0.359   # a title's capitals' middle below its line top: Arial's
+                            # (ascender + lineGap)/upem less half its cap height
+LINE_EM = 1.15              # Word's single line for Arial, exactly
+RAIL_Z, NODE_Z = 251658240, 251700000  # relativeHeight: every rail below every node
 
 # Used as the hanging indent so wrapped lines land under the first line's text
 # rather than under the bullet -- the source document gets this from a numbering
@@ -148,17 +163,67 @@ def _entry_line(doc, width, text, right, space_after=0):
     return p
 
 
-def _connect(p, body_pt):
-    """Give a paragraph the bullets' indents and the progression rule."""
-    pf = p.paragraph_format
-    pf.left_indent = Inches(BULLET_LEFT_IN)
-    pf.first_line_indent = -Pt(BULLET_EM * body_pt)
-    left_border(p, CONNECTOR_SZ, CONNECTOR_COLOR, CONNECTOR_SPACE)
-    return p
+def _mark(doc, p, kind, **info):
+    """Note a paragraph the progression timeline passes; finish() draws it."""
+    if not hasattr(doc, "_timeline"):
+        doc._timeline = []
+    doc._timeline.append({"p": p, "kind": kind, **info})
+
+
+def _measure_lines(marks, body_pt, margin_in):
+    """Each marked heading's and bullet's line count, as Word will break it."""
+    script = Path(__file__).with_name("measure_lines.mjs")
+    items = [{"kind": m["kind"], "text": m["text"], "right": m.get("right")} for m in marks]
+    payload = json.dumps({"bodyPt": body_pt, "marginIn": margin_in, "items": items})
+    try:
+        out = subprocess.run(["node", str(script)], input=payload, capture_output=True,
+                             text=True, encoding="utf-8", check=True)
+    except FileNotFoundError:
+        raise SystemExit("nus_style: the progression timeline counts its lines with Node "
+                         "(scripts/resume/measure_lines.mjs); install Node and run npm ci")
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(f"nus_style: measure_lines.mjs failed:\n{error.stderr}")
+    counts = json.loads(out.stdout)
+    if len(counts) != len(items):
+        raise SystemExit(f"nus_style: asked for {len(items)} line counts, got {len(counts)}")
+    return counts
+
+
+def finish(doc, body_pt=BODY_PT, margin_in=None):
+    """Draw the progression timeline add_entry and add_bullet marked: a node at
+    each joined title and, beside every paragraph between two of them, a stretch
+    of rail as tall as its lines (a title's from or to its node). The builder
+    calls this once the document is complete."""
+    marks = getattr(doc, "_timeline", [])
+    if not marks:
+        return
+    counts = iter(_measure_lines([m for m in marks if m["kind"] != "blank"], body_pt, margin_in))
+    advance = body_pt * LINE_EM
+    node_y = body_pt * NODE_Y_EM
+    shape_id = 1000
+    for m in marks:
+        lines = 1 if m["kind"] == "blank" else next(counts)
+        node = m.get("node")
+        top = node_y if node and not m["above"] else 0
+        bottom = node_y if node and not m["below"] else lines * advance
+        joins = not node or m["below"]
+        if bottom > top:
+            shape_id += 1
+            anchored_shape(m["p"], shape_id, "progression rail", "rect", TIMELINE_X - RAIL_W / 2, top,
+                           RAIL_W, bottom - top + (RAIL_OVERLAP if joins else 0), TIMELINE_COLOR,
+                           z=RAIL_Z + shape_id)
+        if node:
+            shape_id += 1
+            d = OPEN_NODE_D if node == "open" else NODE_D
+            paint = ({"fill": "FFFFFF", "line": TIMELINE_COLOR, "line_w": OPEN_NODE_STROKE}
+                     if node == "open" else {"fill": TIMELINE_COLOR})
+            anchored_shape(m["p"], shape_id, f"progression node {node}", "ellipse",
+                           TIMELINE_X - d / 2, node_y - d / 2, d, d, z=NODE_Z + shape_id, **paint)
+    doc._timeline = []
 
 
 def add_entry(doc, width, section_type, entry, role, first=False, body_pt=BODY_PT,
-              connect_above=False):
+              connect_above=False, connect_below=False, node=None):
     """One bold line per entry, right-flush dates, with the name order set by
     the section:
 
@@ -171,34 +236,42 @@ def add_entry(doc, width, section_type, entry, role, first=False, body_pt=BODY_P
     leads with the organisation ("Republic of Singapore Navy, Naval Chef &
     Base Support Assistant"). server/resumeStyles.mjs:nusEntryHead agrees.
 
-    `connect_above`: the entry before belongs to the same company, so the blank
-    line between them carries the progression rule down to this one.
+    The progression timeline: `node` ("open" for an entry still running,
+    "filled" for one that ended) marks an entry that another of its company
+    sits beside; `connect_above` runs the rail up through the blank line to the
+    entry before, `connect_below` down towards the next.
     """
     if not first:
         spacer = blank(doc, body_pt)
         if connect_above:
-            _connect(spacer, body_pt)
+            _mark(doc, spacer, "blank")
     org = entry["organization"]
     date = entry["dateLabel"]
-    if section_type == "education":
-        p = _entry_line(doc, width, org, date)
-        return _entry_line(doc, width, role, None) if role else p
-    if not role:
-        return _entry_line(doc, width, org, date)
-    head = f"{org}, {role}" if section_type == "national-service" else f"{role}, {org}"
-    return _entry_line(doc, width, head, date)
+    if section_type == "education" or not role:
+        head = org
+    else:
+        head = f"{org}, {role}" if section_type == "national-service" else f"{role}, {org}"
+    p = _entry_line(doc, width, head, date)
+    if node:
+        _mark(doc, p, "heading", text=head, right=date or None, node=node,
+              above=connect_above, below=connect_below)
+    if section_type == "education" and role:
+        p = _entry_line(doc, width, role, None)
+        if connect_below:
+            _mark(doc, p, "heading", text=role, right=None)
+    return p
 
 
 def add_bullet(doc, text, body_pt=BODY_PT, connect=False):
-    """`connect`: the next entry belongs to the same company, so this bullet
-    carries the progression rule (see CONNECTOR_*)."""
+    """`connect`: the next entry belongs to the same company, so the
+    progression timeline's rail runs beside this bullet (see TIMELINE_*)."""
     p = para(doc)
     pf = p.paragraph_format
     pf.left_indent = Inches(BULLET_LEFT_IN)
     pf.first_line_indent = -Pt(BULLET_EM * body_pt)
     p.add_run(BULLET + text)
     if connect:
-        left_border(p, CONNECTOR_SZ, CONNECTOR_COLOR, CONNECTOR_SPACE)
+        _mark(doc, p, "bullet", text=text)
     return p
 
 

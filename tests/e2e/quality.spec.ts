@@ -41,9 +41,10 @@ test.describe('field workbench — desktop', () => {
     await rail.getByRole('button', { name: 'Open Experience' }).click();
     const experience = page.getByRole('dialog', { name: 'Experience' });
     await expect(experience).toBeVisible();
-    // Eleven: NTUC Health joined the record in Oct 2026 (it is on every résumé),
-    // and the incoming A*STAR ARTC research attachment with the Nov 2026 master CV.
-    await expect(experience.locator('[id^="experience-"]')).toHaveCount(11);
+    // Twelve: NTUC Health joined the record in Oct 2026 (it is on every résumé),
+    // the incoming A*STAR ARTC research attachment with the Nov 2026 master CV,
+    // and the post-launch Churp role with its 29 Nov 2026 launch.
+    await expect(experience.locator('[id^="experience-"]')).toHaveCount(12);
     await expect(experience.getByRole('heading', { name: /STMicroelectronics/ })).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -208,7 +209,7 @@ test.describe('field workbench — desktop', () => {
     const page = await context.newPage();
     await page.goto('/');
     await expect(page.locator('.wb-root').getByRole('heading', { level: 1, name: 'Rahul Mitra' })).toBeVisible();
-    expect(await page.locator('[id^="experience-"]').count()).toBe(11);
+    expect(await page.locator('[id^="experience-"]').count()).toBe(12);
     expect(await page.locator('#all-work [id^="project-"]').count()).toBe(29);
     await context.close();
   });

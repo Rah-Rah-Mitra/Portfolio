@@ -14,8 +14,9 @@ describe('deterministic semantic prerender', () => {
     // filtered out of experienceNotes), the two Abbott roles were one merged
     // record where the résumés carry two, and NTUC Health, on every résumé, had
     // no record until Oct 2026. Eleven since the Nov 2026 master CV added the
-    // incoming A*STAR ARTC research attachment.
-    expect(experienceRecords).toHaveLength(11);
+    // incoming A*STAR ARTC research attachment, twelve since Churp's 29 Nov 2026
+    // launch gave its post-launch role a record of its own.
+    expect(experienceRecords).toHaveLength(12);
     experienceRecords.forEach((record) => expect(markup).toContain(`experience-${record.id}`));
     expect(allProjects).toHaveLength(29);
     allProjects.forEach((project) => expect(markup).toContain(`project-${project.id}`));

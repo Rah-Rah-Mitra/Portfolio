@@ -179,7 +179,7 @@ describe('résumé renderer', () => {
     expect(deep).toContain('Coordinated weekly senior-engagement activities');
   });
 
-  it('holds deep detail on the master CV in two pages in both styles', async () => {
+  it('reports deep detail on the master CV running past two pages in both styles', async () => {
     // Deep detail fitted both styles in 2026-11 (the A-Level entry dropped, the
     // skills lines narrowed to the master CV's nine, 0.5in margins). Edition
     // 2026-12 took Rahul's own Oct 2026 master CV wording, five Amazon bullets
@@ -187,16 +187,19 @@ describe('résumé renderer', () => {
     // nus's 8.5pt floor, so deep detail ran to a third page in nus. The Nov 2026
     // master CV fitted it again; the 8 Nov one's seven Abbott bullets ran it to
     // a third page; the CV of 8 Nov 18:31 shortened nearly every bullet to two
-    // lines and dropped the Theory line, so it fits in both again. The nus
-    // overflow report is still pinned by the oversized spec above; this one
-    // keeps both styles honest at the bottom of their ladders.
+    // lines and dropped the Theory line, so it fits in both again. Churp's
+    // post-launch role (2026-11-29, five bullets; the default general CV still
+    // fits at 8.5pt) runs deep detail to a third page in both styles again. The
+    // nus overflow report is still pinned by the oversized spec above; this one
+    // keeps both styles honest at the bottom of their ladders, and flips back
+    // the day deep detail fits again.
     const general = configBySlug('general') as Spec;
     const harvard = await renderResumePdf({ ...general, detail: 'deep', style: 'harvard' }, pools, profile) as { fit: Fit; pages: number };
-    expect(harvard.fit.fitted).toBe(true);
-    expect(harvard.pages).toBe(2);
+    expect(harvard.fit.fitted).toBe(false);
+    expect(harvard.pages).toBe(3);
     const nus = await renderResumePdf({ ...general, detail: 'deep', style: 'nus' }, pools, profile) as { fit: Fit; pages: number };
-    expect(nus.fit.fitted).toBe(true);
-    expect(nus.pages).toBe(2);
+    expect(nus.fit.fitted).toBe(false);
+    expect(nus.pages).toBe(3);
   });
 
   it('refuses a project Rahul has blocked, even when a spec names it directly', async () => {
@@ -395,19 +398,25 @@ describe('the master CV shapes a spec can ask for', () => {
   it('keeps one company\'s entries together whatever their dates, by rule', () => {
     const order = (spec: Spec) => (assemble(spec, pools) as Rich[])
       .filter((item) => item.kind === 'entry' && item.sectionType === 'experience').map((item) => item.entryId);
-    // People's Association ended (Sep 2026) after the internship (Jun 2026), so
-    // the date sort alone would print it between the two Abbott roles. The
-    // group takes the place of its first entry, the running contract.
-    expect(order(general)).toEqual(['stmicro-or', 'abbott-contract', 'abbott-intern', 'pa']);
+    // The date sort alone prints the running roles first (Churp, STMicro, the
+    // Abbott contract), then People's Association (ended Nov 2026) above the
+    // internship (Jun 2026). Each group takes the place of its first entry: the
+    // PA build phase moves up under the Churp role, whose `company` names PA,
+    // and the internship under the contract it became.
+    expect(order(general)).toEqual(['churp-founding', 'pa', 'stmicro-or', 'abbott-contract', 'abbott-intern']);
     const reversed = { ...general, sections: general.sections.map((section) => (section.type === 'experience'
       ? { ...section, entries: [...(section.entries ?? [])].reverse() } : section)) };
     expect(order(reversed)).toEqual(order(general));
     // Every canonical résumé, every dated section: no company is split.
-    const company = (organization: string) => organization.replace(/(\s*\([^()]*\))+\s*$/, '').trim().toLowerCase();
+    const company = (item: Rich) => {
+      const entry = (pools as unknown as Record<string, { entries: { id: string; organization: string; company?: string }[] }>)[item.sectionType ?? '']
+        .entries.find((candidate) => candidate.id === item.entryId);
+      return (entry?.company ?? entry?.organization ?? '').replace(/(\s*\([^()]*\))+\s*$/, '').trim().toLowerCase();
+    };
     for (const config of configs) {
       const entries = (assemble(config, pools) as Rich[]).filter((item) => item.kind === 'entry' && item.sectionType !== 'projects');
       for (const type of new Set(entries.map((item) => item.sectionType))) {
-        const printed = entries.filter((item) => item.sectionType === type).map((item) => company(item.organization ?? ''));
+        const printed = entries.filter((item) => item.sectionType === type).map(company);
         const split = printed.filter((name, index) => index > 0 && printed[index - 1] !== name && printed.slice(0, index - 1).includes(name));
         expect(split, `${config.slug} ${type}`).toEqual([]);
       }

@@ -205,23 +205,23 @@
         "default": "Software Engineer (Full Stack & Cloud)"
       },
       "start": "2025-09",
-      "end": "2026-09",
-      "dateLabel": "Sep 2025 – Sep 2026",
+      "end": "2026-11",
+      "dateLabel": "Sep 2025 – Nov 2026",
       "bullets": [
         {
           "id": "churp",
           "rank": 1,
           "text": {
-            "short": "Built and deployed Churp, a civic balloting platform live in Tengah and slated for national rollout.",
-            "full": "Designed, built, and deployed Churp, a resident-driven garden-plot balloting platform now live in Tengah and slated for national rollout, seeded by a S$20K Sparks Community Innovation Fund award."
+            "short": "Built and deployed Churp, a civic balloting platform launched in Tengah and slated for national rollout.",
+            "full": "Designed, built, and deployed Churp, a resident-driven garden-plot balloting platform launched in Tengah and slated for national rollout, seeded by a S$20K Sparks Community Innovation Fund award."
           }
         },
         {
           "id": "singpass",
           "rank": 2,
           "text": {
-            "full": "Integrated Singpass Login and Myinfo (OIDC) to verify residents' identity and address, keeping balloting fair for 150 sign-ups at release.",
-            "deep": "Integrated Singpass Login (OIDC) to secure resident sign-in and Myinfo to retrieve verified identity and registered address under resident consent, automating eligibility checks so garden-plot balloting stayed fair for 150 residents signed up at release."
+            "full": "Integrated Singpass Login and Myinfo (OIDC) to verify residents' identity and address, keeping balloting fair for 80 households competing for 44 plots in the first ballot cycle.",
+            "deep": "Integrated Singpass Login (OIDC) to secure resident sign-in and Myinfo to retrieve verified identity and registered address under resident consent, automating eligibility checks so garden-plot balloting stayed fair for the 80 households competing for 44 plots in the first ballot cycle."
           }
         },
         {
@@ -253,7 +253,55 @@
           "id": "sparks",
           "rank": 6,
           "text": {
-            "full": "Led deployment planning, multi-repo coordination, and stakeholder management in an 11-person team across People's Association, Tengah community partners, and PA ICT (GovTech)."
+            "full": "Led deployment planning, multi-repo coordination, and stakeholder management in a 9-person team across People's Association, Tengah community partners, and PA ICT (GovTech)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "churp-founding",
+      "organization": "Churp, a People's Association group (Pro bono)",
+      "company": "People's Association",
+      "location": "Singapore",
+      "role": {
+        "default": "Founding Software Engineer (Sparks Citizen Developer)"
+      },
+      "start": "2026-11",
+      "dateLabel": "Nov 2026 – Present",
+      "bullets": [
+        {
+          "id": "support",
+          "rank": 1,
+          "text": {
+            "full": "Serve as first point of contact for garden operators, PA staff, and 358+ users who joined within a day of Churp's 29 Nov 2026 launch, handling questions and concerns through community centres and the Residents' Network."
+          }
+        },
+        {
+          "id": "feedback",
+          "rank": 2,
+          "text": {
+            "full": "Turn user feedback into prioritised fixes and features, shipped to production through the existing gated CI/CD with auto-rollback."
+          }
+        },
+        {
+          "id": "triage",
+          "rank": 3,
+          "text": {
+            "full": "Triage issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one."
+          }
+        },
+        {
+          "id": "audit",
+          "rank": 4,
+          "text": {
+            "full": "Explain allocation outcomes to residents and PA staff using the platform's 4-control-point audit trail, so contested results get an evidence-based answer rather than an opinion."
+          }
+        },
+        {
+          "id": "coordination",
+          "rank": 5,
+          "text": {
+            "full": "Coordinate incidents and releases with People's Association, Tengah community partners, and PA ICT, and prepare for onboarding further sites for national rollout."
           }
         }
       ]

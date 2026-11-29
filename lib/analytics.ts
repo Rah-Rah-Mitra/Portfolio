@@ -81,9 +81,15 @@ const getBaseProperties = (): Properties => ({
   referrer_host: getReferrerHost(),
 });
 
-const redactSensitiveProperties = (properties: Properties): Properties => {
+// posthog-js carries the project key in every event as the `token` property, and
+// PostHog refuses an event without it (401 "Event submitted without an api_key").
+// Redacting it by the 'token' part dropped every event from May to Nov 2026.
+const POSTHOG_TOKEN_KEY = 'token';
+
+export const redactSensitiveProperties = (properties: Properties): Properties => {
   const next = { ...properties };
   Object.keys(next).forEach((key) => {
+    if (key === POSTHOG_TOKEN_KEY) return;
     const normalized = key.toLowerCase();
     if (SENSITIVE_PROPERTY_PARTS.some((part) => normalized.includes(part.toLowerCase()))) {
       delete next[key];
@@ -92,7 +98,7 @@ const redactSensitiveProperties = (properties: Properties): Properties => {
   return next;
 };
 
-const sanitizeCapture = (capture: CaptureResult | null): CaptureResult | null => {
+export const sanitizeCapture = (capture: CaptureResult | null): CaptureResult | null => {
   if (!capture) return capture;
   return {
     ...capture,
@@ -129,7 +135,7 @@ const loadAnalytics = async (): Promise<boolean> => {
         respect_dnt: false,
         persistence: 'localStorage+cookie',
         person_profiles: 'identified_only',
-        property_denylist: SENSITIVE_PROPERTY_PARTS,
+        property_denylist: SENSITIVE_PROPERTY_PARTS.filter((part) => part !== POSTHOG_TOKEN_KEY),
         before_send: sanitizeCapture,
         autocapture: {
           dom_event_allowlist: ['click', 'change', 'submit'],

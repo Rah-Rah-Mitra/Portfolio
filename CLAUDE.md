@@ -223,7 +223,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
      the stage itself is the target (scope 1, so HUD and registry buttons keep
      native Enter/Space), and writes `data-estate-draws/-tris/-ms/-programs/-fades/-band`
      on the stage at most twice a second (`-fades`: level cross-fades started,
-     P6, which e2e cases 2 and 11 require to be above 0).
+     P6, which e2e cases 2 and 11 require to be above 0 and case 23 counts
+     over a fly-to, running and paused).
      - `engine/core.ts` draws, with `renderer`, `clip`, `loaders`, `materials`,
        `scene`, `streaming`, `loop`, `governor`, `levels`, `stats` and
        lifecycle` beside it: one token palette (`lib/estate/palette.json`, a 64×1
@@ -792,7 +793,9 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   exporter wrote Yellow flame's shared mesh as five identical copies; the pack
   tool packs copies of one species whose content is byte-identical as one
   mesh, with a warning (`scripts/estate/lib/site.mjs meshContent`), and still
-  refuses copies that differ; the committed
+  refuses copies that differ (fixed upstream in `d093595`, Bonsai-Estate#4:
+  a crown vertex on half a 0.1 mm step rounded apart per tree; the next release
+  writes one mesh a species and packs without the warning); the committed
   `catalogue.generated.ts` (`dev: false`) is that run's. The site builds and
   tests from these files alone: a clone without the submodule passes
   `npm run build` and `npm test`. S1–S5 are pinned to this pack's name in
@@ -873,7 +876,13 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   frames at rest after a change and at a fixed level, the lens to 90° in Fly by
   the slider's End key without moving the camera, the readout's tier following
   Low and back to Auto, Esc from a switch closing it with focus on the toggle,
-  Restore defaults; 22b: settings kept across a reload). `tests/estate-budget.test.ts`
+  Restore defaults; 22b: settings kept across a reload), and the LOD
+  cross-fade (23: a fly-to to Blk 509 after a warm-up round trip raises
+  `data-estate-fades`, the GL programs alive never above six at any point of
+  it (counted at the context's own createProgram/deleteProgram, unthrottled,
+  and equal to the readout at rest), no pure-black pixels after, zero
+  animation frames at rest; with motion paused the same round trip leaves
+  the count where it was). `tests/estate-budget.test.ts`
   also proves the widest lens (90°, every height, edge lines on every tier) and
   S4, S4-min and S5 at it inside the caps.
   No case waits for the network to go idle once the window is open — the rest
@@ -896,16 +905,22 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   cut is untested; a download aborted after its headers but before its body
   was read is requested again on the next want (a disk-cache hit in
   production, and the bench sees it as a second request); the LOD cross-fade
-  (P6) has no e2e case of its own (cases 2 and 11 require `data-estate-fades`
-  above 0, so a fade ran before case 2's six programs and case 11's zero
-  frames at rest), a fade's first frame draws the incoming level at share 0, a
+  (P6, e2e case 23) is checked by its counter, programs, black pixels and
+  rest, not by its look (no screenshot compares a fade's frames), a fade's
+  first frame draws the incoming level at share 0, a
   fade still running when its building's level moves again ends there and
   then (the next swap starts a fresh one or cuts), its dither is
   screen-locked (it shimmers a little under camera motion), and with more
   than six swaps in one frame the nearest building may cut while far ones
-  fade. Not yet verified:
-  Firefox, a hardware GPU and pointer lock (plan §12's sign-off; every
-  measurement here is SwiftShader), and the dissolve on a hardware GPU.
+  fade. **Hardware GPU** (2026-11-29, the deployed site, AMD Radeon 890M,
+  ANGLE D3D11, Chromium, 1280 × 720 × 1): starts at mid ×1 with MSAA and
+  never moves (0 governor changes; it does not probe up to high on 0 %
+  dropped), the bench's verdict good in 96 s (every segment p50 16.7 ms,
+  0 % dropped bar `esc-overview`'s 1.6 %, one 23 ms PostHog recorder task;
+  GPU p95 0.5–4.1 ms; peaks 764,379 triangles, 65 draws, 25 MB), fades
+  running on a fly-to with 6 programs, 0 frames at rest, toon, Walk (stair 5
+  included) and Plan with no black pixels. Not yet verified: Firefox and
+  pointer lock (plan §12's sign-off).
 - **FX desk backdrops** (`DeskBackdrop.tsx`, first child of `.wb-desk`, desktop
   only — in the main bundle it is only a gate that opens in an effect; the layer
   is the lazy `DeskBackdropLayer.tsx`, one `EngineBoundary` per engine so one
@@ -1584,7 +1599,7 @@ then `npm run snapshot`.
   desk drawing set moved the desk-backdrop layer and its policy into a lazy chunk
   (−2,807 B) and spent 896 B on its gate, FX toggle, plate slot and assistant
   copy (506,380 B by the time it merged); the root's `onCaughtError` and
-  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, so at 497,017 B **11,817 B are left** — anything bigger goes into the controller,
+  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, so at 497,063 B **11,771 B are left** — anything bigger goes into the controller,
   engine, HUD or desk-backdrop layer chunk. The
   same step also checks the Estate catalogue's URLs are in `dist/` (and that a
   dev catalogue never builds on Vercel/CI).

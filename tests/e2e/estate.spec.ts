@@ -21,6 +21,8 @@ import { gzipSync } from 'node:zlib';
 // The viewer's settings: SETTINGS by mouse without reflow, axe-clean open, toon
 // shading in the six programs, the lens, a fixed detail level and back, at rest
 // after each, Esc from inside it (22), and settings kept across a reload (22b).
+// The LOD cross-fade's own case (23): a fly-to's level changes fade in the six
+// programs and end at rest, and with motion paused the same trip cuts.
 //
 // No case waits for the network to go idle once it has opened the window: the
 // rest of the page decides that (the résumé builder's preview, stubbed below,
@@ -75,6 +77,41 @@ const countFrames = (page: Page) => page.addInitScript(() => {
   };
 });
 const frames = (page: Page) => page.evaluate(() => (window as Window & { __estateRaf?: number }).__estateRaf ?? 0);
+
+/**
+ * Counts the GL programs alive on the Estate's canvas (case 23): three makes one
+ * per entry of its info.programs and deletes it on release, so this is the
+ * programs readout without its twice-a-second throttle. The peak is taken at
+ * every creation, so a program that lived for one fade is still seen.
+ */
+type ProgramCount = { live: number; peak: number };
+const countPrograms = (page: Page) => page.addInitScript(() => {
+  const scope = window as Window & { __estatePrograms?: ProgramCount };
+  const count: ProgramCount = { live: 0, peak: 0 };
+  scope.__estatePrograms = count;
+  const proto = WebGL2RenderingContext.prototype;
+  const create = proto.createProgram;
+  const remove = proto.deleteProgram;
+  const ours = (gl: WebGL2RenderingContext) => gl.canvas instanceof HTMLCanvasElement && gl.canvas.hasAttribute('data-estate-canvas');
+  proto.createProgram = function createProgram(this: WebGL2RenderingContext) {
+    const program = create.call(this);
+    if (program && ours(this)) {
+      count.live += 1;
+      count.peak = Math.max(count.peak, count.live);
+    }
+    return program;
+  };
+  proto.deleteProgram = function deleteProgram(this: WebGL2RenderingContext, program: WebGLProgram | null) {
+    if (program && ours(this)) count.live -= 1;
+    remove.call(this, program);
+  };
+});
+/** 'reset' starts a new peak from what is alive now; 'live' reads what is alive; by default, the peak since. */
+const peakPrograms = (page: Page, read: 'peak' | 'live' | 'reset' = 'peak') => page.evaluate((how) => {
+  const count = (window as Window & { __estatePrograms?: ProgramCount }).__estatePrograms!;
+  if (how === 'reset') count.peak = count.live;
+  return how === 'live' ? count.live : count.peak;
+}, read);
 
 /** Loaded and hydrated: App drops the phone registry once it knows the surface, so the rail's handlers are live. */
 const booted = (page: Page) => page.waitForFunction(
@@ -467,6 +504,89 @@ test.describe('estate window — live 3D view', () => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve(document.querySelector('[data-estate-location]')?.textContent ?? null)));
     }));
     expect(text).toMatch(/^BLK 509 · /);
+    expect(errors).toEqual([]);
+  });
+
+  // The LOD cross-fade's own case (P6). Its counter, data-estate-fades, is
+  // lod.ts LodFades `started`: a fade is counted the frame it starts, never
+  // under a halt (update() cuts every swap then). The stage's programs readout
+  // is throttled to two writes a second and a fade lasts 250 ms, so the live
+  // count is also read where three makes and frees programs: the GL context's
+  // own createProgram/deleteProgram (one GL program per entry of three's
+  // info.programs), its peak taken at every creation, so a seventh program
+  // made for a fade and freed after it would still be seen.
+  test('23 · a fly-to cross-fades levels in the six programs and ends at rest; with motion paused the same trip cuts', async ({ page }) => {
+    const errors = collectErrors(page);
+    await countFrames(page);
+    await countPrograms(page);
+    const win = await openEstate(page);
+    await waitLive(page);
+    await settle(page);
+    const fades = () => readout(page, 'fades');
+    const home = hud(page).getByRole('button', { name: 'Home: the aerial view' });
+    // Out to Blk 509 and back Home: the round trip whose level changes are counted.
+    const trip = async () => {
+      await flyToAndLand(page, 'BLK_509', /^BLK 509 · /);
+      await settle(page);
+      await home.click();
+      await expect(chip(page)).not.toHaveText(/^BLK 509 · /);
+      await settle(page);
+    };
+    // A first trip fetches what the close view wants (D and the rest), so the
+    // two trips counted below start from the same pose with the same files in.
+    await trip();
+    const start = await fades();
+    test.info().annotations.push({ type: 'fades', description: `after boot and the warm-up trip: ${start}` });
+
+    // Boot and the warm-up trip faded too (where a new program variant would
+    // first appear): the six programs held there as well.
+    expect(await peakPrograms(page), 'GL programs alive at any point since boot').toBeLessThanOrEqual(6);
+
+    // a) With motion running, the fly-to swaps levels and they cross-fade.
+    await peakPrograms(page, 'reset');
+    await win.locator('[data-estate-site="BLK_509"]').click();
+    await expect(chip(page)).toHaveText(/^BLK 509 · /);
+    await expect.poll(() => hud(page).getAttribute('data-flight')).toBeNull();
+    await settle(page);
+    const landed = await fades();
+    const near = [await readout(page, 'draws'), await readout(page, 'tris')];
+    test.info().annotations.push({ type: 'fades', description: `after the fly-to: ${landed}` });
+    expect(landed, 'level cross-fades started by the fly-to').toBeGreaterThan(start);
+    // b) …in the six programs throughout, and the frame after them draws no black.
+    expect(await peakPrograms(page), 'GL programs alive at any point of the flight and its fades').toBeLessThanOrEqual(6);
+    expect(await readout(page, 'programs')).toBeLessThanOrEqual(6);
+    expect(await peakPrograms(page, 'live'), 'GL programs alive = the programs readout').toBe(await readout(page, 'programs'));
+    expect(await blackShare(page), 'share of pure-black canvas pixels after the fades').toBeLessThan(0.001);
+    // c) The fades end: at rest the page requests no animation frames.
+    const rest = [await frames(page), await stage(page).getAttribute('data-estate-ms')] as const;
+    await page.waitForTimeout(1_000);
+    expect(await frames(page) - rest[0], 'requestAnimationFrame calls in 1 s at rest after the fades').toBe(0);
+    expect(await stage(page).getAttribute('data-estate-ms')).toBe(rest[1]);
+    await home.click();
+    await expect(chip(page)).not.toHaveText(/^BLK 509 · /);
+    await settle(page);
+    const back = await fades();
+    const far = [await readout(page, 'draws'), await readout(page, 'tris')];
+    test.info().annotations.push({ type: 'fades', description: `after Home: ${back}` });
+
+    // d) With motion paused the same trip swaps the same levels, and every swap is a cut.
+    await page.getByRole('button', { name: 'FX, open optional effects lab' }).click();
+    const fx = page.getByRole('dialog', { name: 'Effects lab' });
+    await fx.getByRole('button', { name: /^Pause all motion/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion-paused', 'true');
+    await fx.getByRole('button', { name: 'Close' }).click();
+    // The paused trip lands on the same detail as the running one (so its levels
+    // did change, by cuts, and the readout was written after each leg).
+    await flyToAndLand(page, 'BLK_509', /^BLK 509 · /);
+    await settle(page);
+    expect([await readout(page, 'draws'), await readout(page, 'tris')], 'paused fly-to: draws and triangles as after the running fly-to').toEqual(near);
+    await home.click();
+    await expect(chip(page)).not.toHaveText(/^BLK 509 · /);
+    await settle(page);
+    expect([await readout(page, 'draws'), await readout(page, 'tris')], 'paused Home: draws and triangles as after the running Home').toEqual(far);
+    expect(await fades(), 'level cross-fades started with motion paused').toBe(back);
+    expect(await readout(page, 'programs')).toBeLessThanOrEqual(6);
+    expect(await peakPrograms(page), 'GL programs alive at any point of both trips').toBeLessThanOrEqual(6);
     expect(errors).toEqual([]);
   });
 

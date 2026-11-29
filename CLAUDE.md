@@ -1195,24 +1195,28 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   `server/resumeStyles.mjs` (the two styles) are a JS port of `nus_style.py`
   and `harvard_style.py` on pdfkit's Standard-14 fonts (Helvetica for nus,
   metrically Arial; Times for harvard); its layout constants were calibrated
-  from the Word output (line advance 1.152x size, Word takes the MAX of adjacent
-  paragraph spacing). **It lays out exactly as Word does** (2026-11-13), and
+  from the Word output (line advance exactly 1.15x size in both fonts, Word
+  takes the MAX of adjacent paragraph spacing). **It lays out exactly as Word
+  does** (2026-11-13, pagination re-measured 2026-11-29), and
   `npm run resume:word-parity` (Windows with Word only, not in `npm test`)
   proves it: the builder's DOCX for 19 specs opened in Word, per paragraph line
-  count and start page, identical but for one known miss (since 2026-11-29: in
-  "general, deep detail on 3 pages" Word keeps the blank line before the Abbott
-  internship at the foot of page 1, where the builder opens page 2 with it; the
-  page counts agree, it fails with the progression rule off too, and only the
-  deep custom build lands a blank there). What that took, each pinned in
+  count and start page, 1,524 lines identical. What that took, each pinned in
   `tests/resume-word-layout.test.ts`: widths measured unkerned (Word does not
   kern; pdfkit's kerned widths kept words Word wraps); a line break after a
-  hyphen between letters or digits; a paragraph may split across pages (no
-  widow control is set, so Word breaks between any two lines; keep-with-next
-  only forbids a break between paragraphs); blank lines not kept with the next
-  (Word leaves one at a page foot); the nus rule at its band, no harvard 1pt
-  gap, 1.44pt past each margin. Re-run it after touching either file and before
-  re-pinning a line count. Harvard is not in its matrix: its overflowing general
-  build drifts by part of a line over a page (it ships nothing). **Entry
+  hyphen between letters or digits; Word's pagination, measured on synthetic
+  DOCX files a twip at a time — lines of 1.15x their size summed without
+  rounding (the 1.152 once read off Word's PDF, which rounds positions to
+  1/600in, left a 9pt page 1.3pt short and moved a blank line Word kept), the
+  page foot on the DOCX's 16838-twip A4 with a line let end 1 twip past the
+  margin, and widow and orphan control on every paragraph though no
+  `w:widowControl` is written (a 2- or 3-line paragraph moves whole, a longer
+  one splits with 2 or more lines each side, and a keep-with-next chain needs
+  that much of its last paragraph on its page); blank lines not kept with the
+  next (Word leaves one at a page foot); the nus rule at its band, no harvard
+  1pt gap, 1.44pt past each margin. Re-run it after touching either file and
+  before re-pinning a line count. Harvard is not in its matrix (it ships
+  nothing); an ad-hoc run of 17 harvard builds, the overflowing general ones
+  that used to drift included, matched Word on 2026-11-29. **Entry
   headings never run into their dates**: `headingLayout` wraps a heading
   before its right-flush column when the column plus a space would not fit
   beside it (the DOCX gets the same split, with a real `<w:tab/>` and a

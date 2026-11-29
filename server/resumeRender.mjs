@@ -12,9 +12,10 @@
 // `nus` (default) and `harvard`.
 //
 // The line-box maths is calibrated against Word rather than guessed: line
-// advance is lineRatio x the nominal point size, the baseline sits ascentRatio
-// below the line-box top, and Word takes the MAX of a paragraph's space-after
-// and the next one's space-before rather than summing them.
+// advance is lineRatio (1.15) x the nominal point size, the baseline sits
+// ascentRatio below the line-box top, Word takes the MAX of a paragraph's
+// space-after and the next one's space-before rather than summing them, and it
+// paginates with widow and orphan control on (flow).
 //
 // Times-* and Helvetica-* are PDF Standard-14 fonts, metrically compatible with
 // Times New Roman and Arial, so there is no font file to ship. The bullet,
@@ -42,22 +43,57 @@ export { DEFAULT_STYLE, STYLES, styleFor };
 /** Body size of the default style, for callers that want the plain default. */
 export const BODY_PT = STYLES[DEFAULT_STYLE].bodyPt;
 
+// The page Word lays the DOCX out on: A4 as the DOCX declares it, in twips.
+// 16838 twips is 841.9pt, a hundredth of a point taller than the true A4 the
+// PDF is drawn on, and Word's page foot is measured on this one.
+const A4_W_TWIP = 11906;
+const A4_H_TWIP = 16838;
+// Word keeps a line whose box ends up to one twip past the bottom margin
+// (measured on 2026-11-29 by moving the top margin a twip at a time: at every
+// size, a page's last line fits ending 1 twip past it and moves ending 1.5 past).
+const FOOT_ALLOWANCE = 1 / 20;
+
+// How many of a paragraph's `left` remaining lines Word sets on this page, with
+// room for `room` more lines, on a page it starts (`fresh`) or not. Word applies
+// widow and orphan control to every paragraph of these documents, although
+// neither builder writes w:widowControl (measured on 2026-11-29): it never
+// leaves a paragraph's first line alone at the foot of a page or carries its
+// last line alone onto the next. So a paragraph of 2 or 3 lines never splits, it
+// moves whole, and a longer one splits with at least 2 lines on each side. Only
+// a paragraph longer than the room on a page it starts is split regardless.
+const linesHere = (left, room, fresh) => {
+  if (left <= room) return left;
+  if (fresh) return Math.max(Math.min(room, left - 2), 1);
+  const take = Math.min(room, left - 2);
+  return take >= 2 ? take : 0;
+};
+
 // Assign every block a page and a y, the way Word paginates these documents.
-// Neither builder sets widow control, so Word may break a paragraph between any
-// two of its lines; keep-with-next only forbids a break BETWEEN a paragraph and
-// the next. So a chain of keep-with-next paragraphs (section header -> entry
-// line(s) -> first bullet) has to start on a page with room for
-// everything up to and including the first line of its last paragraph, and that
-// last paragraph may then run over onto the next page. Moving whole paragraphs
-// instead, as this once did, opened the next page early wherever a page ended
-// inside a bullet (Word filled it), which word_parity.mjs found on 3-page builds.
-// A paragraph split this way comes back as two placed pieces, the second marked
-// `continued` (all its lines hang, it has no right-flush column).
-const flow = (blocks, marginLR, style) => {
+// Word breaks a paragraph only where widow and orphan control allow
+// (linesHere), and keep-with-next forbids a break BETWEEN a paragraph and the
+// next. So a chain of keep-with-next paragraphs (section header -> entry
+// line(s) -> first bullet) has to start on a page with room for everything up
+// to and including the start of its last paragraph, as much of it as Word will
+// leave at a page foot: the whole of a paragraph of up to 3 lines, 2 lines of a
+// longer one, which may then run over onto the next page. (Counting the first
+// line alone put a heading at a page foot above a 2-line bullet that Word moves
+// whole, 2026-11-29.) A paragraph split this way comes back as two placed
+// pieces, the second marked `continued` (all its lines hang, it has no
+// right-flush column).
+//
+// A line is lineRatio x its size tall, and the lines and paragraph spacing add
+// up exactly: Word's 1.15 accumulates without rounding (a 9pt page holds
+// 74 x 207 twips to the twip), so the page foot is decided on the sum, not on
+// the positions Word's PDF rounds to 1/600in. A ratio a fifth of a percent too
+// large, as 1.152 was, gave a full 9pt page 1.3pt less room than Word's.
+// Exported for tests/resume-word-layout.test.ts, which pins these rules.
+export const flow = (blocks, marginLR, style) => {
   const { pageH: PAGE_H, marginTop: MARGIN_TOP, marginBottom: MARGIN_BOTTOM, lineRatio: LINE_RATIO } = style;
   const top = PAGE_H - MARGIN_TOP;
-  const bottom = MARGIN_BOTTOM;
+  const bottom = top - (A4_H_TWIP / 20 - MARGIN_TOP - MARGIN_BOTTOM) - FOOT_ALLOWANCE;
   const lineHeight = (item) => item.size * LINE_RATIO;
+  // The lines of a chain's last paragraph that must share the chain's page.
+  const firstPiece = (item) => (item.lines.length <= 3 ? item.lines.length : 2);
   const placed = [];
   let page = 0;
   let cursor = top;
@@ -77,10 +113,10 @@ const flow = (blocks, marginLR, style) => {
       : Math.max(chain[position - 1].spaceAfter, chain[position].spaceBefore));
 
     // What has to share a page: every paragraph of the chain but the last, and
-    // the last one's first line.
+    // the start of the last one that Word will leave at a page foot.
     let together = 0;
     chain.forEach((item, position) => {
-      together += gapBefore(position) + (position < chain.length - 1 ? item.lines.length : 1) * lineHeight(item);
+      together += gapBefore(position) + (position < chain.length - 1 ? item.lines.length : firstPiece(item)) * lineHeight(item);
     });
     if (cursor - together < bottom - 1e-6 && cursor < top) {
       newPage();
@@ -95,9 +131,9 @@ const flow = (blocks, marginLR, style) => {
         return;
       }
       for (let from = 0; from < item.lines.length;) {
-        const room = Math.floor((cursor - bottom) / lineHeight(item) + 1e-6);
+        const room = Math.max(Math.floor((cursor - bottom) / lineHeight(item) + 1e-6), 0);
         // A line taller than what is left of a fresh page still goes on it.
-        const take = Math.min(item.lines.length - from, cursor >= top ? Math.max(room, 1) : Math.max(room, 0));
+        const take = linesHere(item.lines.length - from, room, cursor >= top);
         if (take === 0) {
           newPage();
           continue;
@@ -506,9 +542,8 @@ export const layoutResume = (spec, pools, profile, { bodyPt, marginIn, style: st
 // ── DOCX ──────────────────────────────────────────────────────────────────
 // Word cannot be driven here, so the DOCX inherits the typography the PDF pass
 // settled on. Its page count is therefore expected rather than measured; the
-// PDF is the one with a guaranteed fit.
-const A4_W_TWIP = 11906;
-const A4_H_TWIP = 16838;
+// PDF is the one with a guaranteed fit. Its page is A4_W_TWIP x A4_H_TWIP,
+// above with flow(), which paginates on it.
 
 export const renderResumeDocx = async (spec, pools, profile, { bodyPt, marginIn, style: styleName } = {}) => {
   const docx = await import('docx');

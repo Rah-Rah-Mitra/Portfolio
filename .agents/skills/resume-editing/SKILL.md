@@ -144,8 +144,9 @@ Custom résumés are rendered by `server/resumeRender.mjs` and
 `server/resumeStyles.mjs` (pdfkit, Standard-14 Helvetica for nus, Times for
 harvard) through `api/resume.mjs` and the `build_resume` MCP tool — the Python +
 Word pipeline above still owns the eight canonical editions. The builder lays
-out exactly as Word does (measured unkerned, breaks after hyphens, pages split
-between lines, headings never over their dates); on Windows with Word,
+out exactly as Word does (measured unkerned, breaks after hyphens, lines 1.15x
+the size, pages split only where Word's widow and orphan control would split
+them, headings never over their dates); on Windows with Word,
 `npm run resume:word-parity` opens its DOCX for 19 specs in Word and compares
 every paragraph's lines and page. Run it after changing either file. The instructions
 agents receive live in `server/resumeGuide.mjs`; that file is the single source,

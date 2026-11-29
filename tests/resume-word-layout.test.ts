@@ -3,19 +3,19 @@ import { inflateRawSync } from 'node:zlib';
 import PDFDocument from 'pdfkit';
 import { describe, expect, it } from 'vitest';
 import {
-  REFERENCE_LAYOUT, TIER_BUDGETS, layoutResume, measureBulletLines, referenceBodyPt, referenceEntry, referenceLines,
+  REFERENCE_LAYOUT, TIER_BUDGETS, flow, layoutResume, measureBulletLines, referenceBodyPt, referenceEntry, referenceLines,
   renderResume, renderResumeMarkdown, renderResumePdf,
 } from '../server/resumeRender.mjs';
-import { headingLayout, measure, useFont, wrapRuns } from '../server/resumeStyles.mjs';
+import { STYLES, block, headingLayout, measure, useFont, wrapRuns } from '../server/resumeStyles.mjs';
 import { configBySlug, pools, profile, resumeConfigs } from '../server/resumeContent.mjs';
 
 // The builder against Microsoft Word (2026-11-13). Word was installed on the
 // build machine that day and showed the builder's PDF and the DOCX it ships
 // beside it disagreeing: headings drawn over their dates, a one-page link whose
 // DOCX ran to two pages, line ends a word apart. scripts/resume/word_parity.mjs
-// is the end-to-end check against Word itself (19 documents, 1,460 lines, all
-// identical); these pin the rules that made it pass, so a change that undoes one
-// fails here without Word installed.
+// is the end-to-end check against Word itself (19 documents, 1,542 lines on
+// 2026-11-29, all identical); these pin the rules that made it pass, so a change
+// that undoes one fails here without Word installed.
 
 type Spec = { slug?: string; pages: number; bodyPt?: number; marginIn?: number; autoFit?: boolean; sections: unknown[] };
 type Fit = { bodyPt: number; fitted: boolean; wrappedHeadings: string[]; attempts: Array<{ bodyPt: number }> };
@@ -77,6 +77,72 @@ describe('measuring like Word', () => {
       .map((line) => line.map((run) => run.text).join(''));
     expect(lines).toEqual(['keeping balloting fair for 150 sign-', 'ups at release']);
     d.end();
+  });
+});
+
+// Measured on 2026-11-29 by laying synthetic DOCX files (A4, Arial, single
+// spacing, the builder's own paragraph settings) out in Word over COM, after the
+// deep master CV put a blank line at a page foot that Word kept and the builder
+// moved, and a 10.5pt build put a heading at a page foot that Word moved and
+// the builder kept. Each number below is what Word did.
+describe('paginating like Word', () => {
+  type Placed = { page: number; paragraph: number; lines: unknown[] };
+  type Style = typeof STYLES.nus;
+  const nus = STYLES.nus as Style;
+  const paragraph = (lines: number, extra: object = {}) => block(Array.from({ length: lines }, () => []), { size: 9, ...extra });
+  const filler = (count: number) => Array.from({ length: count }, () => paragraph(1));
+  const placed = (blocks: unknown[], style: Style = nus) => (flow(blocks, 36, style) as { placed: Placed[] }).placed;
+  /** [page, lines] of each piece of paragraph `index`. */
+  const pieces = (rows: Placed[], index: number) => rows.filter((row) => row.paragraph === index).map((row) => [row.page, row.lines.length]);
+
+  it('sets single spacing at exactly 1.15x the size, in both fonts', () => {
+    // Word: Arial 8-19.5pt and Times New Roman 9.5-16pt, a page of lines each:
+    // a 9pt line is 207 twips, an 8.5pt one 195.5, a 10.5pt one 241.5.
+    expect(nus.lineRatio).toBe(1.15);
+    expect(STYLES.harvard.lineRatio).toBe(1.15);
+  });
+
+  it('fits the lines Word fits on a page, to the twip', () => {
+    // Word: 74 lines of 9pt under an 801-twip top margin, 73 under 802. Its A4
+    // is the DOCX's 16838 twips, and a line may end 1 twip past the margin.
+    const onFirstPage = (topTwips: number) => placed(filler(80), { ...nus, marginTop: topTwips / 20 }).filter((row) => row.page === 0).length;
+    expect(onFirstPage(801)).toBe(74);
+    expect(onFirstPage(802)).toBe(73);
+    // So a 9pt page under the 0.5in margin has room for 74 lines and 4pt more.
+    expect(onFirstPage(720)).toBe(74);
+  });
+
+  it('never leaves one line of a paragraph alone at a page foot or atop the next', () => {
+    // [lines of room left on the page, the paragraph's lines, lines Word set
+    // on the first page]. No w:widowControl is written: Word applies it anyway.
+    const word = [[1, 2, 0], [1, 3, 0], [2, 3, 0], [1, 5, 0], [2, 4, 2], [3, 4, 2], [2, 5, 2], [3, 5, 3], [4, 5, 3]];
+    for (const [room, lines, first] of word) {
+      const rows = placed([...filler(74 - room), paragraph(lines), ...filler(3)]);
+      expect(pieces(rows, 74 - room), `${lines} lines, room for ${room}`)
+        .toEqual(first ? [[0, first], [1, lines - first]] : [[1, lines]]);
+    }
+  });
+
+  it('keeps a heading with as much of the next paragraph as Word will leave at a page foot', () => {
+    // [room left for the paragraph after the heading, its lines, lines Word set
+    // on the first page]: a 2- or 3-line paragraph whole, 2 lines of a longer one.
+    const word = [[1, 2, 0], [2, 2, 2], [2, 3, 0], [3, 3, 3], [1, 5, 0], [2, 4, 2], [2, 5, 2], [3, 5, 3]];
+    for (const [room, lines, first] of word) {
+      const heading = 73 - room;
+      const rows = placed([...filler(heading), paragraph(1, { keepWithNext: true }), paragraph(lines), ...filler(3)]);
+      expect(pieces(rows, heading), `heading over ${lines} lines, room for ${room}`).toEqual([[first ? 0 : 1, 1]]);
+      expect(pieces(rows, heading + 1)).toEqual(first === lines ? [[0, lines]] : first ? [[0, first], [1, lines - first]] : [[1, lines]]);
+    }
+  });
+
+  it('leaves a blank line at the foot of a page, above a heading that moves on', () => {
+    // The deep master CV's miss: a blank line that only just fits stays, as a
+    // 74th line under the 801-twip top margin above, and the heading after it
+    // goes over with its bullet.
+    const style = { ...nus, marginTop: 801 / 20 };
+    const rows = placed([...filler(73), block([[]], { size: 9 }), paragraph(1, { keepWithNext: true }), paragraph(2)], style);
+    expect(pieces(rows, 73)).toEqual([[0, 1]]);
+    expect(pieces(rows, 74)).toEqual([[1, 1]]);
   });
 });
 

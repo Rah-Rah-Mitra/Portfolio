@@ -147,11 +147,13 @@ const headingRuns = (docx, layout, right, textRun, rightRun) => {
 };
 
 // ── harvard ───────────────────────────────────────────────────────────────
-// Calibrated by extracting glyph positions from the Word-built
-// rahul-mitra-highlights-2026-09.pdf, not guessed: line advance is 1.152x the
-// nominal point size and the baseline sits 0.93x below the line-box top.
-// 1.152 is (hhea.ascender + |descender| + lineGap) / unitsPerEm for Times New
-// Roman = 2355/2048 = 1.1499, and 0.93 is (ascender + lineGap)/upem = 0.9336.
+// Calibrated against Word, not guessed: line advance is 1.15x the nominal point
+// size and the baseline sits 0.93x below the line-box top. 1.15 is what Word
+// lays Times New Roman's single spacing out at, exactly (2026-11-29: 9.5-16pt,
+// measured over a page of lines); its hhea, (ascender + |descender| + lineGap)
+// / unitsPerEm = 2355/2048 = 1.1499, is the same to four places. The 1.152 once
+// read off glyph positions in a Word PDF, which rounds them to 1/600in, cost a
+// page 1-1.5pt against Word. 0.93 is (ascender + lineGap)/upem = 0.9336.
 const HEADER_TRACKING = 1;        // w:spacing w:val="20" = 1pt
 
 const harvard = {
@@ -169,7 +171,7 @@ const harvard = {
   bold: 'Times-Bold',
   italic: 'Times-Italic',
   docxFont: 'Times New Roman',
-  lineRatio: 1.152,
+  lineRatio: 1.15,
   ascentRatio: 0.93,
   bullet: '• ',
   sep: ' · ',
@@ -346,9 +348,11 @@ const harvard = {
 // master CV. Every number was measured out of that DOCX; see nus_style.py for
 // the full reading, which this file has to agree with.
 //
-// lineRatio is the same 1.152 as Times, which is not a copy-paste: Arial's
-// hhea is (1854 + 434 + 67)/2048 = 1.1499, the identical figure. ascentRatio
-// differs — (1854 + 67)/2048 = 0.938 against Times' 0.934.
+// lineRatio is the same 1.15 as Times, which is not a copy-paste: Word lays
+// Arial's single spacing out at exactly 1.15x as well (2026-11-29, 8-19.5pt: a
+// 9pt line is 207 twips, an 8.5pt one 195.5), and Arial's hhea is
+// (1854 + 434 + 67)/2048 = 1.1499, the identical figure. ascentRatio differs —
+// (1854 + 67)/2048 = 0.938 against Times' 0.934.
 const BULLET_LEFT = 39;           // w:ind w:left="780" twips = 0.5417in = 39pt
 
 // One bold line per entry, in the name order the Nov 2026 master CV prints:
@@ -382,7 +386,7 @@ const nus = {
   bold: 'Helvetica-Bold',
   italic: 'Helvetica-Oblique',
   docxFont: 'Arial',
-  lineRatio: 1.152,
+  lineRatio: 1.15,
   ascentRatio: 0.938,
   bullet: '• ',
   sep: ' | ',           // NBSPs so the contact line never breaks

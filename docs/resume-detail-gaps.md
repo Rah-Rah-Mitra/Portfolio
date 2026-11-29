@@ -759,6 +759,20 @@ each DOCX in Word and compares every paragraph's line count and starting page:
 overflowing general build drifts by part of a line over a page. Harvard ships
 nothing.
 
+**Corrected 2026-11-29.** The pagination bullet above was wrong, and two 3-page
+builds showed it: the deep master CV, where Word kept a blank line at a page
+foot that the builder moved, and ai-engineer at 10.5pt, where Word moved a
+heading the builder kept. Measured on synthetic DOCX files laid out by Word over
+COM, a twip at a time: Word sets single spacing at exactly 1.15x the size in
+Arial and Times New Roman (the 1.152 read off its PDF, which rounds positions to
+1/600in, left a 9pt page 1.3pt short); its page foot is on the DOCX's 16838-twip
+A4, with a line let end 1 twip past the margin; and it applies widow and orphan
+control to every paragraph although no `w:widowControl` is written, so a 2- or
+3-line paragraph moves whole, a longer one splits with at least 2 lines on each
+side, and a keep-with-next chain needs that much of its last paragraph on its
+page. With those, all 19 documents match (1,524 lines), and an ad-hoc run of 17
+harvard builds, its overflowing general ones included, matched as well.
+
 **Tier budgets.** Measured as Word measures, three texts gain a line at the 10pt
 reference: `stmicro-or.layout-agnostic`'s short, and the full wordings of
 `abbott-contract.hardening` and `amazon-vision.brief`. Word confirms all three.

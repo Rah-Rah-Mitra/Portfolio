@@ -873,7 +873,13 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   frames at rest after a change and at a fixed level, the lens to 90° in Fly by
   the slider's End key without moving the camera, the readout's tier following
   Low and back to Auto, Esc from a switch closing it with focus on the toggle,
-  Restore defaults; 22b: settings kept across a reload). `tests/estate-budget.test.ts`
+  Restore defaults; 22b: settings kept across a reload), and the LOD
+  cross-fade (23: a fly-to to Blk 509 after a warm-up round trip raises
+  `data-estate-fades`, the GL programs alive never above six at any point of
+  it (counted at the context's own createProgram/deleteProgram, unthrottled,
+  and equal to the readout at rest), no pure-black pixels after, zero
+  animation frames at rest; with motion paused the same round trip leaves
+  the count where it was). `tests/estate-budget.test.ts`
   also proves the widest lens (90°, every height, edge lines on every tier) and
   S4, S4-min and S5 at it inside the caps.
   No case waits for the network to go idle once the window is open — the rest
@@ -896,9 +902,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   cut is untested; a download aborted after its headers but before its body
   was read is requested again on the next want (a disk-cache hit in
   production, and the bench sees it as a second request); the LOD cross-fade
-  (P6) has no e2e case of its own (cases 2 and 11 require `data-estate-fades`
-  above 0, so a fade ran before case 2's six programs and case 11's zero
-  frames at rest), a fade's first frame draws the incoming level at share 0, a
+  (P6, e2e case 23) is checked by its counter, programs, black pixels and
+  rest, not by its look: no screenshot compares a fade's frames; a fade's first frame draws the incoming level at share 0, a
   fade still running when its building's level moves again ends there and
   then (the next swap starts a fresh one or cuts), its dither is
   screen-locked (it shimmers a little under camera motion), and with more

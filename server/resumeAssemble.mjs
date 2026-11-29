@@ -27,10 +27,13 @@ const entryOrder = (entry) => (entry.end ? `0${entry.end}` : `1${entry.start}`);
 /**
  * The employer an entry belongs to: its organization without trailing
  * parentheticals, so "Abbott Laboratories (Contract)" and "Abbott Laboratories
- * (Converted to Contract)" are one company. build_resumes.py:company is the same
- * rule.
+ * (Converted to Contract)" are one company. An entry whose organization line does
+ * not carry its company names it outright (`company`): "Churp, a People's
+ * Association group (Pro bono)" is People's Association (Rahul, 2026-11-29), so
+ * the Churp role prints directly above the PA build phase it grew out of.
+ * build_resumes.py:company is the same rule.
  */
-const company = (entry) => entry.organization.replace(/(\s*\([^()]*\))+\s*$/, '').trim().toLowerCase();
+const company = (entry) => (entry.company ?? entry.organization).replace(/(\s*\([^()]*\))+\s*$/, '').trim().toLowerCase();
 
 /**
  * Rahul's rule on top of the date sort (2026-11-02): entries of one company sit

@@ -796,3 +796,39 @@ from the Proof window.
   posture detection. The entry keeps Jul 2026 – Oct 2026 and its "3 workstreams
   (camera ISP, super-resolution, image restoration)": the extra months were the
   deployment work, and the workstreams were the sub-areas of his track.
+
+## 22. Churp's launch and the post-launch role, 2026-11-29
+
+Churp soft-launched publicly in Tengah on 29 Nov 2026. Rahul's figures from its
+first day: 44 plots released, 80 households in the first ballot cycle, 358+ users.
+Edition 2026-12 was rebuilt in place through Word (all eight verified, page counts
+1 and 2 as before, 164 selected sentences checked verbatim in the DOCX).
+
+- **Team size.** `pa.sparks` says a 9-person team. It was always 9, never 11.
+- **The 150 figure is retired.** "150 sign-ups at release" was a waitlist count
+  that is no longer valid. `pa.singpass` (full and deep) now keeps balloting fair
+  "for 80 households competing for 44 plots in the first ballot cycle".
+  Households and plots joined the checker's population nouns, so the bullet still
+  reads as measured. Before that, the real number scored as unquantified.
+- **People's Association ends Nov 2026** (`end` 2026-11). The build phase closed
+  with the launch. `pa.churp` (full and short) says "launched in Tengah" where it
+  said "now live". The exact date stays off this bullet: at 9pt "29 Nov 2026"
+  wrapped across lines on four one-pagers, and the verifier's date check failed
+  them. The heading's Nov 2026 already dates it.
+- **New entry `churp-founding`.** Title: Founding Software Engineer (Sparks
+  Citizen Developer), Churp, a People's Association group (Pro bono), Nov 2026 –
+  Present. Five bullets come from Rahul's plan: support (358+ users; contact runs
+  through community centres and PA's Residents' Network), feedback, triage, audit
+  and coordination. The coordination bullet says "prepare for onboarding further
+  sites" because onboarding is only planned. The bullets are in the present tense
+  because the role is running. They carry `full` only: tier texts must be Rahul's
+  approved wording, and he has supplied no 1- or 2-line forms yet. General prints
+  all five at 8.5pt and still fits two pages in Word. Deep detail now runs to a
+  third page in both styles, and the render test records that.
+- **Company grouping.** An entry may now name its company outright (`company`, in
+  both builders, so in the verifier too). `churp-founding` names People's
+  Association, so on general the Churp role prints directly above the PA build
+  phase it grew out of (Rahul's call), the same way the Abbott internship sits
+  under its contract.
+- **Checker date.** `checkPool`'s pinned `today` moved to 2026-11 now that PA's
+  end month has arrived.

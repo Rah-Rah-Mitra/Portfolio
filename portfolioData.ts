@@ -604,9 +604,9 @@ export const projectHighlights: ProjectHighlight[] = [
     id: 'churp',
     title: 'Churp',
     category: 'Citizen Developer Platform',
-    description: 'An end-to-end digital garden-plot balloting platform for People\'s Association - admin and public frontends, GIS-based allocation, and Singpass Login + Myinfo identity verification - live in Tengah, with national rollout planned.',
-    tags: ['Civic Tech', 'Singpass', 'AWS Fargate', 'Terraform', 'GIS', 'RDS', 'WAFv2', 'Route 53', 'Cloud Security', 'Balloting', 'Smart Nation'],
-    dateLabel: 'Sep 2025 - Sep 2026',
+    description: 'An end-to-end digital garden-plot balloting platform for People\'s Association - admin and public frontends, GIS-based allocation, and Singpass Login + Myinfo identity verification - launched in Tengah on 29 Nov 2026, with national rollout planned.',
+    tags: ['Civic Tech', 'Singpass', 'AWS Fargate', 'Terraform', 'GIS', 'RDS', 'WAFv2', 'Route 53', 'Cloud Security', 'Balloting', 'Smart Nation', 'Product Ownership', 'User Support'],
+    dateLabel: 'Sep 2025 - Present',
     sortDate: '2025-09-01',
     imageUrl: '/images/generated/churp-community.webp',
     accent: 'green',
@@ -615,9 +615,9 @@ export const projectHighlights: ProjectHighlight[] = [
     featuredPriority: 4,
     spotlight: {
       context: 'Community garden-plot allocation needed a complete civic workflow rather than another isolated form.',
-      contribution: 'Built the admin and public surfaces, backend, GIS allocation, Singpass/Myinfo identity flow, and the AWS deployment behind it. Singpass secures the sign-in; Myinfo is what keeps the ballot fair.',
-      approach: 'Full-stack delivery, GIS-based allocation, OIDC identity, and Terraform-provisioned AWS infrastructure (ECS Fargate, Multi-AZ RDS Postgres with PostGIS, ALB fronted by WAFv2, Route 53, ACM, KMS, and Secrets Manager), with stakeholder coordination and rollout planning.',
-      outcome: 'Fair balloting for 150 residents signed up at release, live in Tengah with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award.',
+      contribution: 'Built the admin and public surfaces, backend, GIS allocation, Singpass/Myinfo identity flow, and the AWS deployment behind it. Singpass secures the sign-in; Myinfo is what keeps the ballot fair. Since launch, owns the live platform as the first point of contact for residents, garden operators, and PA staff.',
+      approach: 'Full-stack delivery, GIS-based allocation, OIDC identity, and Terraform-provisioned AWS infrastructure (ECS Fargate, Multi-AZ RDS Postgres with PostGIS, ALB fronted by WAFv2, Route 53, ACM, KMS, and Secrets Manager), with stakeholder coordination, rollout planning, and post-launch user support feeding fixes back through CI/CD.',
+      outcome: 'Launched 29 Nov 2026 alongside Tengah\'s first allotment garden plots: within a day, 358+ users had signed up and 80 households had entered the first ballot cycle for 44 plots, with national rollout planned. Recognised at launch as a group under PA, produced out of the Sparks programme. Project funded by a S$20K Sparks Community Innovation Fund award.',
     },
   },
   {
@@ -854,7 +854,7 @@ export const eventHighlights: EventHighlight[] = [
     title: 'Sparks by PA - Churp',
     dateLabel: '2025 - 2026',
     source: 'LinkedIn',
-    summary: 'Built Churp into an end-to-end digital garden-plot balloting platform - admin and public frontends, GIS mapping, and Singpass Login + Myinfo identity verification - now live in Tengah with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award.',
+    summary: 'Built Churp into an end-to-end digital garden-plot balloting platform - admin and public frontends, GIS mapping, and Singpass Login + Myinfo identity verification - launched in Tengah on 29 Nov 2026 with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award.',
     tags: ['Citizen Developer', 'Singpass', 'GIS', 'Balloting', 'Smart Nation'],
     organizations: ['PA', 'Tengah Town'],
     linkedProjectIds: ['churp'],
@@ -1072,6 +1072,21 @@ const careerAndEducationNotes: FieldNote[] = [
     linkedProjectIds: ['hybrid-flow-shop-digital-twin', 'changeover-data-quality-pipeline', 'azure-apc-web-simulator'],
   },
   {
+    // The post-launch role (Nov 2026): the build phase is career-pa-churp below.
+    // Its title names Churp and it links the churp project, so it needs its own
+    // merge key (fieldNoteMergeKeyById) or it would fold into the project's card.
+    id: 'career-churp-founding',
+    title: 'Churp, a People\'s Association group (Pro bono) - Founding Software Engineer (Sparks Citizen Developer)',
+    kind: 'career',
+    kinds: ['career'],
+    dateLabel: 'Nov 2026-Present',
+    sortDate: '2026-11-01',
+    source: 'LinkedIn',
+    summary: 'Owns the live Churp platform since its 29 Nov 2026 launch in Tengah as the first point of contact for residents, garden operators, and PA staff, triaging issues and turning feedback into prioritised fixes.',
+    tags: ['Churp', 'People\'s Association', 'Civic Tech', 'Product Ownership', 'User Support', 'Stakeholder Management', 'Production Operations', 'Singpass', 'Myinfo'],
+    linkedProjectIds: ['churp'],
+  },
+  {
     // The site had no People's Association record at all: the work existed only
     // as the Churp project card and an event note, and events are filtered out of
     // experienceNotes. The Experience window is labelled "FULL RECORD - NO GAPS",
@@ -1080,10 +1095,10 @@ const careerAndEducationNotes: FieldNote[] = [
     title: 'People\'s Association (Pro bono) - Software Engineer (Full Stack & Cloud)',
     kind: 'career',
     kinds: ['career'],
-    dateLabel: 'Sep 2025-Sep 2026',
+    dateLabel: 'Sep 2025-Nov 2026',
     sortDate: '2025-09-01',
     source: 'LinkedIn',
-    summary: 'Volunteered through PA\'s Sparks Citizen Developer programme to design, build and deploy Churp, a garden-plot balloting platform now live in Tengah with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award.',
+    summary: 'Volunteered through PA\'s Sparks Citizen Developer programme to design, build and deploy Churp, a garden-plot balloting platform launched in Tengah on 29 Nov 2026 with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award.',
     tags: ['People\'s Association', 'Civic Tech', 'Singpass', 'Myinfo', 'GIS', 'AWS Fargate', 'Terraform', 'RDS', 'WAFv2', 'Cloud Security'],
     linkedProjectIds: ['churp'],
   },
@@ -1250,6 +1265,7 @@ const fieldNoteMergeKeyById: Record<string, string> = {
   'software-achievement-1': 'certification:nvidia-disaster-risk',
   'career-yeswehack-independent-researcher': 'career:bug-bounty',
   'cyber-achievement-3': 'career:bug-bounty',
+  'career-churp-founding': 'career:churp-founding',
 };
 
 const normalizeMergeText = (value: string) => (
@@ -1413,14 +1429,24 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
       'Supported an actively used manufacturing and engineer-training simulator while preserving the originating team’s authorship.',
     ],
   },
+  // Churp after its 29 Nov 2026 launch: running, so the summary and duties are
+  // in the present tense.
+  'career-churp-founding': {
+    kind: 'professional',
+    role: 'Founding Software Engineer (Sparks Citizen Developer)',
+    organization: 'Churp, a People’s Association group (Pro bono)',
+    location: 'Singapore',
+    scope: 'Owns the live Churp platform after launch and is the first point of contact for residents, garden operators, and PA staff.',
+    outcomes: ['358+ users signed up within a day of the 29 Nov 2026 soft public launch.'],
+  },
   'career-pa-churp': {
     kind: 'professional',
     role: 'Software Engineer (Full Stack & Cloud)',
     organization: 'People’s Association (Pro bono)',
     location: 'Singapore',
-    scope: 'End-to-end civic platform delivery: admin and public frontends, backend, GIS allocation, national digital identity, and AWS deployment.',
+    scope: 'End-to-end civic platform delivery from build to launch: admin and public frontends, backend, GIS allocation, national digital identity, and AWS deployment.',
     outcomes: [
-      'Kept garden-plot balloting fair for 150 residents signed up at release; the platform is now live in Tengah with national rollout planned.',
+      'Took Churp from build to its 29 Nov 2026 launch alongside Tengah’s first allotment garden plots, keeping balloting fair for the 80 households in its first ballot cycle for 44 plots.',
       'Project funded by a S$20K Sparks Community Innovation Fund award.',
     ],
   },
@@ -1471,6 +1497,7 @@ const experienceStartById: Record<string, string> = {
   'career-amazon-vision': '2026-07-01',
   'career-abbott-contract': '2026-06-01',
   'career-abbott-intern': '2026-01-01',
+  'career-churp-founding': '2026-11-01',
   'career-pa-churp': '2025-09-01',
   'career-ntuc-active-ageing': '2025-09-01',
   'nus-education': '2023-08-01',

@@ -163,8 +163,10 @@ const METRIC = [
   // "3 imaging workstreams" are counts of things the same sentence then lists.
   // Drones, targets, trials and runs came with swarmline.main ("30 drones
   // confirmed all 8 walking targets in 10 of 10 seeded runs"), which read as
-  // unmeasured without them; dryers and defects with the Nov 2026 master CV.
-  { kind: 'population', cls: 'scale', re: /\b\d[\d,]*\s+(?:[a-z]+\s+)?(?:teams?|students?|candidates?|programs?|users?|sites?|models?|services?|plants?|tests?|assertions?|residents?|inputs?|approaches|workstreams?|drones?|targets?|trials?|runs?|sign-ups?|dryers?|defects?)\b/gi },
+  // unmeasured without them; dryers and defects with the Nov 2026 master CV;
+  // households and plots with Churp's launch figures ("80 households competing
+  // for 44 plots"), which replaced its 150 sign-ups.
+  { kind: 'population', cls: 'scale', re: /\b\d[\d,]*\s+(?:[a-z]+\s+)?(?:teams?|students?|candidates?|programs?|users?|sites?|models?|services?|plants?|tests?|assertions?|residents?|inputs?|approaches|workstreams?|drones?|targets?|trials?|runs?|sign-ups?|dryers?|defects?|households?|plots?)\b/gi },
   { kind: 'of-n', cls: 'scale', re: /\b(?:class|cohort|field|group)\s+of\s+\d+/gi },
   { kind: 'rank', cls: 'outcome', re: /\btop\s+(?:\d+|quartile|quarter|half)\b/gi },
 ];
@@ -991,10 +993,11 @@ export const checkResume = (bullets, { candidates = [], rephrasings = {}, skillT
  * so the defect lives on the entry rather than on any bullet.
  *
  * `today` is pinned, not read from the clock, so the report is reproducible. It
- * moves when an entry's end month passes it: 2026-10 since the Amazon role ended
- * that month, or its correct past tense reads as an ongoing role's.
+ * moves when an entry's end month passes it: 2026-10 when the Amazon role ended
+ * that month, 2026-11 since People's Association did (Churp's launch), or its
+ * correct past tense reads as an ongoing role's.
  */
-export const checkPool = (entries, { today = '2026-10' } = {}) => {
+export const checkPool = (entries, { today = '2026-11' } = {}) => {
   const findings = [];
   const texts = entries.flatMap((entry) => entry.bullets.map((bullet) => ({
     ...bullet, sectionType: entry.sectionType, entryId: entry.entryId,

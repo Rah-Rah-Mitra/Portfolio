@@ -477,14 +477,20 @@ describe('the real corpus', () => {
     // "Built vision systems" gone "Led" (stack, sparks, maritime) is top again.
     // 54 since 2026-11-14: amazon-vision.recognition, worded from the BlendED
     // evaluation (docs/resume-detail-gaps.md §21).
-    expect(report.metrics.bullets).toBe(54);
+    // 59 since Churp's launch (2026-11-29): the post-launch role's five bullets,
+    // one of them measured ("358+ users"). PA's 150 sign-ups became "80
+    // households competing for 44 plots", which reads as measured because
+    // households and plots joined the population nouns.
+    expect(report.metrics.bullets).toBe(59);
     expect(report.metrics.topOpener).toEqual({ openers: ['Led'], count: 3 });
     // 0.63 with the outcome/scale classifier (Nov 2026): dB, °C and "N of M" are
     // read now, a decimal before a unit is no longer masked as a version, and
     // dryers and defects joined the population nouns, so robustness ("up to
     // 0.7 dB") and relaxation ("2 QP defects") count.
     // 0.62 since 2026-11-14: amazon-vision.recognition carries no measurement.
-    expect(report.metrics.metricCoverage).toBe(0.62);
+    // 0.58 since Churp's launch: four of the post-launch role's five duties are
+    // unmeasured.
+    expect(report.metrics.metricCoverage).toBe(0.58);
     // Was the headline finding: seven of ten project bullets opened "Built", and
     // 24% of the pool carried a measurement. The 2026-11 pass spread the openers
     // and wrote the measurements in digits, so this rule now finds nothing in
@@ -600,7 +606,8 @@ describe('the real corpus', () => {
       // repeat back. The three family caps hold (build, train, design).
       // 18:31: the shorter wording drops one family cap and the unused-evidence
       // note, and "Led" (stack, sparks, maritime) is the top opener again.
-      general: { bullets: 41, top: 2, codes: 'frame-repeat,unquantified,verb-family-cap,verb-family-cap' },
+      // Churp's launch (2026-11-29) adds the post-launch role's five bullets.
+      general: { bullets: 46, top: 2, codes: 'frame-repeat,unquantified,verb-family-cap,verb-family-cap' },
     });
   });
 

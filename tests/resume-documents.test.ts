@@ -147,14 +147,22 @@ describe('the shipped documents are a function of the content pool', () => {
       // her letter's title, and the fit gave software-engineer pa.churp's short
       // and highlights abbott-intern.digital-twin's short. Every DOCX holds each
       // selected sentence verbatim (159 checked).
-      'software-engineer': 'a6f91f41ebdf1953',
-      'solution-architect': '58f32b1fcb264646',
-      'ai-engineer': '83e48648d2b056c2',
-      'operations-research-engineer': 'fe7229ef035a0fce',
+      // Seven moved on 2026-11-29, rebuilt in place through Word, for Churp's
+      // launch: pa.churp says "launched in Tengah" where it said "now live",
+      // pa.singpass trades the 150 waitlist sign-ups (no longer valid) for "80
+      // households competing for 44 plots in the first ballot cycle", pa.sparks
+      // says a 9-person team (it was always 9, not 11), and general adds the
+      // post-launch Churp role's five bullets, grouped above PA. cyber-security
+      // carries no PA bullet and did not move. Every DOCX holds each selected
+      // sentence verbatim (164 checked).
+      'software-engineer': '375a7bf03691da8e',
+      'solution-architect': '85505380845131f3',
+      'ai-engineer': '4bc694841b4fefd7',
+      'operations-research-engineer': '899008ea1f492306',
       'cyber-security': '0375f1757dcf595d',
-      'civic-tech-solution-architect': '60b3ab647aaa2308',
-      highlights: '10a403a31a31def0',
-      general: '31eabf53768a7d32',
+      'civic-tech-solution-architect': '50ee4928fe4d397c',
+      highlights: '6255a992cf32857f',
+      general: '2b8a0cd062d6309e',
     });
   });
 

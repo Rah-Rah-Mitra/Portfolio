@@ -273,6 +273,8 @@
           "id": "support",
           "rank": 1,
           "text": {
+            "short": "Fielded questions as first point of contact for Churp, a balloting platform that drew 350+ users in a day.",
+            "standard": "Fielded questions from residents, garden operators, and PA staff as first point of contact for Churp, a garden-plot balloting platform that drew 350+ users within a day of launch.",
             "full": "Fielded questions from residents, garden operators, and PA staff through community centres and the Residents' Network as first point of contact for Churp, a garden-plot balloting platform that drew 350+ users within a day of launch."
           }
         },
@@ -287,6 +289,7 @@
           "id": "triage",
           "rank": 3,
           "text": {
+            "short": "Triaged sign-in, eligibility, ballot, and plot issues, resolving or escalating each one.",
             "full": "Triaged issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one."
           }
         },
@@ -294,6 +297,7 @@
           "id": "audit",
           "rank": 4,
           "text": {
+            "short": "Explained allocation outcomes to residents and PA staff from the 4-control-point audit trail.",
             "full": "Explained allocation outcomes to residents and PA staff from the platform's 4-control-point audit trail, giving contested results an evidence-based answer."
           }
         },
@@ -301,6 +305,7 @@
           "id": "coordination",
           "rank": 5,
           "text": {
+            "short": "Coordinate incidents and releases with People's Association, Tengah partners, and PA ICT.",
             "full": "Coordinate incidents and releases with People's Association, Tengah community partners, and PA ICT, and prepare for onboarding further sites for national rollout."
           }
         }

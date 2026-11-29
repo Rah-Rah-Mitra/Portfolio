@@ -866,3 +866,26 @@ GitHub" as link text, "Owned most…", and the modest recognition bullet.
 - **Left out of the sample.** Its "critical-failure diagnosis from days to under
   an hour across 5+ plants" is one of the Abbott fault-detection claims retired on
   8 Nov 2026 (§18), so it did not go in.
+
+**The Churp role on every one-pager, same day.** Rahul asked for shorter wordings
+and for the role on all the résumés. New tiers, each checked against the role's
+own sentences:
+
+- support short: "Fielded questions as first point of contact for Churp, a
+  balloting platform that drew 350+ users in a day." It says what Churp is, which
+  matters on cyber-security, the one résumé with no PA entry.
+- support standard: the full sentence without the channel clause.
+- Shorts for triage, audit and coordination. Feedback's full wording is already
+  one line.
+
+Each one-pager now prints the role above PA:
+
+- support at standard on solution-architect and ai-engineer;
+- support at short on operations-research, software-engineer, cyber-security and
+  highlights;
+- support and triage on civic.
+
+All stay at 9pt. The two that were full paid with the trim ladder and the
+short-first fit: software-engineer dropped `pa.singpass` and took
+`abbott-intern.digital-twin`'s short; highlights dropped `pa.stack` and took
+ADAM's short; cyber-security took the shorts of ADAM and `sr-reproduction`.

@@ -1075,8 +1075,9 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   print `standard` at 9pt, `amazon-vision.isp` retired), and on 2026-11-29 for
   Churp's launch (§22: People's Association ends Nov 2026 and is a 9-person team,
   never 11; the 150 waitlist sign-ups gave way to 80 households competing for 44
-  plots; the post-launch role `churp-founding` prints three of its five
-  bullets on general above PA, `full` tier only; both roles titled "(Sparks
+  plots; the post-launch role `churp-founding` prints above PA on all eight:
+  three of its five bullets on general, one on each one-pager (two on civic)
+  from its own short and standard wordings; both roles titled "(Sparks
   Citizen Developer)", organizations "(Pro Bono)"; then an outside review's
   smaller fixes: general's summary rewritten, civic's Abbott bullets made
   concrete, Volt Pulse "(Top 8 of 50+ teams)", the start date "Jul 2027"). The

@@ -163,13 +163,21 @@ describe('the shipped documents are a function of the content pool', () => {
       // rebuild and its verification. The "Jul 2027" start date, "(Pro Bono)"
       // and Volt Pulse's "(Top 8 of 50+ teams)" are headings and header, which
       // this does not hash, so the other six did not move.
-      'software-engineer': '375a7bf03691da8e',
-      'solution-architect': '85505380845131f3',
-      'ai-engineer': '4bc694841b4fefd7',
-      'operations-research-engineer': '899008ea1f492306',
-      'cyber-security': '0375f1757dcf595d',
-      'civic-tech-solution-architect': 'c333dd7a1c43ff8e',
-      highlights: '6255a992cf32857f',
+      // The seven one-pagers moved again that day, rebuilt in place through Word:
+      // each carries the Churp role (support, at short on four; civic adds
+      // triage), the role's new short and standard wordings landed, and the fit
+      // took singpass off software-engineer, stack off highlights, and short
+      // wordings for abbott-intern.digital-twin (software-engineer),
+      // abbott-contract.fault-detection (cyber-security, highlights) and
+      // amazon-vision.sr-reproduction (cyber-security), all at 9pt. general did
+      // not move. Every DOCX holds each selected sentence verbatim (169 checked).
+      'software-engineer': 'aa35c58c4c6d9300',
+      'solution-architect': '1d5a3afd4f22bdcb',
+      'ai-engineer': '187df298b565dd68',
+      'operations-research-engineer': '065194856e311005',
+      'cyber-security': 'f4c97e817b479c20',
+      'civic-tech-solution-architect': '4f444d7dd898f649',
+      highlights: 'fcff0b448fe7a18f',
       general: '2348b0a1adf07995',
     });
   });

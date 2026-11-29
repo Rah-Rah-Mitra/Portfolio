@@ -25,6 +25,13 @@
       "title": "WORK EXPERIENCE",
       "entries": [
         {
+          "id": "churp-founding",
+          "bullets": [
+            "support",
+            "triage"
+          ]
+        },
+        {
           "id": "stmicro-or",
           "bullets": [
             "layout-agnostic"

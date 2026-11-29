@@ -24,6 +24,15 @@
       "title": "WORK EXPERIENCE",
       "entries": [
         {
+          "id": "churp-founding",
+          "bullets": [
+            {
+              "id": "support",
+              "tier": "short"
+            }
+          ]
+        },
+        {
           "id": "stmicro-or",
           "bullets": [
             "layout-agnostic"
@@ -32,7 +41,10 @@
         {
           "id": "abbott-contract",
           "bullets": [
-            "fault-detection",
+            {
+              "id": "fault-detection",
+              "tier": "short"
+            },
             "guardrails"
           ]
         },
@@ -52,7 +64,10 @@
         {
           "id": "amazon-vision",
           "bullets": [
-            "sr-reproduction",
+            {
+              "id": "sr-reproduction",
+              "tier": "short"
+            },
             {
               "id": "recognition",
               "tier": "short"

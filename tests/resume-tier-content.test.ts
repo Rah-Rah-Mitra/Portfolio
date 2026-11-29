@@ -29,9 +29,12 @@ describe('the tier guard', () => {
 
   it('has tier texts to guard', () => {
     // 9 standard and 7 short from master-cv-improvements.md (8 Nov 2026), and
-    // one of each since 2026-11-14 for amazon-vision.recognition.
-    expect(rows.filter((row) => row.tier === 'standard')).toHaveLength(10);
-    expect(rows.filter((row) => row.tier === 'short')).toHaveLength(8);
+    // one of each since 2026-11-14 for amazon-vision.recognition. On 2026-11-29
+    // the Churp role took a standard for support and shorts for support, triage,
+    // audit and coordination, so the one-pagers can carry it (feedback's full
+    // wording is already one line).
+    expect(rows.filter((row) => row.tier === 'standard')).toHaveLength(11);
+    expect(rows.filter((row) => row.tier === 'short')).toHaveLength(12);
   });
 
   // At each entry's reference size (referenceBodyPt): 10pt, or 9pt for STMicro

@@ -24,6 +24,15 @@
       "title": "WORK EXPERIENCE",
       "entries": [
         {
+          "id": "churp-founding",
+          "bullets": [
+            {
+              "id": "support",
+              "tier": "short"
+            }
+          ]
+        },
+        {
           "id": "stmicro-or",
           "bullets": [
             "layout-agnostic"
@@ -32,7 +41,10 @@
         {
           "id": "abbott-contract",
           "bullets": [
-            "fault-detection",
+            {
+              "id": "fault-detection",
+              "tier": "short"
+            },
             {
               "id": "setpoint",
               "tier": "short"
@@ -60,7 +72,6 @@
               "id": "churp",
               "tier": "short"
             },
-            "stack",
             "singpass",
             "sparks"
           ]

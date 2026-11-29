@@ -1054,7 +1054,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
 - `public/resume/generated/*` are **build artifacts — never hand-edit them.**
   Source of truth is `scripts/resume/content/*.json` (entry/bullet pools +
   per-role configs in `content/resumes/`). Styling lives in two interchangeable
-  modules exposing the same ten names: `scripts/resume/nus_style.py` (Arial,
+  modules exposing the same names: `scripts/resume/nus_style.py` (Arial,
   A4, the NUS CDE layout — **the default since 2026-11**, measured out of
   Rahul's own master CV) and `scripts/resume/harvard_style.py` (Times New Roman,
   Harvard OCS layout — still an option, `--style harvard`). `docx_base.py` holds
@@ -1155,17 +1155,34 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   projects are
   never grouped. `company`/`group_by_company` in build_resumes.py and
   `company`/`groupByCompany` in resumeAssemble.mjs are the same rule twice.
-  **The progression rule** (Rahul, 2026-11-29): one company's neighbouring
-  entries are joined by a thin vertical line from the first bold line down to
-  the next, as LinkedIn draws a progression, with no title or order changed and
-  no line added. It is a left paragraph border (w:sz 4, w:space 31, 808080) on
-  the first entry's bullets and on the blank line before the next, which takes
-  the bullets' indents so Word joins them into one rule; Word draws it 0.48pt
-  wide, 0.72pt right of the margin. nus only (`nus_style.py CONNECTOR_*`,
-  `resumeStyles.mjs connector`; harvard accepts the flags and draws nothing).
-  `connect`/`connectAbove` on assembled items carry it; `verify_resumes.py`
-  fails a DOCX whose same-company headings are not joined, or whose different
-  companies are.
+  **The progression timeline** (Rahul, 2026-11-29; design E2, picked from six
+  drawn through Word, which replaced that morning's plain left-border rule): one
+  company's neighbouring entries get a node beside each title in the left
+  margin, a ring while the entry runs (no `end`) and a filled dot once it has
+  ended, joined by a rail, all 808080, as LinkedIn draws a progression. No
+  title, order or line changes. They are DrawingML shapes anchored to the
+  paragraphs they pass (wp:anchor, wrapNone: nothing reads them as text), each
+  paragraph with its own stretch of rail so Word carries it over a page break;
+  a border could not do it (Word draws a left border at most 31pt left of the
+  text, and the bullets start 33pt in; `w:bar` draws nothing). Each shape's run
+  goes BEFORE its paragraph's text: Word anchors a shape on the line its run is
+  on, so one after the text of a split paragraph landed on the next page.
+  Geometry, the same in `nus_style.py TIMELINE_*` and `resumeStyles.mjs
+  timeline`: centre x −6.5pt from the text column, node at the title's
+  capitals' middle (0.579 em below its line top), filled 3.2pt, ring 3.6pt with
+  a 0.7pt stroke, rail 0.5pt, every stretch 0.25pt into the next. python-docx
+  cannot measure text, so `nus_style.finish` (the builder calls it last;
+  harvard's is a no-op) gets each marked paragraph's line count from
+  `scripts/resume/measure_lines.mjs`, the custom builder's own wrapper, so the
+  canonical build now needs Node. It cannot paginate either, so a stretch is
+  its whole paragraph; `tests/resume-render.test.ts` fails if a canonical
+  résumé would split one over a page. The custom builder draws each placed
+  piece in the PDF and, in the DOCX, stops a split paragraph's stretch at the
+  page foot and hangs the rest up from the next paragraph (`pieces`, from
+  flow). Assembled items carry it: `node`, `connectAbove`, `connectBelow` on
+  entries, `connect` on bullets. `verify_resumes.py` checks every paragraph:
+  a rail exactly at the joined titles and the paragraphs between them, and the
+  right node at each joined title.
 - One-page fit trim ladder (in order): drop coursework bullet → reduce
   3-bullet entries to 2 → drop least-relevant project → then typography, which
   is the style's own ladder: `nus` holds 0.5" margins and steps the body
@@ -1202,7 +1219,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   count and start page, identical but for one known miss (since 2026-11-29: in
   "general, deep detail on 3 pages" Word keeps the blank line before the Abbott
   internship at the foot of page 1, where the builder opens page 2 with it; the
-  page counts agree, it fails with the progression rule off too, and only the
+  page counts agree, it fails with the progression timeline off too, and only the
   deep custom build lands a blank there). What that took, each pinned in
   `tests/resume-word-layout.test.ts`: widths measured unkerned (Word does not
   kern; pdfkit's kerned widths kept words Word wraps); a line break after a

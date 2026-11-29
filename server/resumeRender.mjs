@@ -170,11 +170,25 @@ const draw = (doc, placed, pages, marginLR, style) => {
       const ruleY = PAGE_H - (item.boxTop - item.lines.length * item.size * LINE_RATIO) + (style.ruleGap ?? 0);
       style.drawRule(doc, marginLR, ruleY, contentWidth);
     }
-    // The progression rule: the paragraph's whole line box, so consecutive
-    // linked paragraphs draw one unbroken line, as Word joins their borders.
-    if (item.connector && style.connector) {
-      const { dx, width, color } = style.connector;
-      doc.rect(marginLR + dx, PAGE_H - item.boxTop, width, item.lines.length * item.size * LINE_RATIO).fillColor(color).fill();
+    // The progression timeline: this piece's stretch of rail, then its node
+    // over it, so an open node's white fill hides the rail inside the ring.
+    if (item.timeline && style.timeline) {
+      const t = style.timeline;
+      const x = marginLR + t.x;
+      const top = PAGE_H - item.boxTop;
+      const span = style.railSpan(item.timeline, item.lines.length, item.size);
+      if (span) {
+        doc.rect(x - t.rail / 2, top + span.from, t.rail, span.to - span.from + (span.joins ? t.overlap : 0))
+          .fillColor(t.color).fill();
+      }
+      if (item.timeline.node && !item.continued) {
+        const y = top + style.nodeY(item.size);
+        if (item.timeline.node === 'open') {
+          doc.save().lineWidth(t.openStroke).circle(x, y, t.openNode / 2).fillAndStroke('#FFFFFF', t.color).restore();
+        } else {
+          doc.circle(x, y, t.node / 2).fillColor(t.color).fill();
+        }
+      }
     }
   }
 };
@@ -490,7 +504,8 @@ export const layoutResume = (spec, pools, profile, { bodyPt, marginIn, style: st
     (marginIn ?? spec.marginIn ?? style.marginLR / 72) * 72, style);
   attempt.doc.end();
   // A paragraph split over a page break is one paragraph to Word: its lines
-  // summed, on the page it starts.
+  // summed, on the page it starts, and marked `split`. `timeline`: the
+  // progression timeline's rail runs beside it.
   const paragraphs = [];
   for (const item of attempt.placed) {
     const text = item.lines.map((line) => line.map((run) => run.text).join('')).join(' ').trim();
@@ -498,7 +513,12 @@ export const layoutResume = (spec, pools, profile, { bodyPt, marginIn, style: st
     if (row) {
       row.lines += item.lines.length;
       row.text = `${row.text} ${text}`;
-    } else paragraphs[item.paragraph] = { lines: item.lines.length, page: item.page + 1, text };
+      row.split = true;
+    } else {
+      paragraphs[item.paragraph] = {
+        lines: item.lines.length, page: item.page + 1, text, ...(item.timeline ? { timeline: true } : {}),
+      };
+    }
   }
   return { pages: attempt.pages, paragraphs };
 };
@@ -519,13 +539,26 @@ export const renderResumeDocx = async (spec, pools, profile, { bodyPt, marginIn,
   // A measuring document, so a heading that cannot hold its date is split
   // where the PDF split it (headingLayout) rather than where Word would.
   const doc = new PDFDocument({ size: [style.pageW, style.pageH], autoFirstPage: false });
+  const items = assemble(spec, pools);
+  const bodySize = bodyPt ?? style.bodyPt;
+  // The PDF pass's pagination, which is Word's: each paragraph's pieces (lines
+  // and page), so the progression timeline's shapes follow a page break.
+  const marginLR = marginTwips / 20;
+  const { placed } = flow(style.buildBlocks({ doc, items, profile, bodyPt: bodySize, contentWidth: style.pageW - marginLR * 2 }),
+    marginLR, style);
+  const pieces = new Map();
+  for (const piece of placed) {
+    if (!pieces.has(piece.paragraph)) pieces.set(piece.paragraph, []);
+    pieces.get(piece.paragraph).push({ lines: piece.lines.length, page: piece.page });
+  }
   const children = style.docxChildren({
     docx,
     doc,
-    items: assemble(spec, pools),
+    items,
     profile,
-    bodyPt: bodyPt ?? style.bodyPt,
+    bodyPt: bodySize,
     contentTwips: A4_W_TWIP - marginTwips * 2,
+    pieces,
   });
   doc.end();
 

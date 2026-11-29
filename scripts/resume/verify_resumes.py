@@ -73,15 +73,30 @@ def flatten(value):
     return re.sub(r"\s*([-.])\s*", r"\1", re.sub(r"\s+", " ", value))
 
 
-def verify_grouping(config, docx):
+def shapes(p, kind):
+    """The names of a paragraph's progression-timeline shapes of one kind
+    ("rail", or "node" for "progression node open|filled")."""
+    return [n for n in p._p.xpath(".//wp:docPr/@name") if n.startswith(f"progression {kind}")]
+
+
+def verify_grouping(config, docx, timeline=True):
     """No company's entries are split by another entry (the 2026-11-02 rule).
 
     Reads the order the DOCX actually prints, from its bold entry headings, so a
     builder that sorted correctly and wrote out of order still fails here.
+
+    `timeline` (nus): the progression timeline (2026-11-29) joins one company's
+    neighbouring entries and nothing else: a node at each joined title, open for
+    an entry still running and filled for one that ended, and a stretch of rail
+    at those titles and at every paragraph between them.
     """
     slug = config["slug"]
     paragraphs = Document(docx).paragraphs
-    heads = [i for i, p in enumerate(paragraphs) if p.runs and p.runs[0].bold]
+    railed, noded = set(), {}
+    # A heading's first run with text is bold; a timeline shape's run, which
+    # has none, comes before it.
+    heads = [i for i, p in enumerate(paragraphs)
+             if next((r.bold for r in p.runs if r.text), False)]
     for section in config["sections"]:
         if section["type"] in ("summary", "skills", "projects"):
             continue
@@ -98,16 +113,21 @@ def verify_grouping(config, docx):
             spots = [k for k, c in enumerate(printed) if c == name]
             check(spots == list(range(spots[0], spots[0] + len(spots))),
                   f"{slug}: {section['type']} splits {name}'s entries")
-        # The progression rule (2026-11-29): every paragraph between two of one
-        # company's headings carries the left border that draws it, and none
-        # between two different companies' headings does.
         order = sorted(at, key=at.get)
         for a, b in zip(order, order[1:]):
-            ruled = [bool(p._p.xpath("./w:pPr/w:pBdr/w:left")) for p in paragraphs[at[a] + 1:at[b]]]
             if company(pool[a]) == company(pool[b]):
-                check(ruled and all(ruled), f"{slug}: no progression rule from {a} to {b}")
-            else:
-                check(not any(ruled), f"{slug}: a progression rule joins {a} and {b}")
+                railed.update(range(at[a], at[b] + 1))
+                for i in (a, b):
+                    noded[at[i]] = f"progression node {'filled' if pool[i].get('end') else 'open'}"
+    if not timeline:
+        return
+    for k, p in enumerate(paragraphs):
+        rail = bool(shapes(p, "rail"))
+        check(rail == (k in railed), f"{slug}: paragraph {k} ({p.text[:40]!r}) "
+              + ("has no progression rail" if k in railed else "has a progression rail it should not"))
+        node = shapes(p, "node")
+        want = [noded[k]] if k in noded else []
+        check(node == want, f"{slug}: paragraph {k} ({p.text[:40]!r}) has nodes {node}, wants {want}")
 
 
 def verify_slug(slug, pages, edition, style):
@@ -167,7 +187,7 @@ def main():
         verify_slug(config["slug"], config["pages"], args.edition, style)
         docx = GENERATED / f"rahul-mitra-{config['slug']}-{args.edition}.docx"
         if docx.exists():
-            verify_grouping(config, docx)
+            verify_grouping(config, docx, timeline=args.style == "nus")
 
     if failures:
         print(f"FAIL ({len(failures)}):")

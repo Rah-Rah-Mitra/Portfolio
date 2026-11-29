@@ -113,15 +113,17 @@ def add_section_header(doc, title, first=False, body_pt=BODY_PT):
     return p
 
 
-def add_entry(doc, width, section_type, entry, role, first=False, body_pt=BODY_PT, connect_above=False):
+def add_entry(doc, width, section_type, entry, role, first=False, body_pt=BODY_PT, connect_above=False,
+              connect_below=False, node=None):
     """Two-line Harvard entry: bold org + right col; italic role + right col.
 
     Projects render as a single line (name + date) whether or not they carry a
     role: the role reads as a label there, and the second line would cost the
     one-pagers a line per project. Which shape a section gets is the style's
     decision, not a function of whether `role` happens to be set -- that is why
-    section_type is passed in. `connect_above` (nus's progression rule) is
-    accepted and ignored: harvard ships nothing and draws no rule.
+    section_type is passed in. `connect_above`, `connect_below` and `node`
+    (nus's progression timeline) are accepted and ignored: harvard ships nothing
+    and draws no timeline.
     """
     org = entry["organization"]
     date = entry["dateLabel"]
@@ -164,3 +166,8 @@ def add_text(doc, text, body_pt=BODY_PT):
     p = para(doc, space_after=1)
     p.add_run(text)
     return p
+
+
+def finish(doc, body_pt=BODY_PT, margin_in=None):
+    """nus draws its progression timeline here; harvard draws none."""
+    return None

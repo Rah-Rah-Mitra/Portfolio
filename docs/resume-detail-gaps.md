@@ -909,3 +909,20 @@ been picked. The room went back to what the Churp role had cost:
 
 Highlights kept `pa.stack` off and the Churp line at one line. Putting stack
 back would have shortened both ADAM and STMicro.
+
+**The progression line becomes a timeline, same evening.** Rahul asked for a
+more presentable design than the plain hairline, "something on the ends or a
+cleaner representation". Six designs were drawn through Word on the
+software-engineer résumé: the hairline, the hairline with filled or hollow end
+dots, a dotted rail, and a timeline in the left margin with a dot beside each
+title (E), or with the current role's dot open (E2). He picked E2. The hairline
+had read like one of Word's change bars.
+
+Both builders now draw a node beside each joined title, a ring while the role
+runs and a filled dot once it ended, and a rail between them in the margin.
+These are shapes anchored to the paragraphs, so nothing moves, no line is added
+and a parser reads nothing new. The Python builder takes each paragraph's line
+count from the custom builder's wrapper, which matches Word line for line. In
+Word's PDFs every node sits within 0.06pt of its title's capitals' middle and
+every rail runs node to node without a gap (all eight résumés, 2026-11-29). The
+Word parity matrix is unchanged by it.

@@ -77,9 +77,39 @@ export const wrapRuns = (doc, runs, firstWidth, restWidth) => {
 };
 
 // A block is one Word paragraph: its wrapped lines plus its spacing rules.
-export const block = (lines, { size, spaceBefore = 0, spaceAfter = 0, keepWithNext = false, rule = false, indent = 0, hanging = 0, align = 'left', rightRun = null, heading = null, wrapped = false, connector = false }) => ({
-  lines, size, spaceBefore, spaceAfter, keepWithNext, rule, indent, hanging, align, rightRun, heading, wrapped, connector,
+export const block = (lines, { size, spaceBefore = 0, spaceAfter = 0, keepWithNext = false, rule = false, indent = 0, hanging = 0, align = 'left', rightRun = null, heading = null, wrapped = false, timeline = null }) => ({
+  lines, size, spaceBefore, spaceAfter, keepWithNext, rule, indent, hanging, align, rightRun, heading, wrapped, timeline,
 });
+
+// A shape anchored to its paragraph: DrawingML wp:anchor with no wrap, so it
+// moves no text and adds nothing a parser reads as text. x is from the text
+// column's left edge, y from the paragraph's top, both in points. nus_style.py
+// _shape writes the same XML for the canonical résumés.
+const EMU = 12700;
+const emu = (pt) => Math.round(pt * EMU);
+export const anchoredShapeXml = ({ id, name, geom, x, y, w, h, fill, line = null, lineW = 0, z }) => {
+  const ln = line
+    ? `<a:ln w="${emu(lineW)}"><a:solidFill><a:srgbClr val="${line}"/></a:solidFill></a:ln>`
+    : '<a:ln><a:noFill/></a:ln>';
+  return '<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    + ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+    + ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+    + ' xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:drawing>'
+    + `<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${z}" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">`
+    + '<wp:simplePos x="0" y="0"/>'
+    + `<wp:positionH relativeFrom="column"><wp:posOffset>${emu(x)}</wp:posOffset></wp:positionH>`
+    + `<wp:positionV relativeFrom="paragraph"><wp:posOffset>${emu(y)}</wp:posOffset></wp:positionV>`
+    + `<wp:extent cx="${emu(w)}" cy="${emu(h)}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>`
+    + `<wp:docPr id="${id}" name="${name}"/><wp:cNvGraphicFramePr/>`
+    + '<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/>'
+    + `<wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="${geom}"><a:avLst/></a:prstGeom>`
+    + `<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill>${ln}</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>`
+    + '</wp:anchor></w:drawing></w:r>';
+};
+// Word stacks anchored shapes by relativeHeight: every rail below every node,
+// so an open node's white fill hides the rail inside its ring.
+const RAIL_Z = 251658240;
+const NODE_Z = 251700000;
 
 const one = (doc, text, font, size, extra = {}) =>
   [[{ text, font, size, width: measure(doc, text, font, size), ...extra }]];
@@ -145,6 +175,16 @@ const headingRuns = (docx, layout, right, textRun, rightRun) => {
   if (layout.rest) runs.push(textRun(layout.rest, { break: 1 }));
   return runs;
 };
+
+/**
+ * The progression timeline at an entry's title: its node (open while the entry
+ * runs, filled once it ended) and which way its rail goes, up to the entry
+ * above (`connectAbove`) and down to the one below (`connectBelow`); null for
+ * an entry no other of its company sits beside. resumeAssemble.mjs decides.
+ */
+const entryTimeline = (item) => (item.node
+  ? { node: item.node, above: Boolean(item.connectAbove), below: Boolean(item.connectBelow) }
+  : null);
 
 // ── harvard ───────────────────────────────────────────────────────────────
 // Calibrated by extracting glyph positions from the Word-built
@@ -403,11 +443,35 @@ const nus = {
   // a point below Word's). Word also runs a paragraph border 1.44pt past each
   // margin (x 34.56-560.86 on a 36-559.28 text column).
   ruleGap: 0,
-  // The progression rule between one company's entries (nus_style.py
-  // CONNECTOR_*): a left border at w:sz 4, w:space 31 on the bullets' indents,
-  // which Word draws as a 0.48pt band 0.72pt right of the margin, one per line
-  // box, in 50% grey (measured off Word's own PDF, 2026-11-29).
-  connector: { dx: 0.72, width: 0.48, color: '#808080', sz: 4, space: 31, docxColor: '808080' },
+  // The progression timeline between one company's entries (Rahul,
+  // 2026-11-29, design E2 of the six drawn through Word): a node beside each
+  // title in the left margin, a ring (open) while the entry runs and a dot
+  // (filled) once it has ended, joined by a rail, all 50% grey. Drawn shapes,
+  // not text or borders: no line is added and no parser reads them. x is the
+  // centre of nodes and rail, left of the text column; capHalf is half the
+  // capitals' height (Arial and Helvetica, 718/1000), so a node sits at the
+  // middle of its title's capitals; overlap runs each stretch of rail a little
+  // into the next paragraph's so no seam shows. nus_style.py TIMELINE_* agrees.
+  timeline: {
+    x: -6.5, rail: 0.5, node: 3.2, openNode: 3.6, openStroke: 0.7, overlap: 0.25,
+    capHalf: 0.359, color: '#808080', docxColor: '808080',
+  },
+  /** A title's node centre below its line top, in points. */
+  nodeY(size) {
+    return size * (this.ascentRatio - this.timeline.capHalf);
+  },
+  /**
+   * The stretch of rail beside one paragraph (or one page's piece of it), in
+   * points below its top: a title's runs from its node down (below), from its
+   * top to its node (above), or both; any other paragraph's spans its lines.
+   * `joins`: it carries on into the next paragraph, so it takes the overlap.
+   */
+  railSpan(timeline, lines, size) {
+    const nodeY = this.nodeY(size);
+    const from = timeline.node && !timeline.above ? nodeY : 0;
+    const to = timeline.node && !timeline.below ? nodeY : lines * size * this.lineRatio;
+    return to > from ? { from, to, joins: !timeline.node || Boolean(timeline.below) } : null;
+  },
   drawRule(doc, x, y, width) {
     const overhang = 1.44;
     doc.rect(x - overhang, y, width + overhang * 2, 2.16).fillColor('#000000').fill();
@@ -429,9 +493,9 @@ const nus = {
     // and starts the next one on the heading. Kept-with-next, the builder carried
     // the blank line over and opened the page a line lower than Word.
     const { indent, hanging } = this.bulletIndents(doc, bodyPt);
-    // A spacer under the progression rule takes the bullets' indents, as
-    // nus_style.py's does, so Word joins it to the bullets above into one line.
-    const spacer = (connector = false) => block([[]], connector ? { size: bodyPt, indent, hanging, connector } : { size: bodyPt });
+    // `rail`: the blank line between two entries of one company, which the
+    // progression timeline runs through.
+    const spacer = (rail = false) => block([[]], { size: bodyPt, timeline: rail ? {} : null });
 
     blocks.push(block(one(doc, profile.name.toUpperCase(), this.bold, this.namePt), { size: this.namePt, align: 'right' }));
     const contactRuns = [];
@@ -476,17 +540,17 @@ const nus = {
         if (item.inline) continue;
         if (!firstInSection) blocks.push(spacer(Boolean(item.connectAbove)));
         firstInSection = false;
-        const line = (text, right) => headingBlock(doc, {
-          text, font: this.bold, size: bodyPt, right: right || null, rightFont: this.bold, contentWidth,
+        const line = (text, right, timeline = null) => headingBlock(doc, {
+          text, font: this.bold, size: bodyPt, right: right || null, rightFont: this.bold, contentWidth, timeline,
         });
-        blocks.push(line(nusDatedHeading(item), item.dateLabel));
-        if (item.sectionType === 'education' && item.role) blocks.push(line(item.role, null));
+        blocks.push(line(nusDatedHeading(item), item.dateLabel, entryTimeline(item)));
+        if (item.sectionType === 'education' && item.role) blocks.push(line(item.role, null, item.connectBelow ? {} : null));
         continue;
       }
       blocks.push(block(
         wrapRuns(doc, [{ text: this.bullet + bulletLine(item), font: this.regular, size: bodyPt }],
           contentWidth - indent, contentWidth - indent - hanging),
-        { size: bodyPt, indent, hanging, connector: Boolean(item.connect) },
+        { size: bodyPt, indent, hanging, timeline: item.connect ? {} : null },
       ));
     }
     return blocks;
@@ -498,8 +562,8 @@ const nus = {
       contentWidth - indent, contentWidth - indent - hanging);
   },
 
-  docxChildren({ docx, doc, items, profile, bodyPt, contentTwips }) {
-    const { AlignmentType, BorderStyle, ExternalHyperlink, Paragraph, TabStopType, TextRun } = docx;
+  docxChildren({ docx, doc, items, profile, bodyPt, contentTwips, pieces = null }) {
+    const { AlignmentType, BorderStyle, ExternalHyperlink, ImportedXmlComponent, Paragraph, TabStopType, TextRun } = docx;
     const contentWidth = contentTwips / 20;
     const size = Math.round(bodyPt * 2);
     const single = { line: 240, lineRule: 'auto' };
@@ -509,14 +573,61 @@ const nus = {
     // 0.5417in text column, glyph hanging to its left by its own width. 0.628
     // em is "• " under Arial metrics (bullet 350 + space 278 per 1000).
     const hangingTwips = Math.round(0.628 * bodyPt * 20);
-    const { sz, space, docxColor } = this.connector;
-    const rule = { border: { left: { style: BorderStyle.SINGLE, size: sz, space, color: docxColor } } };
-    const spacer = (connector = false) => new Paragraph({
-      ...plain,
-      ...(connector ? { indent: { left: 780, hanging: hangingTwips }, ...rule } : {}),
-      children: [run(' ')],
-    });
     const children = [];
+
+    // The progression timeline as shapes anchored to the paragraphs it passes,
+    // each its own stretch of rail, so Word carries every stretch with its
+    // paragraph over a page break. `pieces` is the PDF pass's pagination (flow,
+    // which pages as Word does): where Word splits a paragraph over a page, its
+    // own stretch stops at the page foot and the next paragraph carries the rest
+    // up from its top, on the new page.
+    const t = this.timeline;
+    const advance = bodyPt * this.lineRatio;
+    let shapeId = 1000;
+    let carry = null;
+    const shape = (spec) => {
+      shapeId += 1;
+      // fromXmlString wraps what it parses in a nameless root (it printed as
+      // <undefined>, which Word refuses): the run is that root's one child.
+      return ImportedXmlComponent.fromXmlString(anchoredShapeXml({ id: shapeId, ...spec })).root[0];
+    };
+    const rail = (span) => shape({
+      name: 'progression rail', geom: 'rect', fill: t.docxColor, z: RAIL_Z + shapeId,
+      x: t.x - t.rail / 2, y: span.from, w: t.rail, h: span.to - span.from + (span.joins ? t.overlap : 0),
+    });
+    const node = (kind) => {
+      const d = kind === 'open' ? t.openNode : t.node;
+      return shape({
+        name: `progression node ${kind}`, geom: 'ellipse', z: NODE_Z + shapeId,
+        x: t.x - d / 2, y: this.nodeY(bodyPt) - d / 2, w: d, h: d,
+        ...(kind === 'open' ? { fill: 'FFFFFF', line: t.docxColor, lineW: t.openStroke } : { fill: t.docxColor }),
+      });
+    };
+    // The shapes for the paragraph about to be children[children.length]. They
+    // go before its text: Word anchors a shape at the line its run is on, so a
+    // shape written after the text of a paragraph Word splits over a page break
+    // was drawn on the next page.
+    const timelineRuns = (timeline, measured) => {
+      const index = children.length;
+      const placed = pieces?.get(index) ?? null;
+      const out = [];
+      if (carry && placed && placed[0].page === carry.page) {
+        out.push(rail({ from: -carry.lines * advance, to: 0, joins: true }));
+      }
+      carry = null;
+      if (!timeline) return out;
+      const lines = placed ? placed.reduce((sum, piece) => sum + piece.lines, 0) : measured();
+      const here = placed && placed.length > 1 ? placed[0].lines : lines;
+      if (placed && placed.length > 1) carry = placed[placed.length - 1];
+      const span = this.railSpan(timeline, here, bodyPt);
+      if (span) out.push(rail(span));
+      if (timeline.node) out.push(node(timeline.node));
+      return out;
+    };
+    const spacer = (railed = false) => {
+      const runs = timelineRuns(railed ? {} : null, () => 1);
+      return new Paragraph({ ...plain, children: [...runs, run(' ')] });
+    };
 
     children.push(new Paragraph({
       ...plain,
@@ -559,22 +670,31 @@ const nus = {
         // A real <w:tab/> before the date, as nus_style.py writes it (this used
         // to be a literal tab character inside <w:t>), and the PDF's own split
         // when the heading cannot hold its date on one line.
-        const line = (text, right) => new Paragraph({
-          ...plain,
-          keepNext: true,
-          tabStops: [{ type: TabStopType.RIGHT, position: contentTwips }],
-          children: headingRuns(docx, headingLayout(doc, { text, font: this.bold, size: bodyPt, right: right || null, contentWidth }),
-            right || null, (part, extra = {}) => run(part, { bold: true, ...extra }), (parts) => new TextRun({ size, font, bold: true, children: parts })),
-        });
-        children.push(line(nusDatedHeading(item), item.dateLabel));
-        if (item.sectionType === 'education' && item.role) children.push(line(item.role, null));
+        const line = (text, right, timeline = null) => {
+          const layout = headingLayout(doc, { text, font: this.bold, size: bodyPt, right: right || null, contentWidth });
+          return new Paragraph({
+            ...plain,
+            keepNext: true,
+            tabStops: [{ type: TabStopType.RIGHT, position: contentTwips }],
+            children: [
+              ...timelineRuns(timeline, () => layout.lines.length),
+              ...headingRuns(docx, layout, right || null, (part, extra = {}) => run(part, { bold: true, ...extra }),
+                (parts) => new TextRun({ size, font, bold: true, children: parts })),
+            ],
+          });
+        };
+        children.push(line(nusDatedHeading(item), item.dateLabel, entryTimeline(item)));
+        if (item.sectionType === 'education' && item.role) children.push(line(item.role, null, item.connectBelow ? {} : null));
         continue;
       }
+      const text = bulletLine(item);
       children.push(new Paragraph({
         ...plain,
         indent: { left: 780, hanging: hangingTwips },
-        ...(item.connect ? rule : {}),
-        children: [run(this.bullet + bulletLine(item))],
+        children: [
+          ...timelineRuns(item.connect ? {} : null, () => this.bulletWrap(doc, text, bodyPt, contentWidth).length),
+          run(this.bullet + text),
+        ],
       }));
     }
     return children;

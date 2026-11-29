@@ -56,10 +56,12 @@ cutting a bullet), action verb first, in the master CV's tense (past for
 finished work, which since Nov 2026 includes the running STMicro and Abbott
 contract roles); literal "• " bullets with a hanging indent (ATS-safe,
 deliberate, and the one place both styles depart from their source).
-Since 2026-11-29, nus joins one company's neighbouring entries with a thin grey
-vertical rule from the first bold line to the next (a left paragraph border on
-the bullets and blank line between; no text moves, no line is added; see
-CLAUDE.md's Ordering policy), and the one-pagers print projects one line each,
+Since 2026-11-29, nus joins one company's neighbouring entries with a
+progression timeline in the left margin: a node beside each title, a ring while
+the entry runs and a filled dot once it has ended, joined by a grey rail (shapes
+anchored to the paragraphs; no text moves, no line is added; the canonical build
+counts their lines with Node through `scripts/resume/measure_lines.mjs`; see
+CLAUDE.md's Ordering policy). The one-pagers print projects one line each,
 `"render": "cv-inline"`, as the master CV does.
 
 `nus_style.py` (default): Arial; 0.5" margins all round (0.667" top and

@@ -816,8 +816,13 @@ Edition 2026-12 was rebuilt in place through Word (all eight verified, page coun
   wrapped across lines on four one-pagers, and the verifier's date check failed
   them. The heading's Nov 2026 already dates it.
 - **New entry `churp-founding`.** Title: Founding Software Engineer (Sparks
-  Citizen Developer), Churp, a People's Association group (Pro bono), Nov 2026 –
-  Present. Five bullets come from Rahul's plan: support (358+ users; contact runs
+  Citizen Developer), Churp (Pro bono), Nov 2026 – Present. It first read
+  "Churp, a People's Association group", which Rahul found off, then "a Sparks
+  Initiative"; the same day he settled on plain Churp, since the body says what
+  it is (he is a Sparks Citizen Developer under PA's Sparks programme). On the
+  same day the PA build phase took the same programme
+  title, *Software Engineer (Sparks Citizen Developer), People's Association (Pro
+  bono)*, in place of "(Full Stack & Cloud)": still one title everywhere. Five bullets come from Rahul's plan: support (358+ users; contact runs
   through community centres and PA's Residents' Network), feedback, triage, audit
   and coordination. The coordination bullet says "prepare for onboarding further
   sites" because onboarding is only planned. The bullets are in the present tense

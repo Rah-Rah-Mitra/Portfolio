@@ -202,7 +202,7 @@
       "organization": "People's Association (Pro bono)",
       "location": "Singapore",
       "role": {
-        "default": "Software Engineer (Full Stack & Cloud)"
+        "default": "Software Engineer (Sparks Citizen Developer)"
       },
       "start": "2025-09",
       "end": "2026-11",
@@ -260,7 +260,7 @@
     },
     {
       "id": "churp-founding",
-      "organization": "Churp, a People's Association group (Pro bono)",
+      "organization": "Churp (Pro bono)",
       "company": "People's Association",
       "location": "Singapore",
       "role": {

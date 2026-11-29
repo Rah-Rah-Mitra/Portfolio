@@ -617,7 +617,7 @@ export const projectHighlights: ProjectHighlight[] = [
       context: 'Community garden-plot allocation needed a complete civic workflow rather than another isolated form.',
       contribution: 'Built the admin and public surfaces, backend, GIS allocation, Singpass/Myinfo identity flow, and the AWS deployment behind it. Singpass secures the sign-in; Myinfo is what keeps the ballot fair. Since launch, owns the live platform as the first point of contact for residents, garden operators, and PA staff.',
       approach: 'Full-stack delivery, GIS-based allocation, OIDC identity, and Terraform-provisioned AWS infrastructure (ECS Fargate, Multi-AZ RDS Postgres with PostGIS, ALB fronted by WAFv2, Route 53, ACM, KMS, and Secrets Manager), with stakeholder coordination, rollout planning, and post-launch user support feeding fixes back through CI/CD.',
-      outcome: 'Launched 29 Nov 2026 alongside Tengah\'s first allotment garden plots: within a day, 358+ users had signed up and 80 households had entered the first ballot cycle for 44 plots, with national rollout planned. Recognised at launch as a group under PA, produced out of the Sparks programme. Project funded by a S$20K Sparks Community Innovation Fund award.',
+      outcome: 'Launched 29 Nov 2026 alongside Tengah\'s first allotment garden plots: within a day, 358+ users had signed up and 80 households had entered the first ballot cycle for 44 plots, with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award.',
     },
   },
   {
@@ -1076,7 +1076,7 @@ const careerAndEducationNotes: FieldNote[] = [
     // Its title names Churp and it links the churp project, so it needs its own
     // merge key (fieldNoteMergeKeyById) or it would fold into the project's card.
     id: 'career-churp-founding',
-    title: 'Churp, a People\'s Association group (Pro bono) - Founding Software Engineer (Sparks Citizen Developer)',
+    title: 'Churp (Pro bono) - Founding Software Engineer (Sparks Citizen Developer)',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Nov 2026-Present',
@@ -1092,7 +1092,7 @@ const careerAndEducationNotes: FieldNote[] = [
     // experienceNotes. The Experience window is labelled "FULL RECORD - NO GAPS",
     // so a role the résumés carry had to be here too.
     id: 'career-pa-churp',
-    title: 'People\'s Association (Pro bono) - Software Engineer (Full Stack & Cloud)',
+    title: 'People\'s Association (Pro bono) - Software Engineer (Sparks Citizen Developer)',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Sep 2025-Nov 2026',
@@ -1434,14 +1434,14 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
   'career-churp-founding': {
     kind: 'professional',
     role: 'Founding Software Engineer (Sparks Citizen Developer)',
-    organization: 'Churp, a People’s Association group (Pro bono)',
+    organization: 'Churp (Pro bono)',
     location: 'Singapore',
     scope: 'Owns the live Churp platform after launch and is the first point of contact for residents, garden operators, and PA staff.',
     outcomes: ['358+ users signed up within a day of the 29 Nov 2026 soft public launch.'],
   },
   'career-pa-churp': {
     kind: 'professional',
-    role: 'Software Engineer (Full Stack & Cloud)',
+    role: 'Software Engineer (Sparks Citizen Developer)',
     organization: 'People’s Association (Pro bono)',
     location: 'Singapore',
     scope: 'End-to-end civic platform delivery from build to launch: admin and public frontends, backend, GIS allocation, national digital identity, and AWS deployment.',

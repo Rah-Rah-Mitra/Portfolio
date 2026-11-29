@@ -94,7 +94,7 @@ def company(entry):
     parentheticals, so "Abbott Laboratories (Contract)" and "Abbott
     Laboratories (Converted to Contract)" are one company. An entry whose
     organization line does not carry its company names it outright
-    (`company`): "Churp, a People's Association group (Pro bono)" is People's
+    (`company`): "Churp (Pro bono)", from PA's Sparks programme, is People's
     Association. server/resumeAssemble.mjs:company is the same rule."""
     return re.sub(r"(\s*\([^()]*\))+\s*$", "", entry.get("company") or entry["organization"]).strip().lower()
 

@@ -24,12 +24,6 @@
       "title": "WORK EXPERIENCE",
       "entries": [
         {
-          "id": "churp-founding",
-          "bullets": [
-            "support"
-          ]
-        },
-        {
           "id": "stmicro-or",
           "bullets": [
             "layout-agnostic"
@@ -47,6 +41,12 @@
           "bullets": [
             "pipeline",
             "apc"
+          ]
+        },
+        {
+          "id": "churp-founding",
+          "bullets": [
+            "support"
           ]
         }
       ]

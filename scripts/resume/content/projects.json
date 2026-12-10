@@ -74,7 +74,7 @@
           "id": "main",
           "text": {
             "full": "Modeled hybrid flow-shop scheduling as a SimPy digital twin with explicit objectives and constraints, using CP-SAT, simulation, and deployment-oriented Python tooling.",
-            "deep": "Modeled hybrid flow-shop scheduling as a SimPy discrete-event digital twin paired with an OR-Tools CP-SAT solver over interval and precedence constraints, compared against heuristic baselines, and researched robust optimization for operational uncertainty."
+            "deep": "Modeled hybrid flow-shop scheduling as a SimPy discrete-event digital twin paired with an OR-Tools CP-SAT solver over interval and precedence constraints, compared against heuristic baselines, and researched robust optimisation for operational uncertainty."
           }
         }
       ],
@@ -182,7 +182,7 @@
           "id": "main",
           "text": {
             "full": "Led model training for a maritime-inspection NLP system, fine-tuning a 109M-parameter BERT with DNN layers and gradient clipping on the ASPIRE 2A supercomputer.",
-            "deep": "Led a multidisciplinary team and owned model training for a maritime deficiency-severity forecasting system, fine-tuning a 109M-parameter BERT with DNN layers on the ASPIRE 2A supercomputer, applying gradient clipping to prevent catastrophic forgetting and hyperparameter optimization over engineered inspection-log features."
+            "deep": "Led a multidisciplinary team and owned model training for a maritime deficiency-severity forecasting system, fine-tuning a 109M-parameter BERT with DNN layers on the ASPIRE 2A supercomputer, applying gradient clipping to prevent catastrophic forgetting and hyperparameter optimisation over engineered inspection-log features."
           }
         }
       ]
@@ -266,14 +266,14 @@
     },
     {
       "id": "ie2110",
-      "organization": "IE2110 Operations Research Graph Optimization",
+      "organization": "IE2110 Operations Research Graph Optimisation",
       "sort": "2024-06",
       "dateLabel": "2024",
       "bullets": [
         {
           "id": "main",
           "text": {
-            "full": "Built LP, network-flow, and nonlinear programming models, including a Jupyter SSSP/APSP (Dijkstra) graph optimization for engineering decision support."
+            "full": "Built LP, network-flow, and nonlinear programming models, including a Jupyter SSSP/APSP (Dijkstra) graph optimisation for engineering decision support."
           }
         }
       ],

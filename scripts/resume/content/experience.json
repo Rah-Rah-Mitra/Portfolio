@@ -2,9 +2,9 @@
   "entries": [
     {
       "id": "stmicro-or",
-      "organization": "STMicroelectronics (NUS Capstone)",
+      "organization": "STMicroelectronics (NUS IE3100R Capstone)",
       "location": "Singapore",
-      "role": "Warehouse AI & Operations Research Engineer (Part-Time)",
+      "role": "Warehouse AI & Optimisation Engineer (Capstone)",
       "start": "2026-08",
       "dateLabel": "Aug 2026 – Present",
       "bullets": [
@@ -36,9 +36,9 @@
     },
     {
       "id": "abbott-contract",
-      "organization": "Abbott Laboratories (Contract)",
+      "organization": "Abbott Laboratories (Contract, Part-Time)",
       "location": "Singapore",
-      "role": "Global Operational AI Systems & Data Engineer (Part-Time)",
+      "role": "Operational AI Systems & Data Engineer",
       "start": "2026-06",
       "dateLabel": "Jun 2026 – Present",
       "bullets": [
@@ -154,7 +154,7 @@
           "text": {
             "short": "Engineered a SimPy digital twin and CP-SAT scheduler for hybrid flow-shop production.",
             "full": "Engineered a SimPy discrete-event digital twin and OR-Tools CP-SAT solver for hybrid flow-shop scheduling, comparing 3 approaches (heuristic, MIP, genetic algorithm) to produce decision-ready schedules.",
-            "deep": "Developed a SimPy discrete-event digital twin and OR-Tools CP-SAT solver for hybrid flow-shop scheduling over interval and precedence constraints, then compared 3 approaches (heuristic, MIP, and genetic algorithm) against heuristic baselines and researched robust optimization for operational uncertainty."
+            "deep": "Developed a SimPy discrete-event digital twin and OR-Tools CP-SAT solver for hybrid flow-shop scheduling over interval and precedence constraints, then compared 3 approaches (heuristic, MIP, and genetic algorithm) against heuristic baselines and researched robust optimisation for operational uncertainty."
           }
         },
         {
@@ -199,29 +199,29 @@
     },
     {
       "id": "pa",
-      "organization": "People's Association (Pro Bono)",
+      "organization": "People's Association",
       "location": "Singapore",
       "role": {
         "default": "Software Engineer (Sparks Citizen Developer)"
       },
       "start": "2025-09",
-      "end": "2026-11",
-      "dateLabel": "Sep 2025 – Nov 2026",
+      "end": "2026-08",
+      "dateLabel": "Sep 2025 – Aug 2026",
       "bullets": [
         {
           "id": "churp",
           "rank": 1,
           "text": {
             "short": "Built and deployed Churp, a civic balloting platform launched in Tengah and slated for national rollout.",
-            "full": "Designed, built, and deployed Churp, a resident-driven garden-plot balloting platform launched in Tengah and slated for national rollout, seeded by a S$20K Sparks Community Innovation Fund award."
+            "full": "Designed, built, and deployed Churp pro bono, a resident-driven garden-plot balloting platform launched on 29 Nov 2026 alongside Tengah's first allotment garden plots, funded by a S$20K Sparks Community Innovation Fund award."
           }
         },
         {
           "id": "singpass",
           "rank": 2,
           "text": {
-            "full": "Integrated Singpass Login and Myinfo (OIDC) to verify residents' identity and address, keeping balloting fair for 80 households competing for 44 plots in the first ballot cycle.",
-            "deep": "Integrated Singpass Login (OIDC) to secure resident sign-in and Myinfo to retrieve verified identity and registered address under resident consent, automating eligibility checks so garden-plot balloting stayed fair for the 80 households competing for 44 plots in the first ballot cycle."
+            "full": "Integrated Singpass Login and Myinfo (OIDC) to verify residents' identity and address, keeping balloting fair for 150 sign-ups at release.",
+            "deep": "Integrated Singpass Login (OIDC) to secure resident sign-in and Myinfo to retrieve verified identity and registered address under resident consent, automating eligibility checks so garden-plot balloting stayed fair for 150 sign-ups at release."
           }
         },
         {
@@ -260,53 +260,51 @@
     },
     {
       "id": "churp-founding",
-      "organization": "Churp (Pro Bono)",
+      "organization": "Churp",
       "company": "People's Association",
       "location": "Singapore",
       "role": {
-        "default": "Founding Software Engineer (Sparks Citizen Developer)"
+        "default": "Co-Founder & Software Engineer"
       },
-      "start": "2026-11",
-      "dateLabel": "Nov 2026 – Present",
+      "start": "2025-09",
+      "dateLabel": "Sep 2025 – Present",
       "bullets": [
         {
-          "id": "support",
+          "id": "cofounded",
           "rank": 1,
+          "text": {
+            "full": "Co-founded Churp, a 9-person volunteer civic-tech team from PA's Sparks programme, and run most engineering and resident-facing support since its 29 Nov 2026 launch, drawing 350+ users within a day."
+          }
+        },
+        {
+          "id": "support",
+          "rank": 2,
           "text": {
             "short": "Fielded questions as first point of contact for Churp, a balloting platform that drew 350+ users in a day.",
             "standard": "Fielded questions from residents, garden operators, and PA staff as first point of contact for Churp, a garden-plot balloting platform that drew 350+ users within a day of launch.",
-            "full": "Fielded questions from residents, garden operators, and PA staff through community centres and the Residents' Network as first point of contact for Churp, a garden-plot balloting platform that drew 350+ users within a day of launch."
+            "full": "Fielded questions from residents, garden operators, and PA staff through community centres and Residents' Network channels as first point of contact, triaging Singpass and Myinfo sign-in, eligibility, ballot result, and plot assignment issues into user guidance or platform fixes."
           }
         },
         {
           "id": "feedback",
-          "rank": 2,
-          "text": {
-            "full": "Turned user feedback into prioritised fixes, shipped to production through the platform's existing CI/CD."
-          }
-        },
-        {
-          "id": "triage",
           "rank": 3,
           "text": {
-            "short": "Triaged sign-in, eligibility, ballot, and plot issues, resolving or escalating each one.",
-            "full": "Triaged issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one."
-          }
-        },
-        {
-          "id": "audit",
-          "rank": 4,
-          "text": {
-            "short": "Explained allocation outcomes to residents and PA staff from the 4-control-point audit trail.",
-            "full": "Explained allocation outcomes to residents and PA staff from the platform's 4-control-point audit trail, giving contested results an evidence-based answer."
+            "full": "Turned user feedback into prioritised fixes shipped through CI/CD, and explained allocation outcomes to residents and PA staff from a 4-control-point audit trail, giving contested results an evidence-based answer for 80 households balloting for 44 plots."
           }
         },
         {
           "id": "coordination",
-          "rank": 5,
+          "rank": 4,
           "text": {
-            "short": "Coordinate incidents and releases with People's Association, Tengah partners, and PA ICT.",
-            "full": "Coordinate incidents and releases with People's Association, Tengah community partners, and PA ICT, and prepare for onboarding further sites for national rollout."
+            "short": "Coordinated incidents and releases with People's Association, Tengah partners, and PA ICT.",
+            "full": "Coordinated incidents and releases with People's Association, Tengah community partners, and PA ICT (GovTech), preparing to onboard further sites for national rollout."
+          }
+        },
+        {
+          "id": "triage",
+          "text": {
+            "short": "Triaged sign-in, eligibility, ballot, and plot issues, resolving or escalating each one.",
+            "full": "Triaged issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one."
           }
         }
       ]

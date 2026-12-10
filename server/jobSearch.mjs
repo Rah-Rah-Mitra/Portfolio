@@ -647,7 +647,10 @@ const wordPatterns = new Map();
 const wordMatch = (keyword) => {
   const lower = keyword.toLowerCase();
   if (!wordPatterns.has(lower)) {
-    const escaped = lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Either spelling: the vocabulary is British since Dec 2026 ("robust
+    // optimisation"), and most postings write "optimization".
+    const escaped = lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/i[sz](ations?|ers?|ed|ing|es|e)(?![a-z])/g, 'i[sz]$1');
     wordPatterns.set(lower, new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`));
   }
   return wordPatterns.get(lower);

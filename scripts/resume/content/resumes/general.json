@@ -29,14 +29,6 @@
       "title": "WORK EXPERIENCE",
       "entries": [
         {
-          "id": "churp-founding",
-          "bullets": [
-            "support",
-            "triage",
-            "feedback"
-          ]
-        },
-        {
           "id": "stmicro-or",
           "bullets": [
             "layout-agnostic",
@@ -65,6 +57,15 @@
             "upskilling",
             "safeguards",
             "handover"
+          ]
+        },
+        {
+          "id": "churp-founding",
+          "bullets": [
+            "cofounded",
+            "support",
+            "feedback",
+            "coordination"
           ]
         },
         {

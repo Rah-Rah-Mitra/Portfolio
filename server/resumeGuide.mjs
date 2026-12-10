@@ -176,6 +176,11 @@ CO-CURRICULAR ACTIVITIES AND VOLUNTEER EXPERIENCES (type \`leadership\`),
 NATIONAL SERVICE (type \`national-service\`), SKILLS AND CERTIFICATIONS. These
 are the master CV's headings and every ready-made résumé uses them.
 
+On a one-page résumé, room goes in Rahul's order: work and research experience,
+then projects, then co-curricular, then national service. National service
+carries little weight in an application, so leave it off one-pagers; the
+two-page master CV is the only ready-made résumé that prints it.
+
 Certifications are not a separate section: they are skills lines whose label is
 "Certifications" (ids beginning \`certs-\`).
 

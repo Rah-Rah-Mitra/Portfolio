@@ -197,9 +197,9 @@ describe('résumé renderer', () => {
     // harvard back to two pages, while nus, with the rewritten summary, still
     // runs to a third. The nus overflow report is still pinned by the oversized
     // spec above; this one keeps both styles honest at the bottom of their
-    // ladders. The Dec 2026 CV put Churp's post-launch role back to four bullets
-    // and wrote the A*STAR heading out in full, so harvard runs to a third page
-    // again too; flip each back the day its deep detail fits.
+    // ladders. The Dec 2026 CV gave the Churp role four bullets (general
+    // printed three), so harvard runs to a third page again too; flip each
+    // back the day its deep detail fits.
     const general = configBySlug('general') as Spec;
     const harvard = await renderResumePdf({ ...general, detail: 'deep', style: 'harvard' }, pools, profile) as { fit: Fit; pages: number };
     expect(harvard.fit.fitted).toBe(false);

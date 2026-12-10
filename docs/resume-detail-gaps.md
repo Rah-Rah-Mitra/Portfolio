@@ -940,3 +940,52 @@ count from the custom builder's wrapper, which matches Word line for line. In
 Word's PDFs every node sits within 0.06pt of its title's capitals' middle and
 every rail runs node to node without a gap (all eight résumés, 2026-11-29). The
 Word parity matrix is unchanged by it.
+
+## 23. The 10 Dec 2026 VMock CV and the post-VMock change list, 2026-12-10
+
+Rahul's VMock master CV of 10 Dec 2026 (3 pages, US Letter) is the wording
+source, and his "Portfolio MCP update - Dec 2026 (post VMock)" list is the
+record-level change set. Edition 2026-12 was rebuilt in place through Word (all
+eight verified: general 2 pages, the rest 1).
+
+- **Titles and organisations.** Abbott contract "Operational AI Systems & Data
+  Engineer, Abbott Laboratories (Contract, Part-Time)" ("Global" dropped by him;
+  "4 global sites" stays in the ADAM bullet). STMicro "Warehouse AI &
+  Optimisation Engineer (Capstone), STMicroelectronics (NUS IE3100R Capstone)".
+  Churp "Co-Founder & Software Engineer, Churp", Sep 2025 – Present. People's
+  Association "Software Engineer (Sparks Citizen Developer)", no "(Pro Bono)",
+  Sep 2025 – Aug 2026 (the funded build phase; volunteers carried it to launch).
+  BlendED "BlendED AI+X Global Challenge (Amazon Robotics project)". NTUC
+  "Active Ageing Centre Volunteer". Navy "(Full-time National Service)".
+- **A\*STAR on résumés.** The full "A*STAR ARTC (Advanced Remanufacturing and
+  Technology Centre)" overruns the heading line at every size, and the Word build
+  cannot wrap a heading (the JS builder can). Rahul chose to print "A*STAR ARTC"
+  on résumés; the site and MCP keep the full name.
+- **Churp's four CV bullets.** cofounded (new; the 350+ users), support (full is
+  the CV sentence, with Singpass/Myinfo triage), feedback (now carries the 80
+  households balloting for 44 plots; audit folded into it and retired) and
+  coordination (past tense, now on the CV). triage stays in the pool, on no
+  canonical résumé.
+- **The 150 figure, once more.** §22 retired "150 sign-ups at release". The
+  10 Dec CV prints it again in PA's Singpass bullet ("keeping balloting fair for
+  150 sign-ups at release"), and the change list copies that bullet, so
+  `pa.singpass` full says it. It appears nowhere else. **Confirm with Rahul.**
+- **One-pagers print Churp only** (the change list's builder rule). People's
+  Association prints on general alone. Each one-pager takes the Churp role's CV
+  bullets where PA's were: four on civic and solution-architect, three on
+  software-engineer and highlights, two on ai-engineer and
+  operations-research. Support prints at `full` beside cofounded, since its
+  short and standard both repeat the 350+ users. feedback's CV sentence is three
+  lines at the reference layout, so it is a tier fallback on five of them until
+  Rahul supplies a standard wording.
+- **What the one-pagers lost with PA.** pa.infra (Terraform, 10 AWS services,
+  GitHub Actions), pa.stack (Next.js, NestJS, GIS) and pa.survey. Civic is the
+  thinnest: about 85% of the page, with AWS and Terraform only on its skills
+  line, so a Terraform/ECS posting now matches solution-architect outright.
+  **Rahul to decide** whether civic may keep PA as an exception.
+- **Skills.** The profile carries the CV's six skills lines; deep RL is gone from
+  the AI line (role résumés' own skills lines unchanged). solution-architect's
+  line names "GitHub Actions and Bitbucket CI/CD", as the CV does.
+- **Still open from the list:** availability (Jun vs Jul 2027), the
+  forward-deployed-engineer variant, a warehouse-putaway-engine project record,
+  and the LinkedIn items.

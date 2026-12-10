@@ -997,7 +997,7 @@
       "featuredPriority": 4,
       "spotlight": {
         "context": "Community garden-plot allocation needed a complete civic workflow rather than another isolated form.",
-        "contribution": "Built the admin and public surfaces, backend, GIS allocation, Singpass/Myinfo identity flow, and the AWS deployment behind it. Singpass secures the sign-in; Myinfo is what keeps the ballot fair. Since launch, owns the live platform as the first point of contact for residents, garden operators, and PA staff.",
+        "contribution": "Built the admin and public surfaces, backend, GIS allocation, Singpass/Myinfo identity flow, and the AWS deployment behind it. Singpass secures the sign-in; Myinfo is what keeps the ballot fair. Since the 29 Nov 2026 launch, runs most of the engineering and resident-facing support, as the first point of contact for residents, garden operators, and PA staff.",
         "approach": "Full-stack delivery, GIS-based allocation, OIDC identity, and Terraform-provisioned AWS infrastructure (ECS Fargate, Multi-AZ RDS Postgres with PostGIS, ALB fronted by WAFv2, Route 53, ACM, KMS, and Secrets Manager), with stakeholder coordination, rollout planning, and post-launch user support feeding fixes back through CI/CD.",
         "outcome": "Launched 29 Nov 2026 alongside Tengah's first allotment garden plots: within a day, 350+ users had signed up and 80 households had entered the first ballot cycle for 44 plots, with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award."
       }

@@ -15,7 +15,7 @@
     "tagline": "Optimisation & AI Systems Engineer · ISE × CS × Mathematics",
     "bio": "I build optimisation and AI systems that run in real operations: an offline LLM assistant and solver engine for six spray dryers across four Abbott sites, a layout-agnostic warehouse put-away engine for STMicroelectronics, and Churp, the Singpass-integrated balloting platform behind Tengah's first allotment gardens. Final-year NUS Industrial and Systems Engineering student (Computer Science second major, Mathematics minor), top of class in CS4277 3D Computer Vision. From January 2027, research intern in A*STAR ARTC's Digital Supply Chain Group.",
     "summary": "Optimisation and AI systems engineer building solver-backed, LLM, and data systems for live operations, with experience at Abbott, an STMicroelectronics warehouse AI capstone, Amazon Robotics computer vision research, and Churp, a civic garden-plot balloting platform built with People's Association and PA ICT (GovTech). Final-year NUS Industrial and Systems Engineering and Computer Science student.",
-    "availability": "Expected Start Date: Jul 2027",
+    "availability": "Expected Start Date: Jun 2027",
     "skills": [
       "Languages: Python, TypeScript, JavaScript, Java, Rust, C++, SQL, Bash, Excel VBA",
       "Web and Cloud: React, Next.js, Three.js, NestJS, FastAPI, Flask, Docker, AWS (ECS Fargate, RDS, Lambda, API Gateway, WAFv2), Terraform, AWS SAM, Azure App Service, GitHub Actions and Bitbucket CI/CD, Supabase, Singpass Login and Myinfo (OIDC), API design, GIS mapping",

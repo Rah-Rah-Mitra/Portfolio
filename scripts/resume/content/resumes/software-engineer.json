@@ -53,12 +53,19 @@
         {
           "id": "churp-founding",
           "bullets": [
-            "cofounded",
+            "cofounded"
+          ]
+        },
+        {
+          "id": "pa",
+          "bullets": [
             {
-              "id": "support",
-              "tier": "full"
+              "id": "churp",
+              "tier": "short"
             },
-            "feedback"
+            "stack",
+            "singpass",
+            "infra"
           ]
         }
       ]
@@ -115,18 +122,6 @@
           "id": "ntuc",
           "bullets": [
             "main"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "national-service",
-      "title": "NATIONAL SERVICE",
-      "entries": [
-        {
-          "id": "navy",
-          "bullets": [
-            "vba"
           ]
         }
       ]

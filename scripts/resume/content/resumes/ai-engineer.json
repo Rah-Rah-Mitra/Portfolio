@@ -47,11 +47,13 @@
         {
           "id": "churp-founding",
           "bullets": [
-            "cofounded",
-            {
-              "id": "support",
-              "tier": "full"
-            }
+            "cofounded"
+          ]
+        },
+        {
+          "id": "pa",
+          "bullets": [
+            "churp"
           ]
         }
       ]

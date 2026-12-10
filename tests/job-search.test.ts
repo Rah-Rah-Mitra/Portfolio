@@ -572,20 +572,13 @@ describe('build_tailored_resume', () => {
       dry_run: true,
     }));
     expect(govtech.matched.slug).toBe('civic-tech-solution-architect');
-    // The tie it pinned was a platform posting's (Terraform, ECS Fargate, WAFv2,
-    // KMS: 4-4, settled by specificity) until the Dec 2026 CV kept People's
-    // Association off the one-pagers: civic no longer prints pa.infra's stack, so
-    // that posting is solution-architect's outright, 4-1.
-    const platform = payload(await call('build_tailored_resume', {
-      jd_text: 'Platform engineer: Terraform, ECS Fargate, WAFv2 and KMS.',
-      dry_run: true,
-    }));
-    expect(platform.matched.slug).toBe('solution-architect');
-    expect(platform.matched.decided_by).toBe('score');
-    // Both architecture résumés still carry these three on their skills lines,
-    // 3-3, and specificity settles it.
+    // The tie it pinned is this platform posting's: every résumé that prints
+    // pa.infra carries the stack, 4-4, and specificity settles it. (For a day
+    // in Dec 2026 the one-pagers printed Churp without People's Association and
+    // solution-architect won it outright; Rahul put PA back, 2026-12-10.)
+    // software-engineer, which now prints pa.infra too, is the runner-up.
     const civic = payload(await call('build_tailored_resume', {
-      jd_text: 'Platform engineer: Terraform, AWS and OIDC.',
+      jd_text: 'Platform engineer: Terraform, ECS Fargate, WAFv2 and KMS.',
       dry_run: true,
     }));
     expect(civic.matched.slug).toBe('civic-tech-solution-architect');
@@ -593,7 +586,7 @@ describe('build_tailored_resume', () => {
     expect(civic.matched.decided_by).toBe('specificity');   // and the rule that settled it
     expect(civic.matched.ranking).toHaveLength(6);
     expect(civic.matched.ranking[0].slug).toBe(civic.matched.slug);
-    expect(civic.matched.ranking[1].slug).toBe('solution-architect');
+    expect(civic.matched.ranking[1].slug).toBe('software-engineer');
     expect(civic.matched.ranking[1].score).toBe(civic.matched.score);
     expect(civic.matched.ranking[0].specificity).toBeGreaterThan(civic.matched.ranking[1].specificity);
 

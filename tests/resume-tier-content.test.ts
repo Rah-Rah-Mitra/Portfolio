@@ -96,17 +96,18 @@ describe('the canonical résumés (acceptance checks)', () => {
       tierFallbacks(assemble(config, pools)).map((row: { block: string }) => row.block).sort()]));
     // Since 2026-11-29 the one-pagers print projects one line each, as the
     // master CV does, so the two Swarmline bullets became its combined sentence
-    // where both were picked. churp-founding.feedback joined in Dec 2026: the
-    // one-pagers print the Churp role's CV bullets in place of People's
-    // Association, and feedback's CV sentence is three lines at the reference.
+    // where both were picked. pa.churp joined in Dec 2026: the 10 Dec CV's
+    // sentence (pro bono, the 29 Nov launch, the S$20K award) is three lines at
+    // the reference layout and two at the 9pt the one-pagers print; it has no
+    // standard wording yet. software-engineer and highlights print its short.
     expect(fallbacks).toEqual({
-      'software-engineer': ['churp-founding.feedback', 'ntuc.main', 'swarmline.combined'],
-      'solution-architect': ['churp-founding.feedback', 'ntuc.main', 'swarmline.combined'],
-      'ai-engineer': ['ntuc.main', 'swarmline.coordination'],
-      'operations-research-engineer': ['ntuc.main', 'swarmline.combined'],
+      'software-engineer': ['ntuc.main', 'swarmline.combined'],
+      'solution-architect': ['ntuc.main', 'pa.churp', 'swarmline.combined'],
+      'ai-engineer': ['ntuc.main', 'pa.churp', 'swarmline.coordination'],
+      'operations-research-engineer': ['ntuc.main', 'pa.churp', 'swarmline.combined'],
       'cyber-security': ['ntuc.main', 'swarmline.main'],
-      'civic-tech-solution-architect': ['churp-founding.feedback', 'ntuc.main'],
-      highlights: ['churp-founding.feedback', 'ntuc.main', 'swarmline.main'],
+      'civic-tech-solution-architect': ['ntuc.main', 'pa.churp'],
+      highlights: ['ntuc.main', 'swarmline.main'],
     });
   });
 

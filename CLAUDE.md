@@ -1067,7 +1067,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   update (§17: company grouping, A*STAR's dated heading, 0.5" top and bottom
   margins), again on 2026-11-08 for the next (§18: the Abbott contract and
   People's Association rewritten, the old ADAM claims retired, and a bold
-  "Expected Start Date: Jul 2027" (July until 2026-11-29) closing the contact line, whose portfolio and
+  "Expected Start Date: Jun 2027" (Jul from 2026-11-29 to 2026-12-10) closing the contact line, whose portfolio and
   GitHub links now print as "Portfolio" and "GitHub"; profile.json
   `availability`, printed by both builders, harvard on its own line), and again
   that evening for the CV of 8 Nov 18:31 and the length tiers (§19: the CV's
@@ -1088,9 +1088,12 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   Association "Software Engineer (Sparks Citizen Developer)", no "(Pro Bono)",
   Sep 2025 – Aug 2026, its singpass bullet back to "150 sign-ups at release" as
   the CV prints it; STMicro "Warehouse AI & Optimisation Engineer (Capstone),
-  STMicroelectronics (NUS IE3100R Capstone)"; British spelling throughout. The
-  one-pagers print Churp only, PA on general alone, each taking the Churp
-  role's CV bullets where PA's were, support at `full`. Résumés print "A*STAR
+  STMicroelectronics (NUS IE3100R Capstone)"; British spelling throughout.
+  The one-pagers print Churp (cofounded; civic adds support at `full`) and PA
+  beneath it: Rahul, 2026-12-10, after a build that printed Churp alone, since
+  PA holds most of the Churp build. **National Service prints on general
+  only** (his order for a one-pager's room: experience, projects,
+  co-curricular, then NS). Start date "Jun 2027". Résumés print "A*STAR
   ARTC" (his call, 2026-12-10: the full centre name overruns the line at every
   size and the Word build cannot wrap a heading); the site and MCP keep the full
   name).

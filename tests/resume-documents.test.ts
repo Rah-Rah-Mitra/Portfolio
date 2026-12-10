@@ -184,13 +184,19 @@ describe('the shipped documents are a function of the content pool', () => {
       // the 350+ users), People's Association on general only, the CS4277 award,
       // the A*STAR attachment's new sentence, the summary, British spelling
       // throughout, and the AI, optimisation and security skills lines.
-      'software-engineer': '05e57b7b5c4da5e1',
-      'solution-architect': '8eb89e61b6d8b106',
-      'ai-engineer': '37bbad666f47a010',
-      'operations-research-engineer': '38ea3f971a8817b4',
-      'cyber-security': 'ef2229cad2124d85',
-      'civic-tech-solution-architect': 'd62fde85750dccc9',
-      highlights: '4615aeb7dc575bd4',
+      // The seven one-pagers moved again that day, rebuilt in place through
+      // Word: People's Association back beside Churp (Churp at cofounded, civic
+      // adding support), National Service off software-engineer,
+      // operations-research and cyber-security, pa.infra on software-engineer,
+      // pa.survey and the Abbott verification on operations-research. general
+      // did not move.
+      'software-engineer': 'a35cb0d9d14da139',
+      'solution-architect': '1c7e28678122f255',
+      'ai-engineer': '11874ee57dd080b0',
+      'operations-research-engineer': '567535e795e1075b',
+      'cyber-security': '8247810a734231d2',
+      'civic-tech-solution-architect': 'd4f6f04b57030dbe',
+      highlights: 'ec0e5b6292963891',
       general: '3e2999f47457ccbb',
     });
   });

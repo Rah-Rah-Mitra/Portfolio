@@ -600,19 +600,30 @@ describe('the real corpus', () => {
       // 17 -> 16, civic 18 -> 16, highlights 18 -> 17. Those CV sentences end in
       // participles ("drawing", "triaging", "giving", "preparing"), a frame
       // repeat on operations-research and solution-architect: Rahul's wording,
-      // a warning. civic's top 2 is "Coordinated": Churp's coordination bullet
-      // and NTUC's, both Rahul's own wording.
-      'software-engineer': { bullets: 18, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
-      'solution-architect': { bullets: 16, top: 2, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
+      // a warning.
+      // The same day Rahul put People's Association back on the one-pagers
+      // (it holds most of the Churp build) and took National Service off them
+      // (his order: experience, projects, co-curricular, then NS; general keeps
+      // it, as the CV does). Churp prints cofounded (civic adds support), PA
+      // its bullets from before, software-engineer adds pa.infra and
+      // operations-research pa.survey and the Abbott verification, which
+      // clears its R11. pa.churp's "built" (its full and short wordings both
+      // say it) joins Swarmline's and NTUC's "building" in the build-family
+      // cap on software-engineer, solution-architect and operations-research,
+      // and makes "Built" the top opener, twice, on software-engineer,
+      // highlights and solution-architect. civic and solution-architect lose
+      // the Churp participles' frame repeat.
+      'software-engineer': { bullets: 19, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
+      'solution-architect': { bullets: 17, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
       'ai-engineer': { bullets: 17, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
-      'operations-research-engineer': { bullets: 16, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence' },
+      'operations-research-engineer': { bullets: 17, top: 1, codes: 'frame-repeat,unquantified,unused-evidence,verb-family-cap' },
       'cyber-security': { bullets: 18, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
       // 16 since 2026-11-29: the Abbott contract's two job-description bullets
       // (ai-systems, supply-chain) gave way to ADAM, the APC rebuild and its
       // verification, so the contract no longer prints without an outcome; 18
       // the same day with the Churp role's support and triage.
-      'civic-tech-solution-architect': { bullets: 16, top: 2, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence' },
-      highlights: { bullets: 17, top: 1, codes: 'unquantified,unused-evidence' },
+      'civic-tech-solution-architect': { bullets: 18, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence' },
+      highlights: { bullets: 17, top: 2, codes: 'unquantified,unused-evidence' },
       // R8 counts a verb family anywhere in the sentence, not just as an opener:
       // "Built", "Build", "building" and "hackathon build" are four uses of one
       // family that R1's per-section opener tally cannot see. The master CV now

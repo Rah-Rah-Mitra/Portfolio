@@ -48,6 +48,12 @@
           "bullets": [
             "support"
           ]
+        },
+        {
+          "id": "pa",
+          "bullets": [
+            "singpass"
+          ]
         }
       ]
     },
@@ -108,18 +114,6 @@
             "programs",
             "automation",
             "network"
-          ]
-        }
-      ]
-    },
-    {
-      "type": "national-service",
-      "title": "NATIONAL SERVICE",
-      "entries": [
-        {
-          "id": "navy",
-          "bullets": [
-            "vba"
           ]
         }
       ]

@@ -51,9 +51,16 @@
             {
               "id": "support",
               "tier": "full"
-            },
-            "feedback",
-            "coordination"
+            }
+          ]
+        },
+        {
+          "id": "pa",
+          "bullets": [
+            "churp",
+            "singpass",
+            "survey",
+            "infra"
           ]
         }
       ]

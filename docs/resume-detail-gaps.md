@@ -986,6 +986,22 @@ eight verified: general 2 pages, the rest 1).
 - **Skills.** The profile carries the CV's six skills lines; deep RL is gone from
   the AI line (role résumés' own skills lines unchanged). solution-architect's
   line names "GitHub Actions and Bitbucket CI/CD", as the CV does.
-- **Still open from the list:** availability (Jun vs Jul 2027), the
+- **Revised the same day, at Rahul's word.**
+  - **People's Association back on the one-pagers.** Churp alone dropped most
+    of his work (the build, Singpass, the AWS stack, the survey), so PA prints
+    beneath Churp again, its bullets from before; Churp prints cofounded (civic
+    adds support at `full`). software-engineer adds pa.infra,
+    operations-research pa.survey and the Abbott verification (83% / 0.12 °C,
+    which clears its no-outcome note). highlights drops pa.sparks rather than
+    cut ADAM to its short wording. pa.churp's CV sentence is three lines at the
+    reference layout, two at 9pt, and a tier fallback until a standard wording
+    exists. The platform posting (Terraform, ECS Fargate, WAFv2, KMS) is civic's
+    again on specificity.
+  - **National Service off the one-pagers.** His order for a page's room:
+    experience, projects, co-curricular, then NS. NS prints on general only.
+  - **Start date "Jun 2027".**
+  - Fill after: one-pagers 90–93% of the page, general 93% / 86%.
+- **The civic question above is answered** (PA is back everywhere).
+- **Still open from the list:** the
   forward-deployed-engineer variant, a warehouse-putaway-engine project record,
   and the LinkedIn items.

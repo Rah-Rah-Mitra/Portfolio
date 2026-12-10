@@ -117,7 +117,7 @@ describe('résumé renderer', () => {
     // The portfolio and GitHub links print as "Portfolio" and "GitHub" since
     // 8 Nov 2026, so their URLs are pinned as link annotations above; the bold
     // start date that took their room on the contact line is pinned here.
-    for (const needle of ['RAHUL MITRA', '**Expected Start Date: Jul 2027**', 'STMicroelectronics', 'put-away', 'Amazon', 'super-resolution']) {
+    for (const needle of ['RAHUL MITRA', '**Expected Start Date: Jun 2027**', 'STMicroelectronics', 'put-away', 'Amazon', 'super-resolution']) {
       expect(markdown).toContain(needle);
     }
     expect(markdown).not.toContain('PROFILE SUMMARY');

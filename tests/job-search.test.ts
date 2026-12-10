@@ -572,13 +572,20 @@ describe('build_tailored_resume', () => {
       dry_run: true,
     }));
     expect(govtech.matched.slug).toBe('civic-tech-solution-architect');
-    // The tie it pinned is this platform posting's now: both architecture résumés
-    // carry the stack, 4-4, and specificity settles it. It named Secrets Manager
-    // until the 8 Nov 2026 master CV shortened pa.infra's service list, which
-    // left only solution-architect's skills line naming it (an outright 4-3);
-    // KMS is on both.
-    const civic = payload(await call('build_tailored_resume', {
+    // The tie it pinned was a platform posting's (Terraform, ECS Fargate, WAFv2,
+    // KMS: 4-4, settled by specificity) until the Dec 2026 CV kept People's
+    // Association off the one-pagers: civic no longer prints pa.infra's stack, so
+    // that posting is solution-architect's outright, 4-1.
+    const platform = payload(await call('build_tailored_resume', {
       jd_text: 'Platform engineer: Terraform, ECS Fargate, WAFv2 and KMS.',
+      dry_run: true,
+    }));
+    expect(platform.matched.slug).toBe('solution-architect');
+    expect(platform.matched.decided_by).toBe('score');
+    // Both architecture résumés still carry these three on their skills lines,
+    // 3-3, and specificity settles it.
+    const civic = payload(await call('build_tailored_resume', {
+      jd_text: 'Platform engineer: Terraform, AWS and OIDC.',
       dry_run: true,
     }));
     expect(civic.matched.slug).toBe('civic-tech-solution-architect');
@@ -614,16 +621,16 @@ describe('build_tailored_resume', () => {
     // "AI tools (Claude Code, ChatGPT, Codex, Gemini, ComfyUI)" is printed on four
     // of the six role résumés, while ai-engineer lists the same tools bare. As a
     // term, the label sent this posting to software-engineer and told the
-    // ai-engineer build it was missing "AI tools". "Claude" is on ai-engineer's
-    // keyword row because a posting says "Claude" where the skills line says
-    // "Claude Code".
+    // ai-engineer build it was missing "AI tools". ("Claude" left ai-engineer's
+    // keyword row with the Dec 2026 MCP update, so a posting's bare "Claude" no
+    // longer counts; ChatGPT, Gemini and ComfyUI still do.)
     const ai = payload(await call('build_tailored_resume', {
       jd_text: 'We want an AI engineer with hands-on experience using generative AI tools such as Claude, ChatGPT, Gemini and ComfyUI, plus Python and RAG.',
       dry_run: true,
     }));
     expect(ai.matched.slug).toBe('ai-engineer');
     expect(ai.matched.decided_by).toBe('score');
-    expect(ai.coverage.covered).toContain('Claude');
+    expect(ai.coverage.covered).toEqual(expect.arrayContaining(['ChatGPT', 'Gemini', 'ComfyUI']));
     expect(ai.coverage.missing).not.toContain('AI tools');
 
     // The label alone names nothing a résumé can be chosen on.
@@ -849,7 +856,7 @@ describe('export_profile', () => {
     const exported = payload(await call('export_profile'));
     expect(exported.cv_md).toContain('SimPy discrete-event digital twin');
     expect(exported.cv_md).toContain('hybrid flow-shop scheduling');
-    expect(exported.article_digest_md).not.toContain('Hybrid Flow Shop Digital Twin Optimizer');
+    expect(exported.article_digest_md).not.toContain('Hybrid Flow Shop Digital Twin Optimiser');
 
     const selecting = resumeConfigs.filter((config) => (config.sections as SpecSection[]).some((section) =>
       (section.entries ?? []).some((entry) => entry.id === 'abbott-intern'

@@ -35,7 +35,10 @@ describe('portfolio snapshot', () => {
 
 describe('résumé data', () => {
   it('lists every résumé with absolute URLs that exist on disk', () => {
-    const resumes = listResumes();
+    // cyber-security is hidden from the default list (Dec 2026) but still served.
+    expect(listResumes().map((resume) => resume.slug)).not.toContain('cyber-security');
+    expect(listResumes()).toHaveLength(7);
+    const resumes = listResumes({ includeHidden: true });
     expect(resumes).toHaveLength(8);
     expect(resumeConfigs.map((config) => config.slug).sort()).toEqual(resumes.map((resume) => resume.slug).sort());
     for (const resume of resumes) {
@@ -186,10 +189,13 @@ describe('api/mcp', () => {
     // supply-chain read like a job description on the civic résumé, which now
     // prints ADAM, the APC rebuild and its verification; churp-founding.audit and
     // .coordination repeated the PA entry, so the master CV prints three of the
-    // Churp role's five.
+    // Churp role's five. The Dec 2026 CV folded audit into feedback (retired) and
+    // prints coordination as its fourth bullet. triage joined them then: its
+    // Singpass/Myinfo triage is in support's CV sentence, which the one-pagers
+    // now print.
     expect(bullets.filter((bullet) => bullet.usedBy.length === 0).map((bullet) => bullet.ref).sort())
       .toEqual(['abbott-contract.ai-systems', 'abbott-contract.datalayer', 'abbott-contract.hardening', 'abbott-contract.supply-chain',
-        'asrjc.award', 'churp-founding.audit', 'churp-founding.coordination', 'navy.data', 'nus.coursework-full', 'steminc.combined']);
+        'asrjc.award', 'churp-founding.triage', 'navy.data', 'nus.coursework-full', 'steminc.combined']);
     for (const line of menu.skillLines) expect(Array.isArray(line.usedBy), line.id).toBe(true);
     expect(menu.skillLines.find((line) => line.id === 'se-skills')?.usedBy).toContain('software-engineer');
     expect(menu.skillLines.some((line) => line.usedBy.length === 0)).toBe(true);
@@ -202,7 +208,9 @@ describe('api/mcp', () => {
     // 16: PA's stack split out of pa.churp for the pro bono line.
     // 17 since Nov 2026: the APC rebuild and its verification replaced the Seeq toolkit.
     // 18 since 2026-11-14: amazon-vision.recognition, from the BlendED evaluation.
-    expect(report.metrics.bullets).toBe(18);
+    // 17 since Dec 2026: the one-pagers print Churp only, so PA's three went,
+    // and the Churp role's cofounded and feedback took two of their places.
+    expect(report.metrics.bullets).toBe(17);
     // The 2026-11 pass spread the openers; "Built" is no longer the top one on
     // any résumé. What matters here is that the field is still reported.
     expect(report.metrics.topOpener.openers.length).toBeGreaterThan(0);

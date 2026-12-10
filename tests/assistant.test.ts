@@ -147,7 +147,7 @@ describe('portfolio AI commands', () => {
     // Each starter lands on its own topic, not on a generic answer: "Show
     // security experience." once fell into the experience-timeline branch.
     const expected: Record<string, { command: unknown; reply: RegExp; reference?: string }> = {
-      'Show me Rahul’s optimization work.': { command: { type: 'focusProject', projectId: 'hybrid-flow-shop-digital-twin' }, reply: /operations-research/ },
+      'Show me Rahul’s optimisation work.': { command: { type: 'focusProject', projectId: 'hybrid-flow-shop-digital-twin' }, reply: /operations-research/ },
       'What did Rahul study in 3D computer vision?': { command: { type: 'focusGuideChapter', chapterId: 'domains' }, reply: /CS4277/ },
       'Which résumé should I download?': { command: { type: 'focusGuideChapter', chapterId: 'resumes' }, reply: /Highlights résumé/ },
       'Show Rahul’s security record.': { command: { type: 'focusGuideChapter', chapterId: 'proof' }, reply: /bug-bounty/, reference: '#project-arcane' },

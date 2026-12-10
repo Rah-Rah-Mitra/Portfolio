@@ -82,7 +82,7 @@ const projectRef = (id: string, label: string): Reference => ({ label, href: `#p
 export const localAgent = (message: string): AgentResponse => {
   const text = message.toLowerCase();
   const commands: PageCommand[] = [];
-  let reply = 'The offline index has no ready answer for that, which does not mean the record lacks it: Rahul’s roles are in Experience, and his email and profiles are in Contact. Try asking about optimization, 3D computer vision, security, a résumé, or the Camera and Systems Labs.';
+  let reply = 'The offline index has no ready answer for that, which does not mean the record lacks it: Rahul’s roles are in Experience, and his email and profiles are in Contact. Try asking about optimisation, 3D computer vision, security, a résumé, or the Camera and Systems Labs.';
   let references: Reference[] = [{ label: 'Read the experience timeline', href: '#experience' }, { label: 'Contact', href: '#contact' }];
 
   // Same branches, order and wording as localAgent in server/pageAgent.mjs, whose
@@ -105,7 +105,7 @@ export const localAgent = (message: string): AgentResponse => {
     references = [projectRef('swarmline', 'Inspect Swarmline')];
     commands.push({ type: 'focusProject', projectId: 'swarmline' });
   } else if (text.includes('amazon')) {
-    reply = 'From Jul to Oct 2026 Rahul was a Computer Vision Researcher on BlendED x Amazon Robotics (AI+X Global Challenge), tackling an Amazon Robotics brief across camera ISP, super-resolution, and image restoration under real-world blur.';
+    reply = 'From Jul to Oct 2026 Rahul was a Computer Vision Researcher on the BlendED AI+X Global Challenge (Amazon Robotics project), tackling an Amazon Robotics brief across camera ISP, super-resolution, and image restoration under real-world blur.';
     references = [{ label: 'Read the experience timeline', href: '#experience' }];
     commands.push({ type: 'focusExperience', experienceId: 'career-amazon-vision' });
   } else if (text.includes('stmicro') || text.includes('st micro')) {
@@ -125,12 +125,12 @@ export const localAgent = (message: string): AgentResponse => {
     references = [{ label: 'Return to selected work', href: '#work' }];
     commands.push({ type: 'focusGuideChapter', chapterId: SECTION_IDS.PROJECTS });
   } else if (text.includes('abbott') || text.includes('apc') || text.includes('changeover') || text.includes('manufacturing internship')) {
-    reply = 'At Abbott, Rahul built a SimPy and CP-SAT hybrid flow-shop digital twin, researched robust optimization, and engineered a 15-stage changeover-data pipeline that processed five years of unseen, unclean data with zero execution failures. He also productionized and operated an APC simulator built by another team for live internal manufacturing and engineer-training use through Docker and Azure App Service, and trained regional engineering teams across Asia and Europe on repeatable AI workflows.';
-    references = [projectRef('hybrid-flow-shop-digital-twin', 'Hybrid Flow Shop Digital Twin Optimizer'), projectRef('changeover-data-quality-pipeline', 'Manufacturing Changeover Data Pipeline'), projectRef('azure-apc-web-simulator', 'APC Simulator Cloud Operations')];
+    reply = 'At Abbott, Rahul built a SimPy and CP-SAT hybrid flow-shop digital twin, researched robust optimisation, and engineered a 15-stage changeover-data pipeline that processed five years of unseen, unclean data with zero execution failures. He also productionized and operated an APC simulator built by another team for live internal manufacturing and engineer-training use through Docker and Azure App Service, and trained regional engineering teams across Asia and Europe on repeatable AI workflows.';
+    references = [projectRef('hybrid-flow-shop-digital-twin', 'Hybrid Flow Shop Digital Twin Optimiser'), projectRef('changeover-data-quality-pipeline', 'Manufacturing Changeover Data Pipeline'), projectRef('azure-apc-web-simulator', 'APC Simulator Cloud Operations')];
     commands.push({ type: 'focusProject', projectId: 'hybrid-flow-shop-digital-twin' });
   } else if (text.includes('optim') || text.includes('scheduling') || text.includes('operations research')) {
-    reply = 'Rahul’s operations-research evidence connects CP-SAT and hybrid flow-shop scheduling to a SimPy digital twin, robust-optimization research, graph optimization, network flow, simulation, objective functions, and operational constraints.';
-    references = [projectRef('hybrid-flow-shop-digital-twin', 'Hybrid Flow Shop Digital Twin Optimizer'), { label: 'Operations research capability map', href: '#domains' }];
+    reply = 'Rahul’s operations-research evidence connects CP-SAT and hybrid flow-shop scheduling to a SimPy digital twin, robust-optimisation research, graph optimisation, network flow, simulation, objective functions, and operational constraints.';
+    references = [projectRef('hybrid-flow-shop-digital-twin', 'Hybrid Flow Shop Digital Twin Optimiser'), { label: 'Operations research capability map', href: '#domains' }];
     commands.push({ type: 'focusProject', projectId: 'hybrid-flow-shop-digital-twin' });
   } else if (text.includes('3d computer vision') || text.includes('3d cv') || text.includes('epipolar') || text.includes('spatial')) {
     reply = 'Rahul received the NUS School of Computing Certificate of Outstanding Performance as the top student in CS4277. The recorded foundations include projective geometry, camera models, epipolar geometry, absolute pose, structure from motion, bundle adjustment, and two-view and multi-view stereo.';
@@ -332,7 +332,7 @@ const AskThePage: React.FC = () => {
         </div>
         <form onSubmit={(event: FormEvent) => { event.preventDefault(); void submitMessage(input); }} className="assistant-form">
           <label htmlFor="portfolio-question">Question or page command</label>
-          <div><input id="portfolio-question" className="ph-no-capture" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask about optimization, 3D vision, security…" data-private="true" data-block-replay="true" autoComplete="off" /><button type="submit" disabled={isSending || !input.trim()}>Send</button></div>
+          <div><input id="portfolio-question" className="ph-no-capture" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask about optimisation, 3D vision, security…" data-private="true" data-block-replay="true" autoComplete="off" /><button type="submit" disabled={isSending || !input.trim()}>Send</button></div>
         </form>
         <p className="assistant-status" role="status">{serviceNote}</p>
         </section>

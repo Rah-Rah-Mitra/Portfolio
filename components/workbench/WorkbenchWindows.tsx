@@ -240,7 +240,7 @@ export const SystemsWindow: React.FC = () => (
             <rect x="98" y="92" width="86" height="20" className="t400" /><rect x="198" y="92" width="118" height="20" className="t100" /><rect x="330" y="92" width="104" height="20" className="t300" /><rect x="448" y="92" width="140" height="20" className="t100" />
           </g>
         </svg>
-        <figcaption>FIG. 05a — SimPy discrete-event model + OR-Tools CP-SAT interval variables; robust-optimization research for uncertainty. Built at Abbott; operating details abstracted.</figcaption>
+        <figcaption>FIG. 05a — SimPy discrete-event model + OR-Tools CP-SAT interval variables; robust-optimisation research for uncertainty. Built at Abbott; operating details abstracted.</figcaption>
       </figure>
     </Hoist>
     <Hoist>

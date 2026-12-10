@@ -18,7 +18,7 @@ describe('deterministic semantic prerender', () => {
     // launch gave its post-launch role a record of its own.
     expect(experienceRecords).toHaveLength(12);
     experienceRecords.forEach((record) => expect(markup).toContain(`experience-${record.id}`));
-    expect(allProjects).toHaveLength(29);
+    expect(allProjects).toHaveLength(30);
     allProjects.forEach((project) => expect(markup).toContain(`project-${project.id}`));
     expect(markup).toContain('Download résumé');
     expect(markup).toContain(`mailto:`);

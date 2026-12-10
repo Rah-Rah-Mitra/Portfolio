@@ -9,7 +9,7 @@
 // CV's words; edit them there first (scripts/resume/content/*.json).
 export const experienceResponsibilities: Record<string, string[]> = {
   'career-astar-artc': [
-    "Selected for a 4-month research attachment in ARTC's Digital Supply Chain Group, running alongside final-semester studies.",
+    "Selected for a part-time research attachment (2 days/week) in ARTC's Digital Supply Chain Group, Jan to May 2027, alongside final-semester studies.",
   ],
   'career-stmicro-or': [
     "Architected a layout-agnostic AI put-away engine reading each site's shelf coordinates, dimensions, and operating rules, so one model fits any STMicroelectronics warehouse without per-site rework.",
@@ -42,15 +42,14 @@ export const experienceResponsibilities: Record<string, string[]> = {
     'Documented deployment, access provisioning, and technical handover across 3 procedures, so internal manufacturing and engineer-training users stayed supported after transfer to owning teams.',
   ],
   'career-churp-founding': [
-    "Fielded questions from residents, garden operators, and PA staff through community centres and the Residents' Network as first point of contact for Churp, a garden-plot balloting platform that drew 350+ users within a day of launch.",
-    "Turned user feedback into prioritised fixes, shipped to production through the platform's existing CI/CD.",
-    'Triaged issues across Singpass/Myinfo sign-in, eligibility, ballot results, and plot assignment, separating user guidance from platform defects and resolving or escalating each one.',
-    "Explained allocation outcomes to residents and PA staff from the platform's 4-control-point audit trail, giving contested results an evidence-based answer.",
-    "Coordinate incidents and releases with People's Association, Tengah community partners, and PA ICT, and prepare for onboarding further sites for national rollout.",
+    "Co-founded Churp, a 9-person volunteer civic-tech team from PA's Sparks programme, and run most engineering and resident-facing support since its 29 Nov 2026 launch, drawing 350+ users within a day.",
+    "Fielded questions from residents, garden operators, and PA staff through community centres and Residents' Network channels as first point of contact, triaging Singpass and Myinfo sign-in, eligibility, ballot result, and plot assignment issues into user guidance or platform fixes.",
+    'Turned user feedback into prioritised fixes shipped through CI/CD, and explained allocation outcomes to residents and PA staff from a 4-control-point audit trail, giving contested results an evidence-based answer for 80 households balloting for 44 plots.',
+    "Coordinated incidents and releases with People's Association, Tengah community partners, and PA ICT (GovTech), preparing to onboard further sites for national rollout.",
   ],
   'career-pa-churp': [
-    'Designed, built, and deployed Churp, a resident-driven garden-plot balloting platform launched in Tengah and slated for national rollout, seeded by a S$20K Sparks Community Innovation Fund award.',
-    "Integrated Singpass Login and Myinfo (OIDC) to verify residents' identity and address, keeping balloting fair for 80 households competing for 44 plots in the first ballot cycle.",
+    "Designed, built, and deployed Churp pro bono, a resident-driven garden-plot balloting platform launched on 29 Nov 2026 alongside Tengah's first allotment garden plots, funded by a S$20K Sparks Community Innovation Fund award.",
+    "Integrated Singpass Login and Myinfo (OIDC) to verify residents' identity and address, keeping balloting fair for 150 sign-ups at release.",
     'Provisioned 10 AWS services with Terraform (ECS Fargate, Multi-AZ RDS with PostGIS, WAFv2, Lambda, KMS), deployed through keyless GitHub Actions CI/CD across 5 repos with gated migrations and auto-rollback.',
     'Owned most software development and deployment across admin and public Next.js frontends, a NestJS backend, and GIS mapping.',
     'Surveyed garden sites into geospatial datasets for mapping and plot allocation, and designed rules-based balloting across 4 control points (eligibility, conflict resolution, exceptions, admin oversight), keeping allocation auditable.',
@@ -62,6 +61,6 @@ export const experienceResponsibilities: Record<string, string[]> = {
     'Built Python and Bash automation around Burp Suite and Wireshark-assisted investigation.',
   ],
   'career-singapore-navy': ['Compressed a month-long manual analysis of 6 months of food-waste data into a 3-minute Excel VBA report in a restricted environment.'],
-  'nus-education': ['Applied optimization, simulation, software engineering, and multi-view geometry through coursework and project systems.'],
+  'nus-education': ['Applied optimisation, simulation, software engineering, and multi-view geometry through coursework and project systems.'],
   'education-asrjc-stem': ['Led astronomy outreach, competed in Singapore’s 7th Astronomical Olympiad, and engineered an autonomous robot for the National Robotics Challenge.'],
 };

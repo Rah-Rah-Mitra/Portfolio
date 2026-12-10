@@ -103,7 +103,7 @@ export const SITE_EXHIBITS = [
 export const localAgent = (message, reason = 'model_unavailable') => {
   const text = String(message || '').toLowerCase();
   const commands = [];
-  let reply = 'The offline index has no ready answer for that, which does not mean the record lacks it: Rahul’s roles are in Experience, and his email and profiles are in Contact. Try asking about optimization, 3D computer vision, security, a résumé, or the Camera and Systems Labs.';
+  let reply = 'The offline index has no ready answer for that, which does not mean the record lacks it: Rahul’s roles are in Experience, and his email and profiles are in Contact. Try asking about optimisation, 3D computer vision, security, a résumé, or the Camera and Systems Labs.';
   let references = [{ label: 'Read the experience timeline', href: '#experience' }, { label: 'Contact', href: '#contact' }];
   if (text.includes('camera lab') || text.includes('technical lab') || text.includes('slam') || text.includes('calibrat') || text.includes('zhang')) {
     const mode = [...labModes].find((candidate) => text.includes(candidate));
@@ -123,7 +123,7 @@ export const localAgent = (message, reason = 'model_unavailable') => {
     references = [{ label: 'Inspect Swarmline', href: '#project-swarmline' }];
     commands.push({ type: 'focusProject', projectId: 'swarmline' });
   } else if (text.includes('amazon')) {
-    reply = 'From Jul to Oct 2026 Rahul was a Computer Vision Researcher on BlendED x Amazon Robotics (AI+X Global Challenge), tackling an Amazon Robotics brief across camera ISP, super-resolution, and image restoration under real-world blur.';
+    reply = 'From Jul to Oct 2026 Rahul was a Computer Vision Researcher on the BlendED AI+X Global Challenge (Amazon Robotics project), tackling an Amazon Robotics brief across camera ISP, super-resolution, and image restoration under real-world blur.';
     references = [{ label: 'Read the experience timeline', href: '#experience' }];
     commands.push({ type: 'focusExperience', experienceId: 'career-amazon-vision' });
   } else if (text.includes('stmicro') || text.includes('st micro')) {
@@ -143,12 +143,12 @@ export const localAgent = (message, reason = 'model_unavailable') => {
     references = [{ label: 'Selected work', href: '#work' }];
     commands.push({ type: 'focusGuideChapter', chapterId: 'work' });
   } else if (text.includes('abbott') || text.includes('apc') || text.includes('changeover') || text.includes('manufacturing internship')) {
-    reply = 'At Abbott, Rahul built a SimPy and CP-SAT hybrid flow-shop digital twin, researched robust optimization, and engineered a 15-stage changeover-data pipeline that processed five years of unseen, unclean data with zero execution failures. He also productionized and operated an APC simulator built by another team for live internal manufacturing and engineer-training use through Docker and Azure App Service, and trained regional engineering teams across Asia and Europe on repeatable AI workflows.';
-    references = [{ label: 'Hybrid Flow Shop Digital Twin Optimizer', href: '#project-hybrid-flow-shop-digital-twin' }, { label: 'Manufacturing Changeover Data Pipeline', href: '#project-changeover-data-quality-pipeline' }, { label: 'APC Simulator Cloud Operations', href: '#project-azure-apc-web-simulator' }];
+    reply = 'At Abbott, Rahul built a SimPy and CP-SAT hybrid flow-shop digital twin, researched robust optimisation, and engineered a 15-stage changeover-data pipeline that processed five years of unseen, unclean data with zero execution failures. He also productionized and operated an APC simulator built by another team for live internal manufacturing and engineer-training use through Docker and Azure App Service, and trained regional engineering teams across Asia and Europe on repeatable AI workflows.';
+    references = [{ label: 'Hybrid Flow Shop Digital Twin Optimiser', href: '#project-hybrid-flow-shop-digital-twin' }, { label: 'Manufacturing Changeover Data Pipeline', href: '#project-changeover-data-quality-pipeline' }, { label: 'APC Simulator Cloud Operations', href: '#project-azure-apc-web-simulator' }];
     commands.push({ type: 'focusProject', projectId: 'hybrid-flow-shop-digital-twin' });
   } else if (text.includes('optim') || text.includes('scheduling') || text.includes('operations research')) {
-    reply = 'Rahul’s operations-research work connects CP-SAT and hybrid flow-shop scheduling to a SimPy digital twin, robust-optimization research, graph optimization, network flow, simulation, objectives, and constraints.';
-    references = [{ label: 'Hybrid Flow Shop Digital Twin Optimizer', href: '#project-hybrid-flow-shop-digital-twin' }, { label: 'Operations research capability map', href: '#domains' }];
+    reply = 'Rahul’s operations-research work connects CP-SAT and hybrid flow-shop scheduling to a SimPy digital twin, robust-optimisation research, graph optimisation, network flow, simulation, objectives, and constraints.';
+    references = [{ label: 'Hybrid Flow Shop Digital Twin Optimiser', href: '#project-hybrid-flow-shop-digital-twin' }, { label: 'Operations research capability map', href: '#domains' }];
     commands.push({ type: 'focusProject', projectId: 'hybrid-flow-shop-digital-twin' });
   } else if (text.includes('3d computer vision') || text.includes('3d cv') || text.includes('epipolar') || text.includes('spatial')) {
     reply = 'Rahul was the top student in NUS CS4277 3D Computer Vision. The portfolio records projective geometry, camera models, epipolar geometry, absolute pose, structure from motion, bundle adjustment, and two-view and multi-view stereo.';
@@ -184,13 +184,14 @@ export const localAgent = (message, reason = 'model_unavailable') => {
 };
 
 // How much of the page state reaches the model. lib/askPageState.ts orders the
-// state so that what matters most comes first; 29,000 holds the competency
+// state so that what matters most comes first; 31,000 holds the competency
 // tools and every project with its spotlight (tests/page-agent-server.test.ts
 // fails when one no longer fits). The field notes and résumés after them are cut.
 // Raised from 28,000 in Nov 2026: the A*STAR record and the Abbott contract's
 // second outcome, both in the experience list ahead of the projects, pushed the
-// last project to 28,053.
-export const PAGE_STATE_CHARS = 29_000;
+// last project to 28,053. Raised to 31,000 in Dec 2026: the UNet-SR project
+// record and the competencies' longer tool lists put the last project at 29,981.
+export const PAGE_STATE_CHARS = 31_000;
 
 const buildPrompt = ({ message, pageState }) => `
 You are the private assistant for Rahul Mitra's professional portfolio.

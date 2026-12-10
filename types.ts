@@ -34,6 +34,8 @@ export interface ProjectHighlight {
   linkedEventIds?: string[];
   npcRole?: string;
   featuredPriority?: number;
+  /** Coursework and reference repositories: listed, never counted in the stats. */
+  archive?: boolean;
   spotlight?: {
     context: string;
     contribution: string;
@@ -51,6 +53,8 @@ export interface ResumeProfile {
   pdfUrl: string;
   accent: ProjectHighlight['accent'];
   recommendedFor?: Array<'build' | 'secure'>;
+  /** Kept for explicit asks: list_resumes omits it unless include_hidden. */
+  hidden?: boolean;
 }
 
 export interface CompetencyCluster {
@@ -95,7 +99,7 @@ export interface FieldNote {
 
 export interface ExperienceRecord {
   id: string;
-  kind: 'professional' | 'education' | 'research' | 'national-service';
+  kind: 'professional' | 'education' | 'research' | 'national-service' | 'volunteering';
   role: string;
   organization: string;
   location: string;

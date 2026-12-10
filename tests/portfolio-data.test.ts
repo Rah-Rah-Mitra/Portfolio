@@ -24,9 +24,11 @@ describe('unified portfolio record', () => {
       [...experienceRecords].sort((a, b) => b.sortDate.localeCompare(a.sortDate)).map((record) => record.sortDate),
     );
     // The incoming A*STAR attachment starts in Jan 2027, so it sorts first, then
-    // the post-launch Churp role (Nov 2026) above STMicroelectronics (Aug 2026).
-    expect(experienceRecords[0].organization).toBe('A*STAR');
-    expect(experienceRecords[1].id).toBe('career-churp-founding');
-    expect(experienceRecords[2].organization).toBe('STMicroelectronics (NUS Capstone)');
+    // STMicroelectronics (Aug 2026). Churp has run since Sep 2025 (Dec 2026 CV),
+    // so it sits beside the People's Association build it came out of.
+    expect(experienceRecords[0].organization).toBe('A*STAR ARTC (Advanced Remanufacturing and Technology Centre)');
+    expect(experienceRecords[1].organization).toBe('STMicroelectronics (NUS IE3100R Capstone)');
+    const churp = experienceRecords.findIndex((record) => record.id === 'career-churp-founding');
+    expect(experienceRecords[churp + 1].id).toBe('career-pa-churp');
   });
 });

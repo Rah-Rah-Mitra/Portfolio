@@ -7,6 +7,7 @@
 import { SITE_CONFIG } from '../siteConfig';
 import { allProjects, coreCompetencies, experienceRecords, fieldNoteByIdOrAlias, resumeProfiles, unifiedPortfolioData } from '../portfolioData';
 import resumeProfile from '../scripts/resume/content/profile.json';
+import resumeSkills from '../scripts/resume/content/skills.json';
 import type { SnapshotExperienceRecord } from '../types';
 import { experienceResponsibilities } from './experienceResponsibilities';
 import { WORKBENCH_DOMAINS, archiveRows, dossierStats } from './workbench';
@@ -14,6 +15,19 @@ import { WORKBENCH_DOMAINS, archiveRows, dossierStats } from './workbench';
 // Responsibilities are keyed like experienceDetailById, by a record's own id or
 // by the alias of a field note that merged into it (YesWeHack's record is
 // cyber-achievement-3), so resolve each key to the record it describes.
+// The master CV's six SKILLS AND CERTIFICATIONS lines, read from the résumé
+// pool so get_profile and the CV say the same thing (Dec 2026).
+const PROFILE_SKILL_LINES = ['hl-languages', 'hl-web-cloud', 'hl-ai-data', 'sim-or', 'hl-security', 'certs-general'];
+const profileSkills = PROFILE_SKILL_LINES.map((id) => {
+  const line = resumeSkills.lines.find((candidate) => candidate.id === id);
+  if (!line) throw new Error(`skills.json has no line ${id}`);
+  return `${line.label}: ${line.items}`;
+});
+
+// Held back from the default profile (Dec 2026); the site keeps all six
+// clusters, which the Systems Lab drop test stacks.
+const PROFILE_HIDDEN_COMPETENCIES = new Set(['cybersecurity']);
+
 const responsibilitiesByRecord = new Map(Object.entries(experienceResponsibilities)
   .map(([key, list]) => [fieldNoteByIdOrAlias.get(key)?.id ?? key, list]));
 
@@ -40,13 +54,13 @@ export const buildPortfolioSnapshot = () => ({
     summary: resumeProfile.summary,
     // The line every résumé prints in bold at the top (Rahul, 8 Nov 2026).
     availability: resumeProfile.availability,
-    skills: unifiedPortfolioData.skills.map((skill) => skill.name), // icon (ReactNode) dropped
-    competencies: coreCompetencies.map(({ id, title, summary, tools, proof }) => ({ id, title, summary, tools, proof })),
+    skills: profileSkills,
+    competencies: coreCompetencies.filter(({ id }) => !PROFILE_HIDDEN_COMPETENCIES.has(id)).map(({ id, title, summary, tools, proof }) => ({ id, title, summary, tools, proof })),
     stats: dossierStats.map(({ value, label }) => ({ value, label })),
   },
   experience: snapshotExperience(),
   projects: allProjects,
   archive: archiveRows,
   domains: [...WORKBENCH_DOMAINS],
-  resumes: resumeProfiles.map(({ id, role, headline, keywords, pdfUrl, docxUrl }) => ({ id, role, headline, keywords, pdfUrl, docxUrl })),
+  resumes: resumeProfiles.map(({ id, role, headline, keywords, pdfUrl, docxUrl, hidden }) => ({ id, role, headline, keywords, pdfUrl, docxUrl, ...(hidden ? { hidden } : {}) })),
 });

@@ -8,7 +8,7 @@ import { resumeAssetUrl, SITE_CONFIG } from './siteConfig';
  */
 export const softwareEngineerData: PortfolioData = {
   name: "Rahul Mitra",
-  tagline: "Systems Architect & AI Engineer | ISE × CS × Mathematics",
+  tagline: "Optimisation & AI Systems Engineer · ISE × CS × Mathematics",
   bio: "NUS Industrial and Systems Engineering student (Second Major CS, Minor Math). I build intelligent systems at the intersection of agentic AI, high-performance computing, and open-source engineering, from fine-tuned 109M-parameter transformer models to async Python libraries with global PyPI adoption.",
   profileImageUrl: assets.SE_PROFILE_IMAGE,
   contactEmail: SITE_CONFIG.email,
@@ -58,7 +58,7 @@ export const softwareEngineerData: PortfolioData = {
     {
       id: 5,
       title: "Maritime Hackathon 2025: Team Lead & Model Trainer",
-      description: "Led a multidisciplinary team at Maritime Hackathon 2025 to build a predictive system for maritime deficiency severity forecasting. Fine-tuned a 109-million parameter BERT model integrated with Deep Neural Networks (DNN) on the ASPIRE 2A supercomputer. Executed complex data engineering on maritime inspection logs, hyperparameter optimization, and gradient clipping to prevent catastrophic forgetting.",
+      description: "Led a multidisciplinary team at Maritime Hackathon 2025 to build a predictive system for maritime deficiency severity forecasting. Fine-tuned a 109-million parameter BERT model integrated with Deep Neural Networks (DNN) on the ASPIRE 2A supercomputer. Executed complex data engineering on maritime inspection logs, hyperparameter optimisation, and gradient clipping to prevent catastrophic forgetting.",
       date: "2025",
       imageUrl: assets.SE_ACHIEVEMENT_MARITIME,
       category: "AI & NLP",
@@ -187,7 +187,7 @@ export const resumeProfiles: ResumeProfile[] = [
     id: 'solution-architect',
     role: 'Solution Architect',
     headline: 'Cloud, product, and stakeholder architecture across Azure simulators, civic tech, and agentic AI.',
-    keywords: ['Azure', 'Docker', 'Bitbucket', 'RAG', 'APIs', 'Singpass', 'Stakeholders'],
+    keywords: ['Azure', 'Docker', 'GitHub Actions', 'Bitbucket', 'RAG', 'APIs', 'Singpass', 'Stakeholders'],
     docxUrl: resumeAssetUrl('solution-architect', 'docx'),
     pdfUrl: resumeAssetUrl('solution-architect', 'pdf'),
     accent: 'blue',
@@ -196,8 +196,8 @@ export const resumeProfiles: ResumeProfile[] = [
   {
     id: 'ai-engineer',
     role: 'AI Engineer',
-    headline: 'Applied AI profile spanning BERT, RAG, vector search, agents, HPC, and model deployment.',
-    keywords: ['BERT', 'RAG', 'AI Agents', 'Vector Search', 'OpenAI', 'Claude', 'HPC', 'Model Evaluation'],
+    headline: 'Agentic AI in production: an offline tool-calling LLM assistant over a solver engine, RAG pipelines, agent frameworks, and evaluation.',
+    keywords: ['LLM Agents', 'Tool Calling', 'MCP', 'RAG', 'PyTorch', 'ONNX', 'LangGraph', 'Evaluation'],
     docxUrl: resumeAssetUrl('ai-engineer', 'docx'),
     pdfUrl: resumeAssetUrl('ai-engineer', 'pdf'),
     accent: 'violet',
@@ -205,9 +205,9 @@ export const resumeProfiles: ResumeProfile[] = [
   },
   {
     id: 'operations-research-engineer',
-    role: 'Operations Research Engineer',
-    headline: 'Scheduling, simulation, graph optimization, analytics automation, and decision-support engineering.',
-    keywords: ['Constraint Programming', 'Scheduling', 'Simulation', 'Dijkstra', 'Statistics', 'Excel VBA'],
+    role: 'Optimisation & Decision Science Engineer',
+    headline: 'Optimisation and decision systems in real operations: solver-backed process control, production scheduling, warehouse slotting, discrete-event simulation, and LLM agents over solvers.',
+    keywords: ['Optimisation', 'OR-Tools CP-SAT', 'LP/QP (HiGHS, SciPy)', 'Discrete-Event Simulation', 'Scheduling', 'Warehouse Slotting', 'Demand Planning', 'LLM Agents'],
     docxUrl: resumeAssetUrl('operations-research-engineer', 'docx'),
     pdfUrl: resumeAssetUrl('operations-research-engineer', 'pdf'),
     accent: 'amber',
@@ -218,6 +218,8 @@ export const resumeProfiles: ResumeProfile[] = [
     role: 'Cyber Security',
     headline: 'Bug bounty, web application security, custom exploit scripting, and secure system design.',
     keywords: ['Burp Suite', 'Wireshark', 'SSRF', 'CSRF', 'SQLi', 'OAuth2/JWT', 'Rust'],
+    // Kept for explicit asks: list_resumes leaves it out unless include_hidden.
+    hidden: true,
     docxUrl: resumeAssetUrl('cyber-security', 'docx'),
     pdfUrl: resumeAssetUrl('cyber-security', 'pdf'),
     accent: 'red',
@@ -236,8 +238,8 @@ export const resumeProfiles: ResumeProfile[] = [
   {
     id: 'highlights',
     role: 'Highlights (One-Page)',
-    headline: 'One-page best-of across every profile (civic platform delivery, applied AI, optimization, drone-swarm coordination, and security research) for preference forms and general applications.',
-    keywords: ['One Page', 'Full Stack', 'AI/ML', 'Singpass/Myinfo', 'Security', 'Defense Tech'],
+    headline: 'One-page best-of across every profile (civic platform delivery, applied AI, optimisation, and drone-swarm coordination) for preference forms and general applications.',
+    keywords: ['One Page', 'Full Stack', 'AI/ML', 'Singpass/Myinfo', 'Defence Tech'],
     docxUrl: resumeAssetUrl('highlights', 'docx'),
     pdfUrl: resumeAssetUrl('highlights', 'pdf'),
     accent: 'cyan',
@@ -246,8 +248,8 @@ export const resumeProfiles: ResumeProfile[] = [
   {
     id: 'general',
     role: 'General / Master CV',
-    headline: 'Two-page cross-disciplinary CV unifying every profile (software, AI/ML, operations research, architecture, and security) for broad job search.',
-    keywords: ['Full Stack', 'AI/ML', 'Operations Research', 'Solution Architecture', 'Security', 'Two Pages'],
+    headline: 'Two-page master CV unifying every profile (optimisation, AI/ML, software, and architecture) for broad job search.',
+    keywords: ['Full Stack', 'AI/ML', 'Operations Research', 'Solution Architecture', 'Two Pages'],
     docxUrl: resumeAssetUrl('general', 'docx'),
     pdfUrl: resumeAssetUrl('general', 'pdf'),
     accent: 'amber',
@@ -268,26 +270,26 @@ export const coreCompetencies: CompetencyCluster[] = [
     id: 'solution-architecture',
     title: 'Solution Architecture',
     summary: 'Turns ambiguous operational and civic problems into deployable architectures with cloud hosting, containerization, product requirements, and stakeholder feedback loops.',
-    tools: ['Azure', 'Docker', 'Bitbucket CI/CD', 'API Design', 'Singpass/Myinfo', 'OAuth2', 'Supabase', 'Manufacturing Systems'],
+    tools: ['Azure', 'Docker', 'Bitbucket CI/CD', 'GitHub Actions', 'API Design', 'Singpass/Myinfo', 'OAuth2', 'Supabase', 'Manufacturing Systems'],
     proof: ['APC Simulator Cloud Operations', 'Churp', 'Project Utopia', 'Volt Pulse SG'],
     accent: 'blue',
   },
   {
     id: 'ai-engineering',
     title: 'AI Engineering',
-    summary: 'Ships applied AI across NLP, RAG, vector search, agents, multi-view geometry, and high-performance training, on classical AI foundations — search, constraint satisfaction and probabilistic reasoning — and without losing sight of evaluation and deployment constraints.',
-    // Claude Code sits inside the first four on purpose: the mobile registry's
-    // row line shows only tools[0..3]; the rest appear once the row is opened.
-    tools: ['BERT', 'RAG', 'AI Agents', 'Claude Code', 'OpenAI GPT-4', 'ChatGPT', 'Gemini', 'Codex', 'ComfyUI', 'Vector Search', 'ASPIRE 2A', 'SEALION', 'Camera Calibration', 'Absolute Pose (PnP)', 'Structure-from-Motion', 'Bayesian Networks', 'Constraint Satisfaction'],
-    proof: ['Swarmline', 'Maritime BERT/DNN', 'AgeWellLah.AI', 'SmartExam', 'EthosLens'],
+    summary: 'Ships applied AI across tool-calling LLM agents, NLP, RAG, vector search, multi-view geometry, and high-performance training, on classical AI foundations (search, constraint satisfaction and probabilistic reasoning), without losing sight of evaluation and deployment constraints.',
+    // The agent stack leads (Dec 2026): the mobile registry's row line shows
+    // only tools[0..3]; the rest appear once the row is opened.
+    tools: ['Tool-calling LLMs', 'MCP', 'LangGraph', 'OpenAI Agents SDK', 'llama.cpp', 'BERT', 'RAG', 'AI Agents', 'Claude Code', 'OpenAI GPT-4', 'ChatGPT', 'Gemini', 'Codex', 'ComfyUI', 'Vector Search', 'ASPIRE 2A', 'SEALION', 'Camera Calibration', 'Absolute Pose (PnP)', 'Structure-from-Motion', 'Bayesian Networks', 'Constraint Satisfaction'],
+    proof: ['ADAM (Abbott)', 'Swarmline', 'Maritime BERT/DNN', 'AgeWellLah.AI', 'SmartExam'],
     accent: 'violet',
   },
   {
     id: 'operations-research',
     title: 'Operations Research',
-    summary: 'Connects ISE modeling with practical optimization: scheduling, discrete-event simulation with input modelling and output analysis, graph algorithms, inferential statistics, robust-optimization research, and automation inside real operating constraints.',
-    tools: ['CP-SAT', 'HiGHS', 'Hybrid Flow Shop', 'SimPy', 'Discrete-Event Simulation', 'Queuing Systems', 'Robust Optimization', 'Dijkstra', 'Hypothesis Testing', 'Maximum Likelihood', 'ANOVA', 'Excel VBA'],
-    proof: ['Hybrid Flow Shop Digital Twin', 'Changeover Data Pipeline', 'IE2110 Graph Optimization'],
+    summary: 'Connects ISE modelling with practical optimisation: scheduling, discrete-event simulation with input modelling and output analysis, graph algorithms, inferential statistics, robust-optimisation research, and automation inside real operating constraints.',
+    tools: ['CP-SAT', 'HiGHS', 'Hybrid Flow Shop', 'SimPy', 'Discrete-Event Simulation', 'Queuing Systems', 'Robust Optimisation', 'SLSQP', 'Sensitivity & Shadow Prices', 'Warehouse Slotting', 'Dijkstra', 'Hypothesis Testing', 'Maximum Likelihood', 'ANOVA', 'Excel VBA'],
+    proof: ['ADAM APC solver engine (Abbott)', 'Warehouse put-away engine (STMicroelectronics)', 'Hybrid Flow Shop Digital Twin', 'Changeover Data Pipeline', 'IE2110 Graph Optimisation'],
     accent: 'amber',
   },
   {
@@ -295,7 +297,7 @@ export const coreCompetencies: CompetencyCluster[] = [
     title: 'Cybersecurity',
     summary: 'Applies an adversarial engineering lens through bug bounty research, secure design, traffic analysis, exploit automation, and responsible disclosure reporting.',
     tools: ['Burp Suite', 'Wireshark', 'SSRF', 'CSRF', 'SQL/NoSQL Injection', 'OAuth2/JWT', 'Python', 'Bash', 'Rust'],
-    proof: ['GovTech GBBP12/13', 'LTA Bug Bounty', 'Arcane', 'DSTA BrainHack'],
+    proof: ['GovTech GBBP12/13', 'LTA Bug Bounty', 'DSTA BrainHack'],
     accent: 'red',
   },
   {
@@ -421,20 +423,32 @@ export const projectHighlights: ProjectHighlight[] = [
     npcRole: 'edge inference guide',
   },
   {
+    // The Amazon Robotics work as a project (career-amazon-vision links it).
+    // Every figure is from that record's bullets; no repository is public.
+    id: 'unetsr-upscaler',
+    title: 'UNetSR Upscaler (Amazon Robotics super-resolution)',
+    category: 'Computer Vision Research',
+    description: 'A published UNet super-resolution model reproduced in PyTorch from broken author code for the BlendED AI+X Global Challenge Amazon Robotics project: 12 models trained, reported results matched at 8x and within 0.78 dB at 2x and 4x, randomised-blur fine-tuning recovering up to 0.7 dB under unseen blur, and 3 models served as a public web app through a Flask inference API.',
+    tags: ['Super-Resolution', 'UNet', 'PyTorch', 'PSNR', 'Flask', 'Computer Vision'],
+    dateLabel: 'Jul 2026-Oct 2026',
+    sortDate: '2026-10-31',
+    accent: 'violet',
+  },
+  {
     id: 'hybrid-flow-shop-digital-twin',
-    title: 'Hybrid Flow Shop Digital Twin Optimizer',
+    title: 'Hybrid Flow Shop Digital Twin Optimiser',
     category: 'Operations Research & Manufacturing AI',
-    description: 'An Abbott manufacturing project modeling a complex hybrid flow-shop scheduling problem through SimPy discrete-event simulation and OR-Tools CP-SAT, alongside research into robust optimization for uncertainty-aware decisions.',
-    tags: ['Python', 'SimPy', 'CP-SAT', 'Robust Optimization', 'Scheduling', 'Manufacturing'],
+    description: 'An Abbott manufacturing project modeling a complex hybrid flow-shop scheduling problem through SimPy discrete-event simulation and OR-Tools CP-SAT, alongside research into robust optimisation for uncertainty-aware decisions.',
+    tags: ['Python', 'SimPy', 'CP-SAT', 'Robust Optimisation', 'Scheduling', 'Manufacturing'],
     dateLabel: '2026',
     sortDate: '2026-01-01',
     accent: 'amber',
     linkedEventIds: ['abbott-internship'],
-    npcRole: 'operations research optimizer',
+    npcRole: 'operations research optimiser',
     featuredPriority: 1,
     spotlight: {
       context: 'A professional manufacturing scheduling problem with hybrid flow-shop constraints and real operating complexity.',
-      contribution: 'Built the event-driven production model, optimization workflow, and validation outputs; researched robust-optimization approaches for operational uncertainty.',
+      contribution: 'Built the event-driven production model, optimisation workflow, and validation outputs; researched robust-optimisation approaches for operational uncertainty.',
       approach: 'SimPy discrete-event simulation, OR-Tools CP-SAT, interval and precedence constraints, heuristic baselines, and decision-ready schedule generation.',
       outcome: 'A deployment-oriented decision-support workflow; confidential operating details remain intentionally abstracted.',
     },
@@ -596,7 +610,7 @@ export const projectHighlights: ProjectHighlight[] = [
     spotlight: {
       context: 'Forecasting the severity of maritime inspection deficiencies from complex operational logs.',
       contribution: 'Led the multidisciplinary team and model-training work for the predictive system.',
-      approach: 'A fine-tuned 109M-parameter BERT model, DNN layers, gradient clipping, hyperparameter optimization, and ASPIRE 2A HPC.',
+      approach: 'A fine-tuned 109M-parameter BERT model, DNN layers, gradient clipping, hyperparameter optimisation, and ASPIRE 2A HPC.',
       outcome: 'A completed Maritime Hackathon 2025 submission with certificate evidence.',
     },
   },
@@ -668,6 +682,7 @@ export const projectArchive: ProjectHighlight[] = [
   },
   {
     id: 'github-profile-repo',
+    archive: true,
     title: 'Rah-Rah-Mitra Profile Repo',
     category: 'GitHub Profile',
     description: 'Personal GitHub profile repository and public profile automation surface.',
@@ -690,6 +705,7 @@ export const projectArchive: ProjectHighlight[] = [
   },
   {
     id: 'tp-java',
+    archive: true,
     title: 'tp',
     category: 'Coursework Archive',
     description: 'Java coursework repository preserved as part of the learning and software engineering archive.',
@@ -701,6 +717,7 @@ export const projectArchive: ProjectHighlight[] = [
   },
   {
     id: 'ip-java',
+    archive: true,
     title: 'ip',
     category: 'Coursework Archive',
     description: 'Java individual project repository from the software engineering coursework trail.',
@@ -712,6 +729,7 @@ export const projectArchive: ProjectHighlight[] = [
   },
   {
     id: 'crawl4ai-deepseek-example',
+    archive: true,
     title: 'crawl4ai-deepseek-example',
     category: 'AI Experiment Archive',
     description: 'A small crawl4ai and DeepSeek example repository kept as an experimentation reference.',
@@ -725,7 +743,7 @@ export const projectArchive: ProjectHighlight[] = [
     id: 'ie2110-grp-13',
     title: 'IE2110 Operations Research I',
     category: 'Operations Research Coursework',
-    description: 'Operations Research I coursework applying foundational OR concepts: linear programming, network flow models, nonlinear programming, and engineering-management decision applications, with a Jupyter graph-optimization project for SSSP/APSP analysis.',
+    description: 'Operations Research I coursework applying foundational OR concepts: linear programming, network flow models, nonlinear programming, and engineering-management decision applications, with a Jupyter graph-optimisation project for SSSP/APSP analysis.',
     tags: ['Jupyter Notebook', 'Operations Research', 'Network Flow', 'Dijkstra', 'ISE'],
     repoUrl: 'https://github.com/Rah-Rah-Mitra/IE2110-GRP-13',
     dateLabel: '2024',
@@ -734,6 +752,7 @@ export const projectArchive: ProjectHighlight[] = [
   },
   {
     id: 'fine-tuning-llms-cybersecurity',
+    archive: true,
     title: 'Fine-tuning LLMs for Cybersecurity',
     category: 'Learning Archive',
     description: 'Course repository connected to Mistral, LLaMA, AutoTrain, and AutoGen fine-tuning workflows for cybersecurity.',
@@ -745,6 +764,7 @@ export const projectArchive: ProjectHighlight[] = [
   },
   {
     id: 'references',
+    archive: true,
     title: 'References',
     category: 'Notebook Archive',
     description: 'Python and Jupyter notebook references from the broader learning archive.',
@@ -756,6 +776,7 @@ export const projectArchive: ProjectHighlight[] = [
   },
   {
     id: 'eg1311-project',
+    archive: true,
     title: 'EG1311 Project',
     category: 'Engineering Coursework',
     description: 'C++ group project repository from the early engineering project trail.',
@@ -843,8 +864,8 @@ export const eventHighlights: EventHighlight[] = [
     dateLabel: 'Jan 2026 - Present',
     exactDateRange: '2026-01-01 to Present',
     source: 'LinkedIn',
-    summary: 'Built a SimPy and CP-SAT hybrid flow-shop digital twin, researched robust optimization, and engineered a 15-stage changeover-data pipeline that processed five years of unseen, unclean data with zero execution failures. Productionized and operated a team-built APC simulator for live internal manufacturing and engineer-training use through Docker and Azure App Service, and trained regional engineering teams across Asia and Europe on repeatable AI workflows. Now builds an air-gapped process-intelligence platform for globally distributed spray-drying plants (GPU document parsing, ONNX embeddings, a Chroma vector store, and a locally hosted quantized Gemma model), alongside a Seeq-backed multi-site data layer and a setpoint engine that converts 4 sites’ Advanced Process Control models into 7 steady-state gain models solved by HiGHS and SLSQP.',
-    tags: ['Air-Gapped RAG', 'PyTorch', 'ONNX', 'Chroma', 'LangChain', 'llama.cpp', 'Seeq', 'HiGHS', 'SciPy', 'STUMPY', 'Data Quality', 'CP-SAT', 'Robust Optimization', 'Cloud Operations', 'AI Upskilling'],
+    summary: 'Built a SimPy and CP-SAT hybrid flow-shop digital twin, researched robust optimisation, and engineered a 15-stage changeover-data pipeline that processed five years of unseen, unclean data with zero execution failures. Productionized and operated a team-built APC simulator for live internal manufacturing and engineer-training use through Docker and Azure App Service, and trained regional engineering teams across Asia and Europe on repeatable AI workflows. Now builds an air-gapped process-intelligence platform for globally distributed spray-drying plants (GPU document parsing, ONNX embeddings, a Chroma vector store, and a locally hosted quantized Gemma model), alongside a Seeq-backed multi-site data layer and a setpoint engine that converts 4 sites’ Advanced Process Control models into 7 steady-state gain models solved by HiGHS and SLSQP.',
+    tags: ['Air-Gapped RAG', 'PyTorch', 'ONNX', 'Chroma', 'LangChain', 'llama.cpp', 'Seeq', 'HiGHS', 'SciPy', 'STUMPY', 'Data Quality', 'CP-SAT', 'Robust Optimisation', 'Cloud Operations', 'AI Upskilling'],
     organizations: ['Abbott'],
     linkedProjectIds: ['hybrid-flow-shop-digital-twin', 'changeover-data-quality-pipeline', 'azure-apc-web-simulator'],
     npcDialogue: 'The Abbott node connects operations research, reliable data engineering, cloud operations, and workforce enablement: a scheduling digital twin, a 15-stage changeover pipeline, supported APC simulator hosting, and AI-workflow training for regional engineering teams.',
@@ -1011,26 +1032,26 @@ const eventToFieldNote = (event: EventHighlight): FieldNote => {
 const careerAndEducationNotes: FieldNote[] = [
   {
     id: 'career-stmicro-or',
-    title: 'STMicroelectronics (NUS Capstone) - Warehouse AI & Operations Research Engineer (Part-Time)',
+    title: 'STMicroelectronics (NUS IE3100R Capstone) - Warehouse AI & Optimisation Engineer (Capstone)',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Aug 2026-Present',
     sortDate: '2026-08-01',
     source: 'LinkedIn',
     summary: 'Layout-agnostic AI put-away optimisation for STMicroelectronics warehouses worldwide.',
-    tags: ['STMicroelectronics', 'Operations Research', 'Warehouse Optimization', 'Demand Forecasting', 'AI'],
+    tags: ['STMicroelectronics', 'Operations Research', 'Warehouse Optimisation', 'Demand Forecasting', 'AI'],
   },
   {
     // Incoming: the contract is signed and the attachment starts in Jan 2027.
     // Drop "(Incoming)" and replace the summary with the work once it begins.
     id: 'career-astar-artc',
-    title: 'A*STAR - Research Intern, Digital Supply Chain Group (Incoming)',
+    title: 'A*STAR ARTC (Advanced Remanufacturing and Technology Centre) - Research Intern, Digital Supply Chain Group (Incoming)',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Jan 2027-May 2027',
     sortDate: '2027-01-01',
     source: 'Portfolio',
-    summary: "Selected for a 4-month research attachment in ARTC's Digital Supply Chain Group, running alongside final-semester studies.",
+    summary: "Part-time research attachment (2 days/week) in ARTC's Digital Supply Chain Group, Jan to May 2027, alongside final-semester studies.",
     tags: ['A*STAR', 'ARTC', 'Digital Supply Chain', 'Research'],
   },
   {
@@ -1038,7 +1059,7 @@ const careerAndEducationNotes: FieldNote[] = [
     // ATS marks the whole Job Position field as inconsistently styled. It lives
     // in the organisation, and "Amazon" never stands alone there.
     id: 'career-amazon-vision',
-    title: 'BlendED x Amazon Robotics (AI+X Global Challenge) - Computer Vision Researcher',
+    title: 'BlendED AI+X Global Challenge (Amazon Robotics project) - Computer Vision Researcher',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Jul 2026-Oct 2026',
@@ -1046,10 +1067,11 @@ const careerAndEducationNotes: FieldNote[] = [
     source: 'LinkedIn',
     summary: 'Built vision systems across camera ISP, super-resolution, and image restoration under real-world blur, and deployed three trained super-resolution models as a public web app.',
     tags: ['Amazon Robotics', 'Computer Vision', 'Robotics', 'Camera ISP', 'Image Restoration', 'Super-Resolution', 'UNet', 'PyTorch', 'PSNR', 'Flask'],
+    linkedProjectIds: ['unetsr-upscaler'],
   },
   {
     id: 'career-abbott-contract',
-    title: 'Abbott Laboratories (Contract) - Global Operational AI Systems & Data Engineer (Part-Time)',
+    title: 'Abbott Laboratories (Contract, Part-Time) - Operational AI Systems & Data Engineer',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Jun 2026-Present',
@@ -1068,21 +1090,22 @@ const careerAndEducationNotes: FieldNote[] = [
     sortDate: '2026-01-01',
     source: 'LinkedIn',
     summary: 'Developed a SimPy discrete-event digital twin and OR-Tools CP-SAT solver for hybrid flow-shop scheduling, validated a 15-stage changeover-data pipeline against five years of unseen raw data, and productionized the team-built APC simulator on Azure App Service.',
-    tags: ['Abbott', 'SimPy', 'CP-SAT', 'Digital Twin', 'Robust Optimization', 'Data Quality', 'Azure', 'Docker', 'AI Upskilling'],
+    tags: ['Abbott', 'SimPy', 'CP-SAT', 'Digital Twin', 'Robust Optimisation', 'Data Quality', 'Azure', 'Docker', 'AI Upskilling'],
     linkedProjectIds: ['hybrid-flow-shop-digital-twin', 'changeover-data-quality-pipeline', 'azure-apc-web-simulator'],
   },
   {
-    // The post-launch role (Nov 2026): the build phase is career-pa-churp below.
+    // Co-founded Sep 2025, run since the 29 Nov 2026 launch: the funded build
+    // phase is career-pa-churp below.
     // Its title names Churp and it links the churp project, so it needs its own
     // merge key (fieldNoteMergeKeyById) or it would fold into the project's card.
     id: 'career-churp-founding',
-    title: 'Churp (Pro Bono) - Founding Software Engineer (Sparks Citizen Developer)',
+    title: 'Churp - Co-Founder & Software Engineer',
     kind: 'career',
     kinds: ['career'],
-    dateLabel: 'Nov 2026-Present',
-    sortDate: '2026-11-01',
+    dateLabel: 'Sep 2025-Present',
+    sortDate: '2025-09-01',
     source: 'LinkedIn',
-    summary: 'Owns the live Churp platform since its 29 Nov 2026 launch in Tengah as the first point of contact for residents, garden operators, and PA staff, triaging issues and turning feedback into prioritised fixes.',
+    summary: 'Co-founded Churp, the volunteer civic-tech team behind Tengah\'s first allotment-garden balloting platform, and run most of its engineering and resident-facing support since the 29 Nov 2026 launch.',
     tags: ['Churp', 'People\'s Association', 'Civic Tech', 'Product Ownership', 'User Support', 'Stakeholder Management', 'Production Operations', 'Singpass', 'Myinfo'],
     linkedProjectIds: ['churp'],
   },
@@ -1092,13 +1115,13 @@ const careerAndEducationNotes: FieldNote[] = [
     // experienceNotes. The Experience window is labelled "FULL RECORD - NO GAPS",
     // so a role the résumés carry had to be here too.
     id: 'career-pa-churp',
-    title: 'People\'s Association (Pro Bono) - Software Engineer (Sparks Citizen Developer)',
+    title: 'People\'s Association - Software Engineer (Sparks Citizen Developer)',
     kind: 'career',
     kinds: ['career'],
-    dateLabel: 'Sep 2025-Nov 2026',
+    dateLabel: 'Sep 2025-Aug 2026',
     sortDate: '2025-09-01',
     source: 'LinkedIn',
-    summary: 'Volunteered through PA\'s Sparks Citizen Developer programme to design, build and deploy Churp, a garden-plot balloting platform launched in Tengah on 29 Nov 2026 with national rollout planned. Project funded by a S$20K Sparks Community Innovation Fund award.',
+    summary: 'Designed, built and deployed Churp pro bono under PA\'s Sparks Citizen Developer programme, funded by a S$20K Sparks Community Innovation Fund award until Aug 2026.',
     tags: ['People\'s Association', 'Civic Tech', 'Singpass', 'Myinfo', 'GIS', 'AWS Fargate', 'Terraform', 'RDS', 'WAFv2', 'Cloud Security'],
     linkedProjectIds: ['churp'],
   },
@@ -1106,7 +1129,7 @@ const careerAndEducationNotes: FieldNote[] = [
     // On every résumé since edition 2026-09 but missing here until the Oct 2026
     // master CV sync. Wording is the CV's, in the past tense: the role ended.
     id: 'career-ntuc-active-ageing',
-    title: 'NTUC Health Active Ageing Centre - Elderly Care Volunteer',
+    title: 'NTUC Health (Active Ageing Centre) - Active Ageing Centre Volunteer',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Sep 2025-Sep 2026',
@@ -1141,7 +1164,7 @@ const careerAndEducationNotes: FieldNote[] = [
   },
   {
     id: 'career-singapore-navy',
-    title: 'Singapore Navy - Naval Chef & Base Support Assistant',
+    title: 'Republic of Singapore Navy (Full-time National Service) - Naval Chef & Base Support Assistant',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Jan 2021-Jan 2023',
@@ -1153,11 +1176,11 @@ const careerAndEducationNotes: FieldNote[] = [
   },
   {
     id: 'education-asrjc-stem',
-    title: 'ASRJC STEM Inc. - Robotics & Astronomy',
+    title: 'Anderson Serangoon Junior College - A Levels',
     kind: 'education',
     kinds: ['education'],
-    dateLabel: 'Mar 2019-Aug 2020',
-    sortDate: '2020-08-01',
+    dateLabel: 'Feb 2019-Dec 2020',
+    sortDate: '2020-12-01',
     source: 'Education',
     summary: 'Led astronomy outreach, competed in Singapore’s 7th Astronomical Olympiad, engineered an autonomous robot for the National Robotics Challenge, and received the ASRJC Outstanding Contribution Award.',
     tags: ['ASRJC', 'STEM Inc.', 'Astronomy', 'Robotics', 'Leadership'],
@@ -1379,8 +1402,8 @@ export const experienceNotes: FieldNote[] = fieldNotes.filter((note) => (
 const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLabel' | 'sortDate' | 'tags' | 'linkedProjectIds'>> = {
   'career-stmicro-or': {
     kind: 'professional',
-    role: 'Warehouse AI & Operations Research Engineer (Part-Time)',
-    organization: 'STMicroelectronics (NUS Capstone)',
+    role: 'Warehouse AI & Optimisation Engineer (Capstone)',
+    organization: 'STMicroelectronics (NUS IE3100R Capstone)',
     location: 'Singapore',
     scope: 'Layout-agnostic AI put-away optimisation for STMicroelectronics warehouses worldwide.',
     outcomes: ['Targets replacing experience-based slotting decisions with systematic, capacity-aware storage recommendations. The NUS Capstone is still running, so there is no measured result yet.'],
@@ -1388,15 +1411,15 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
   'career-astar-artc': {
     kind: 'research',
     role: 'Research Intern, Digital Supply Chain Group (Incoming)',
-    organization: 'A*STAR',
+    organization: 'A*STAR ARTC (Advanced Remanufacturing and Technology Centre)',
     location: 'Singapore',
-    scope: "Selected for a 4-month research attachment in ARTC's Digital Supply Chain Group, running alongside final-semester studies.",
+    scope: "Part-time research attachment (2 days/week) in ARTC's Digital Supply Chain Group, Jan to May 2027, alongside final-semester studies.",
     outcomes: [],
   },
   'career-amazon-vision': {
     kind: 'research',
     role: 'Computer Vision Researcher',
-    organization: 'BlendED x Amazon Robotics (AI+X Global Challenge)',
+    organization: 'BlendED AI+X Global Challenge (Amazon Robotics project)',
     location: 'Singapore',
     scope: 'Vision systems for robotic perception image quality: camera ISP, super-resolution, and restoration.',
     outcomes: [
@@ -1409,10 +1432,10 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
   // writes the running contract's finished work that way too.
   'career-abbott-contract': {
     kind: 'professional',
-    role: 'Global Operational AI Systems & Data Engineer (Part-Time)',
-    organization: 'Abbott Laboratories (Contract)',
+    role: 'Operational AI Systems & Data Engineer',
+    organization: 'Abbott Laboratories (Contract, Part-Time)',
     location: 'Singapore',
-    scope: 'Offline process intelligence, multi-site historian analytics, setpoint optimization, and manufacturing decision support.',
+    scope: 'Offline process intelligence, multi-site historian analytics, setpoint optimisation, and manufacturing decision support.',
     outcomes: [
       'Consolidates globally distributed plants’ Advanced Process Control models into one solver-backed engine with no commercial licence, back-tested against the production system’s own historical targets.',
       'Matched live APC move direction in 83% of cases and temperature setpoints within 0.12 °C over 24 readings.',
@@ -1429,31 +1452,28 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
       'Supported an actively used manufacturing and engineer-training simulator while preserving the originating team’s authorship.',
     ],
   },
-  // Churp after its 29 Nov 2026 launch: running, so the summary and duties are
-  // in the present tense.
+  // Churp, co-founded Sep 2025 and still running; the launch-day numbers live
+  // here only (career-pa-churp carries the build).
   'career-churp-founding': {
     kind: 'professional',
-    role: 'Founding Software Engineer (Sparks Citizen Developer)',
-    organization: 'Churp (Pro Bono)',
+    role: 'Co-Founder & Software Engineer',
+    organization: 'Churp',
     location: 'Singapore',
-    scope: 'Owns the live Churp platform after launch and is the first point of contact for residents, garden operators, and PA staff.',
-    outcomes: ['350+ users signed up within a day of the 29 Nov 2026 soft public launch.'],
+    scope: "Co-founded Churp, a nine-person volunteer civic-tech team that came out of PA's Sparks programme in 2025 and built the Singpass-integrated balloting platform behind Tengah's first allotment gardens. Since the 29 Nov 2026 launch I run most of the engineering and the resident-facing support. Funded under PA's Sparks Citizen Developer programme until Aug 2026, volunteer-run since.",
+    outcomes: ['350+ users signed up within a day of the 29 Nov 2026 launch; 80 households balloted for 44 plots in the first cycle.'],
   },
   'career-pa-churp': {
     kind: 'professional',
     role: 'Software Engineer (Sparks Citizen Developer)',
-    organization: 'People’s Association (Pro Bono)',
+    organization: "People's Association",
     location: 'Singapore',
-    scope: 'End-to-end civic platform delivery from build to launch: admin and public frontends, backend, GIS allocation, national digital identity, and AWS deployment.',
-    outcomes: [
-      'Took Churp from build to its 29 Nov 2026 launch alongside Tengah’s first allotment garden plots, keeping balloting fair for the 80 households in its first ballot cycle for 44 plots.',
-      'Project funded by a S$20K Sparks Community Innovation Fund award.',
-    ],
+    scope: 'Funded build phase of Churp under PA\'s Sparks Citizen Developer programme (S$20K Sparks Community Innovation Fund), pro bono: admin and public Next.js frontends, NestJS backend, GIS allocation, Singpass and Myinfo identity, Terraform-provisioned AWS. Funding ended Aug 2026; the team carried Churp to its Nov 2026 launch as volunteers (see Churp).',
+    outcomes: ['Built and deployed the platform that launched on 29 Nov 2026 alongside Tengah\'s first allotment garden plots.'],
   },
   'career-ntuc-active-ageing': {
-    kind: 'professional',
-    role: 'Elderly Care Volunteer',
-    organization: 'NTUC Health Active Ageing Centre',
+    kind: 'volunteering',
+    role: 'Active Ageing Centre Volunteer',
+    organization: 'NTUC Health (Active Ageing Centre)',
     location: 'Singapore',
     scope: 'Weekly senior-engagement activities at an active ageing centre.',
     outcomes: [],
@@ -1469,7 +1489,7 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
   'career-singapore-navy': {
     kind: 'national-service',
     role: 'Naval Chef & Base Support Assistant',
-    organization: 'Republic of Singapore Navy',
+    organization: 'Republic of Singapore Navy (Full-time National Service)',
     location: 'Singapore',
     scope: 'Operational reporting and process improvement inside a security-constrained environment.',
     outcomes: ['Reduced a month-long manual analysis of 6 months of food-waste data to a repeatable 3-minute workflow.'],
@@ -1480,14 +1500,14 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
     organization: 'National University of Singapore',
     location: 'Singapore',
     scope: 'Second Major in Computer Science and Minor in Mathematics, connecting systems engineering with computing and quantitative methods.',
-    outcomes: ['Awarded the CS4277 Certificate of Outstanding Performance as top student in a class of 24 for 3D Computer Vision.'],
+    outcomes: ['Awarded the NUS School of Computing Certificate of Outstanding Performance in 3D Computer Vision (CS4277), top of a class of 24, AY2025/26 Semester 2.'],
   },
   'education-asrjc-stem': {
     kind: 'education',
-    role: 'Astronomy Head & Robotics Member',
+    role: 'A Levels',
     organization: 'Anderson Serangoon Junior College',
     location: 'Singapore',
-    scope: 'Astronomy outreach, autonomous robotics, competition work, and technical leadership.',
+    scope: 'CCA: Astronomy Head and Robotics Member, STEM Inc. (astronomy outreach, autonomous robotics, competition work, and technical leadership).',
     outcomes: ['Received the ASRJC Outstanding Contribution Award.'],
   },
 };
@@ -1497,13 +1517,13 @@ const experienceStartById: Record<string, string> = {
   'career-amazon-vision': '2026-07-01',
   'career-abbott-contract': '2026-06-01',
   'career-abbott-intern': '2026-01-01',
-  'career-churp-founding': '2026-11-01',
+  'career-churp-founding': '2025-09-01',
   'career-pa-churp': '2025-09-01',
   'career-ntuc-active-ageing': '2025-09-01',
   'nus-education': '2023-08-01',
   'career-yeswehack-independent-researcher': '2024-05-01',
   'career-singapore-navy': '2021-01-01',
-  'education-asrjc-stem': '2019-03-01',
+  'education-asrjc-stem': '2019-02-01',
 };
 
 export const experienceRecords: ExperienceRecord[] = experienceNotes.map((note) => {
@@ -1535,8 +1555,8 @@ export const unifiedPortfolioData: PortfolioData & Required<Pick<PortfolioData, 
   // tagline used to say three different things; this is the one a recruiter sees
   // first, so it is the one the other surfaces read. Middle dot rather than an em
   // dash because this string reaches /api/portfolio and export_profile.
-  tagline: 'Systems Architect & AI Engineer · ISE × CS × Mathematics',
-  bio: 'NUS Industrial and Systems Engineering (Second Major in Computer Science, Minor in Mathematics). I build intelligent systems at the intersection of agentic AI, operations research, 3D perception, and open-source engineering, from a fine-tuned 109M-parameter transformer to async Python libraries with global PyPI adoption.',
+  tagline: 'Optimisation & AI Systems Engineer · ISE × CS × Mathematics',
+  bio: 'I build optimisation and AI systems that run in real operations: an offline LLM assistant and solver engine for six spray dryers across four Abbott sites, a layout-agnostic warehouse put-away engine for STMicroelectronics, and Churp, the Singpass-integrated balloting platform behind Tengah\'s first allotment gardens. Final-year NUS Industrial and Systems Engineering student (Computer Science second major, Mathematics minor), top of class in CS4277 3D Computer Vision. From January 2027, research intern in A*STAR ARTC\'s Digital Supply Chain Group.',
   achievements: [...softwareEngineerData.achievements, ...cybersecurityData.achievements],
   skills: [...softwareEngineerData.skills, ...cybersecurityData.skills],
   experience: experienceRecords,

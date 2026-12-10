@@ -74,6 +74,7 @@ export type WorkbenchDomain = (typeof WORKBENCH_DOMAINS)[number];
 
 const PROJECT_DOMAINS: Record<string, WorkbenchDomain> = {
   'swarmline': 'AI',
+  'unetsr-upscaler': '3D / Vision',
   'on-the-spectrum': '3D / Vision',
   'geometry': '3D / Vision',
   'information-lab': 'Software',
@@ -159,8 +160,9 @@ export const filterArchiveRows = (query: string, domain: WorkbenchDomain): Archi
 
 export const dossierStats = [
   { value: String(coreCompetencies.length).padStart(2, '0'), label: 'ENGINEERING DOMAINS' },
-  { value: String(allProjects.length), label: 'PUBLIC PROJECTS INDEXED' },
-  { value: 'S$20K', label: 'SPARKS INNOVATION FUND' },
+  // Archive-grade repositories (coursework, references) are listed, not counted.
+  { value: String(allProjects.filter((project) => !project.archive).length), label: 'PUBLIC PROJECTS INDEXED' },
+  { value: '350+', label: 'USERS IN 24H' },
   { value: '1/24', label: 'TOP STUDENT: 3D CV, NUS' },
 ] as const;
 

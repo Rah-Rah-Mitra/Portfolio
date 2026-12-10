@@ -20,7 +20,10 @@ const abs = (path) => new URL(path, snapshot.site.canonicalUrl).href;
 /** Markdown for one canonical résumé config. */
 export const resumeMarkdown = (config) => renderResumeMarkdown(config, pools, profile);
 
-export const listResumes = () => snapshot.resumes.map((resume) => ({
+// `hidden` variants (cyber-security, Dec 2026) are kept for explicit asks:
+// left out of the default list, still served by get_resume.
+export const listResumes = ({ includeHidden = false } = {}) => snapshot.resumes
+  .filter((resume) => includeHidden || !resume.hidden).map((resume) => ({
   slug: resume.id,
   role: resume.role,
   headline: resume.headline,
@@ -223,7 +226,7 @@ export const portfolioExport = () => ({
   profile: getProfile(),
   experience: snapshot.experience,
   projects: snapshot.projects,
-  resumes: listResumes().map((resume) => ({ ...resume, markdown: resumeMarkdown(configBySlug(resume.slug)) })),
+  resumes: listResumes({ includeHidden: true }).map((resume) => ({ ...resume, markdown: resumeMarkdown(configBySlug(resume.slug)) })),
 });
 
 /** What a block id renders as by default — the sentence the menu is measured on. */
@@ -413,16 +416,16 @@ export const registerPortfolioTools = (server) => {
 
   server.registerTool('list_resumes', {
     title: 'Résumés',
-    description: 'The ready-made résumé variants (role-targeted one-pagers, the one-page "highlights" best-of, the two-page "general" master CV) with absolute PDF/DOCX URLs and page counts.',
-    inputSchema: z.object({}),
-  }, async () => text(listResumes()));
+    description: 'The ready-made résumé variants (role-targeted one-pagers, the one-page "highlights" best-of, the two-page "general" master CV) with absolute PDF/DOCX URLs and page counts. Hidden variants (cyber-security) are listed only with include_hidden; get_resume serves them either way.',
+    inputSchema: z.object({ include_hidden: z.boolean().optional() }),
+  }, async ({ include_hidden } = {}) => text(listResumes({ includeHidden: include_hidden === true })));
 
   server.registerTool('get_resume', {
     title: 'Résumé content',
     description: 'One ready-made résumé as Markdown, plus its PDF/DOCX URLs and its build spec. Use the spec as the starting point for a tailored build.',
     inputSchema: z.object({ slug: z.enum(resumeConfigs.map((config) => config.slug)) }),
   }, async ({ slug }) => {
-    const resume = listResumes().find((candidate) => candidate.slug === slug);
+    const resume = listResumes({ includeHidden: true }).find((candidate) => candidate.slug === slug);
     const config = configBySlug(slug);
     return text({ ...resume, markdown: resumeMarkdown(config), spec: config });
   });

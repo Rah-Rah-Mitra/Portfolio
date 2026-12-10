@@ -2,7 +2,7 @@ export const SITE_CONFIG = {
   name: 'Rahul Mitra',
   shortName: 'RM',
   canonicalUrl: 'https://rahul-mitra.com/',
-  title: 'Rahul Mitra | Intelligent Systems, AI, Optimization & 3D Perception',
+  title: 'Rahul Mitra | Intelligent Systems, AI, Optimisation & 3D Perception',
   description: 'Rahul Mitra is a multidisciplinary engineer working across software systems, AI engineering, operations research, 3D computer vision, solution architecture, and cybersecurity.',
   email: 'mitrarahul2002@gmail.com',
   location: 'Singapore',
@@ -25,7 +25,7 @@ export const SITE_CONFIG = {
 // generic timeline answer, which is why the security one says "record".
 const CAMERA_LAB_STARTER = 'Open the Camera Lab stereo depth model.';
 export const ASSISTANT_STARTERS = [
-  'Show me Rahul’s optimization work.',
+  'Show me Rahul’s optimisation work.',
   'What did Rahul study in 3D computer vision?',
   'Which résumé should I download?',
   'Show Rahul’s security record.',

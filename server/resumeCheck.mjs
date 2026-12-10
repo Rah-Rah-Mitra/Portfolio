@@ -165,8 +165,8 @@ const METRIC = [
   // confirmed all 8 walking targets in 10 of 10 seeded runs"), which read as
   // unmeasured without them; dryers and defects with the Nov 2026 master CV;
   // households and plots with Churp's launch figures (now "80 households
-  // balloting for 44 plots" on churp-founding.feedback; pa.singpass keeps the
-  // CV's "150 sign-ups at release").
+  // balloting for 44 plots" on churp-founding.feedback; pa.singpass says
+  // "500+ users", Dec 2026).
   { kind: 'population', cls: 'scale', re: /\b\d[\d,]*\s+(?:[a-z]+\s+)?(?:teams?|students?|candidates?|programs?|users?|sites?|models?|services?|plants?|tests?|assertions?|residents?|inputs?|approaches|workstreams?|drones?|targets?|trials?|runs?|sign-ups?|dryers?|defects?|households?|plots?)\b/gi },
   { kind: 'of-n', cls: 'scale', re: /\b(?:class|cohort|field|group)\s+of\s+\d+/gi },
   { kind: 'rank', cls: 'outcome', re: /\btop\s+(?:\d+|quartile|quarter|half)\b/gi },

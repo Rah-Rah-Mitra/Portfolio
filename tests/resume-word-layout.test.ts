@@ -27,8 +27,8 @@ const doc = () => new PDFDocument({ autoFirstPage: false });
 const CONTENT_WIDTH = 595.276 - 72; // nus: A4 less its 0.5in margins
 
 // The heading lines the canonical one-pagers print, as Word measures them.
-const STMICRO = 'Warehouse AI & Optimisation Engineer (Capstone), STMicroelectronics (NUS IE3100R Capstone)';
-const ABBOTT_CONTRACT = 'Operational AI Systems & Data Engineer, Abbott Laboratories (Contract, Part-Time)';
+const STMICRO = 'Warehouse AI & Optimisation Engineer, STMicroelectronics (NUS IE3100R Capstone)';
+const ABBOTT_CONTRACT = 'Global Operational AI Systems & Data Engineer, Abbott Laboratories (Contract, Part-Time)';
 const BLENDED = 'Computer Vision Researcher, BlendED AI+X Global Challenge (Amazon Robotics project)';
 const ABBOTT_INTERN = 'Data Analytics & Product Management Intern, Abbott Laboratories (Converted to Contract)';
 
@@ -162,9 +162,11 @@ describe('entry headings never run into their dates', () => {
     const d = doc();
     const wraps = (text: string, date: string, size: number) => headingLayout(d, { text, font: 'Helvetica-Bold', size, right: date, contentWidth: CONTENT_WIDTH }).wrapped;
     // Word: STMicro's date glued to its text at 9.5pt, the internship's split at 10pt.
-    // The Abbott contract's Dec 2026 heading holds its date at every rung.
-    expect([9, 9.5].map((pt) => wraps(STMICRO, 'Aug 2026 – Present', pt))).toEqual([false, true]);
-    expect([10, 10.5].map((pt) => wraps(ABBOTT_CONTRACT, 'Jun 2026 – Present', pt))).toEqual([false, false]);
+    // The Abbott contract's heading, "Global" back in its title (Rahul,
+    // 2026-12-10), holds its date at 10pt and wraps at 10.5pt.
+    // STMicro's, "(Capstone)" no longer printed twice (2026-12-10), holds to 10pt.
+    expect([10, 10.5].map((pt) => wraps(STMICRO, 'Aug 2026 – Present', pt))).toEqual([false, true]);
+    expect([10, 10.5].map((pt) => wraps(ABBOTT_CONTRACT, 'Jun 2026 – Present', pt))).toEqual([false, true]);
     expect([9.5, 10].map((pt) => wraps(ABBOTT_INTERN, 'Jan 2026 – Jun 2026', pt))).toEqual([false, true]);
     d.end();
   });
@@ -174,16 +176,17 @@ describe('entry headings never run into their dates', () => {
       const { fit } = await renderResumePdf(unpinned(config), pools, profile) as { fit: Fit };
       expect(fit.fitted, config.slug).toBe(true);
       expect(fit.wrappedHeadings, config.slug).toEqual([]);
-      // All of them print STMicro, which needs 9pt: no larger rung can be taken.
-      expect(fit.bodyPt, config.slug).toBeLessThanOrEqual(9);
+      // All of them print the Abbott internship, whose heading needs 9.5pt.
+      // (STMicro's held them to 9 until its role stopped repeating "(Capstone)".)
+      expect(fit.bodyPt, config.slug).toBeLessThanOrEqual(9.5);
     }
   });
 
   it('wraps cleanly at a size the spec fixes, in the PDF layout and in the DOCX alike', async () => {
     const spec = { ...configBySlug('ai-engineer'), bodyPt: 10.5, autoFit: false } as Spec;
     const result = await renderResume(spec, pools, profile) as { docx: Buffer; fit: Fit; spec: Spec };
-    // The Abbott contract's Dec 2026 title is short enough to hold its date at 10.5pt.
-    expect(result.fit.wrappedHeadings).toEqual([STMICRO, ABBOTT_INTERN, BLENDED]);
+    // With "Global" back the Abbott contract's heading wraps at 10.5pt too.
+    expect(result.fit.wrappedHeadings).toEqual([STMICRO, ABBOTT_CONTRACT, ABBOTT_INTERN, BLENDED]);
     const layout = layoutResume(result.spec, pools, profile, result.fit) as { paragraphs: Array<{ lines: number; text: string }> };
     const stmicro = layout.paragraphs.find((row) => row.text.startsWith('Warehouse AI'));
     expect(stmicro?.lines).toBe(2);
@@ -203,8 +206,9 @@ describe('entry headings never run into their dates', () => {
 describe('tier budgets at the size an entry can print at', () => {
   const entry = (sectionType: string, id: string) => referenceEntry(pools, sectionType, id);
 
-  it('budgets STMicro at 9pt, the Abbott contract at 10pt and the internship at 9.5pt, where their headings fit', () => {
-    expect(referenceBodyPt(entry('experience', 'stmicro-or'))).toBe(9);
+  it('budgets STMicro and the Abbott contract at 10pt and the internship at 9.5pt, where their headings fit', () => {
+    // STMicro 10 since its role stopped repeating "(Capstone)" (2026-12-10).
+    expect(referenceBodyPt(entry('experience', 'stmicro-or'))).toBe(10);
     // 10 since the Dec 2026 CV dropped "Global" and moved "Part-Time" into the organisation.
     expect(referenceBodyPt(entry('experience', 'abbott-contract'))).toBe(10);
     expect(referenceBodyPt(entry('experience', 'abbott-intern'))).toBe(9.5);
@@ -215,9 +219,9 @@ describe('tier budgets at the size an entry can print at', () => {
   it("keeps STMicro's short to one line at the size every build prints it at", () => {
     const short = (pools.experience.entries as unknown as Array<{ id: string; bullets: Array<{ id: string; text: Record<string, string> }> }>)
       .find((row) => row.id === 'stmicro-or')!.bullets.find((bullet) => bullet.id === 'layout-agnostic')!.text.short;
-    // At a flat 10pt Word wraps its last word ("plan."), but no auto-fitted
-    // build that prints it can be at 10pt: its own heading holds it to 9.
-    expect(measureBulletLines([short], REFERENCE_LAYOUT)).toEqual([2]);
+    // One line at a flat 10pt since 2026-12-10, when its heading stopped
+    // holding it to 9pt and "floor plan" became "layout".
+    expect(measureBulletLines([short], REFERENCE_LAYOUT)).toEqual([1]);
     expect(referenceLines([short], [entry('experience', 'stmicro-or')])).toEqual([TIER_BUDGETS.short]);
   });
 });

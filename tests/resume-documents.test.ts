@@ -189,15 +189,17 @@ describe('the shipped documents are a function of the content pool', () => {
       // adding support), National Service off software-engineer,
       // operations-research and cyber-security, pa.infra on software-engineer,
       // pa.survey and the Abbott verification on operations-research. general
-      // did not move.
-      'software-engineer': 'a35cb0d9d14da139',
-      'solution-architect': '1c7e28678122f255',
-      'ai-engineer': '11874ee57dd080b0',
-      'operations-research-engineer': '567535e795e1075b',
-      'cyber-security': '8247810a734231d2',
-      'civic-tech-solution-architect': 'd4f6f04b57030dbe',
-      highlights: 'ec0e5b6292963891',
-      general: '3e2999f47457ccbb',
+      // did not move. Then all eight: "Global" back in the Abbott contract's
+      // title, STMicro's role without its second "(Capstone)", pa.churp's
+      // standard, and pa.singpass at "500+ users" in place of the 150 sign-ups.
+      'software-engineer': '602f91e20c15699c',
+      'solution-architect': '1fc464ed074b8e19',
+      'ai-engineer': 'ff3923d81a8657d2',
+      'operations-research-engineer': 'fe648cdad61f988d',
+      'cyber-security': '0871a134ddbda125',
+      'civic-tech-solution-architect': '11771362406d75cf',
+      highlights: '13154ce636923b84',
+      general: '8b4bf1150d9b57b2',
     });
   });
 

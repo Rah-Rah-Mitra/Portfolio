@@ -612,11 +612,13 @@ describe('the real corpus', () => {
       // cap on software-engineer, solution-architect and operations-research,
       // and makes "Built" the top opener, twice, on software-engineer,
       // highlights and solution-architect. civic and solution-architect lose
-      // the Churp participles' frame repeat.
+      // the Churp participles' frame repeat. Later that day pa.churp's standard
+      // ("Designed and deployed", no "built") took operations-research out of
+      // the cap.
       'software-engineer': { bullets: 19, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
       'solution-architect': { bullets: 17, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
       'ai-engineer': { bullets: 17, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
-      'operations-research-engineer': { bullets: 17, top: 1, codes: 'frame-repeat,unquantified,unused-evidence,verb-family-cap' },
+      'operations-research-engineer': { bullets: 17, top: 1, codes: 'frame-repeat,unquantified,unused-evidence' },
       'cyber-security': { bullets: 18, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
       // 16 since 2026-11-29: the Abbott contract's two job-description bullets
       // (ai-systems, supply-chain) gave way to ADAM, the APC rebuild and its

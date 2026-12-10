@@ -1032,7 +1032,7 @@ const eventToFieldNote = (event: EventHighlight): FieldNote => {
 const careerAndEducationNotes: FieldNote[] = [
   {
     id: 'career-stmicro-or',
-    title: 'STMicroelectronics (NUS IE3100R Capstone) - Warehouse AI & Optimisation Engineer (Capstone)',
+    title: 'STMicroelectronics (NUS IE3100R Capstone) - Warehouse AI & Optimisation Engineer',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Aug 2026-Present',
@@ -1071,7 +1071,7 @@ const careerAndEducationNotes: FieldNote[] = [
   },
   {
     id: 'career-abbott-contract',
-    title: 'Abbott Laboratories (Contract, Part-Time) - Operational AI Systems & Data Engineer',
+    title: 'Abbott Laboratories (Contract, Part-Time) - Global Operational AI Systems & Data Engineer',
     kind: 'career',
     kinds: ['career'],
     dateLabel: 'Jun 2026-Present',
@@ -1402,7 +1402,7 @@ export const experienceNotes: FieldNote[] = fieldNotes.filter((note) => (
 const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLabel' | 'sortDate' | 'tags' | 'linkedProjectIds'>> = {
   'career-stmicro-or': {
     kind: 'professional',
-    role: 'Warehouse AI & Optimisation Engineer (Capstone)',
+    role: 'Warehouse AI & Optimisation Engineer',
     organization: 'STMicroelectronics (NUS IE3100R Capstone)',
     location: 'Singapore',
     scope: 'Layout-agnostic AI put-away optimisation for STMicroelectronics warehouses worldwide.',
@@ -1432,7 +1432,7 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
   // writes the running contract's finished work that way too.
   'career-abbott-contract': {
     kind: 'professional',
-    role: 'Operational AI Systems & Data Engineer',
+    role: 'Global Operational AI Systems & Data Engineer',
     organization: 'Abbott Laboratories (Contract, Part-Time)',
     location: 'Singapore',
     scope: 'Offline process intelligence, multi-site historian analytics, setpoint optimisation, and manufacturing decision support.',

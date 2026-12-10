@@ -33,8 +33,9 @@ describe('the tier guard', () => {
     // the Churp role took a standard for support and shorts for support, triage,
     // audit and coordination, so the one-pagers can carry it (feedback's full
     // wording is already one line). The Dec 2026 CV folded audit into feedback,
-    // retiring audit's short.
-    expect(rows.filter((row) => row.tier === 'standard')).toHaveLength(11);
+    // retiring audit's short. pa.churp took a standard on 2026-12-10 (the CV's
+    // sentence without "built", the date and the garden-plot clause).
+    expect(rows.filter((row) => row.tier === 'standard')).toHaveLength(12);
     expect(rows.filter((row) => row.tier === 'short')).toHaveLength(11);
   });
 
@@ -96,17 +97,15 @@ describe('the canonical résumés (acceptance checks)', () => {
       tierFallbacks(assemble(config, pools)).map((row: { block: string }) => row.block).sort()]));
     // Since 2026-11-29 the one-pagers print projects one line each, as the
     // master CV does, so the two Swarmline bullets became its combined sentence
-    // where both were picked. pa.churp joined in Dec 2026: the 10 Dec CV's
-    // sentence (pro bono, the 29 Nov launch, the S$20K award) is three lines at
-    // the reference layout and two at the 9pt the one-pagers print; it has no
-    // standard wording yet. software-engineer and highlights print its short.
+    // where both were picked. pa.churp was one for a day in Dec 2026, until its
+    // standard wording landed (2026-12-10).
     expect(fallbacks).toEqual({
       'software-engineer': ['ntuc.main', 'swarmline.combined'],
-      'solution-architect': ['ntuc.main', 'pa.churp', 'swarmline.combined'],
-      'ai-engineer': ['ntuc.main', 'pa.churp', 'swarmline.coordination'],
-      'operations-research-engineer': ['ntuc.main', 'pa.churp', 'swarmline.combined'],
+      'solution-architect': ['ntuc.main', 'swarmline.combined'],
+      'ai-engineer': ['ntuc.main', 'swarmline.coordination'],
+      'operations-research-engineer': ['ntuc.main', 'swarmline.combined'],
       'cyber-security': ['ntuc.main', 'swarmline.main'],
-      'civic-tech-solution-architect': ['ntuc.main', 'pa.churp'],
+      'civic-tech-solution-architect': ['ntuc.main'],
       highlights: ['ntuc.main', 'swarmline.main'],
     });
   });

@@ -49,7 +49,7 @@ export const experienceResponsibilities: Record<string, string[]> = {
   ],
   'career-pa-churp': [
     "Designed, built, and deployed Churp pro bono, a resident-driven garden-plot balloting platform launched on 29 Nov 2026 alongside Tengah's first allotment garden plots, funded by a S$20K Sparks Community Innovation Fund award.",
-    "Integrated Singpass Login and Myinfo (OIDC) to verify residents' identity and address, keeping balloting fair for 150 sign-ups at release.",
+    "Integrated Singpass Login and Myinfo (OIDC) to verify identity and address, keeping balloting fair for 500+ users.",
     'Provisioned 10 AWS services with Terraform (ECS Fargate, Multi-AZ RDS with PostGIS, WAFv2, Lambda, KMS), deployed through keyless GitHub Actions CI/CD across 5 repos with gated migrations and auto-rollback.',
     'Owned most software development and deployment across admin and public Next.js frontends, a NestJS backend, and GIS mapping.',
     'Surveyed garden sites into geospatial datasets for mapping and plot allocation, and designed rules-based balloting across 4 control points (eligibility, conflict resolution, exceptions, admin oversight), keeping allocation auditable.',

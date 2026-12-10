@@ -1082,13 +1082,16 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   smaller fixes: general's summary rewritten, civic's Abbott bullets made
   concrete, Volt Pulse "(Top 8 of 50+ teams)", the start date "Jul 2027"), and
   on 2026-12-10 for his 10 Dec 2026 VMock CV and post-VMock change list
-  (titles and organisations: "Operational AI Systems & Data Engineer, Abbott
-  Laboratories (Contract, Part-Time)", "Global" dropped at his request; Churp
+  (titles and organisations: "Global Operational AI Systems & Data Engineer,
+  Abbott Laboratories (Contract, Part-Time)", "Global" dropped and restored the
+  same day at his word; Churp
   "Co-Founder & Software Engineer" from Sep 2025, four CV bullets; People's
   Association "Software Engineer (Sparks Citizen Developer)", no "(Pro Bono)",
-  Sep 2025 – Aug 2026, its singpass bullet back to "150 sign-ups at release" as
-  the CV prints it; STMicro "Warehouse AI & Optimisation Engineer (Capstone),
-  STMicroelectronics (NUS IE3100R Capstone)"; British spelling throughout.
+  Sep 2025 – Aug 2026, its singpass bullet at "500+ users" (the 150 sign-ups
+  removed at his word) and pa.churp given a standard wording; STMicro "Warehouse AI & Optimisation Engineer, STMicroelectronics (NUS
+  IE3100R Capstone)" ("Capstone" once, his call; the heading then holds its
+  date to 10pt, so the Abbott internship's 9.5pt is the custom auto-fit's cap
+  and the canonical one-pagers stay pinned at 9pt); British spelling throughout.
   The one-pagers print Churp (cofounded; civic adds support at `full`) and PA
   beneath it: Rahul, 2026-12-10, after a build that printed Churp alone, since
   PA holds most of the Churp build. **National Service prints on general
@@ -1661,7 +1664,7 @@ then `npm run snapshot`.
   desk drawing set moved the desk-backdrop layer and its policy into a lazy chunk
   (−2,807 B) and spent 896 B on its gate, FX toggle, plate slot and assistant
   copy (506,380 B by the time it merged); the root's `onCaughtError` and
-  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, to 497,063 B; Churp's launch (2026-11-29: the post-launch role's record and PA's and the project's new wording) spent 1,512 B, the Dec 2026 VMock sync (the UNet-SR project, the CV's records and the archive flag) 1,936 B, so at 500,511 B **8,323 B are left** — anything bigger goes into the controller,
+  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, to 497,063 B; Churp's launch (2026-11-29: the post-launch role's record and PA's and the project's new wording) spent 1,512 B, the Dec 2026 VMock sync (the UNet-SR project, the CV's records and the archive flag) 1,928 B, so at 500,503 B **8,331 B are left** — anything bigger goes into the controller,
   engine, HUD or desk-backdrop layer chunk. The
   same step also checks the Estate catalogue's URLs are in `dist/` (and that a
   dev catalogue never builds on Vercel/CI).

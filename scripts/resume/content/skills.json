@@ -48,7 +48,7 @@
     {
       "id": "sa-skills",
       "label": "Technical",
-      "items": "Solution architecture, AWS (ECS Fargate, RDS, ALB, WAFv2, Route 53, ACM, KMS, Secrets Manager), Terraform, AWS SAM, Azure, Docker, Bitbucket CI/CD, API design, Singpass Login & Myinfo (OIDC), RAG architecture, vector search, AI tools (Claude Code, ChatGPT, Codex, Gemini, ComfyUI), Supabase, GIS mapping, stakeholder discovery, manufacturing systems"
+      "items": "Solution architecture, AWS (ECS Fargate, RDS, ALB, WAFv2, Route 53, ACM, KMS, Secrets Manager), Terraform, AWS SAM, Azure, Docker, GitHub Actions and Bitbucket CI/CD, API design, Singpass Login & Myinfo (OIDC), RAG architecture, vector search, AI tools (Claude Code, ChatGPT, Codex, Gemini, ComfyUI), Supabase, GIS mapping, stakeholder discovery, manufacturing systems"
     },
     {
       "id": "civic-skills",

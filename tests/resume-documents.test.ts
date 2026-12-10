@@ -178,14 +178,20 @@ describe('the shipped documents are a function of the content pool', () => {
       // ADAM and sr-reproduction and highlights' ADAM at full length, Churp's
       // standard wording wherever it fits. ai-engineer and civic kept their
       // words; the progression timeline all eight now draw is not words.
-      'software-engineer': 'f9fb207b4f5f9314',
-      'solution-architect': '097586d0fb5236f9',
-      'ai-engineer': '187df298b565dd68',
-      'operations-research-engineer': '4ea746d2d4191026',
-      'cyber-security': '693a79cbc9b04ba4',
-      'civic-tech-solution-architect': '4f444d7dd898f649',
-      highlights: '126fc9959134d313',
-      general: '2348b0a1adf07995',
+      // All eight moved on 2026-12-10, edition 2026-12 rebuilt in place through
+      // Word for Rahul's 10 Dec 2026 VMock master CV: the Churp role's four CV
+      // bullets (support at full on the one-pagers, where cofounded now carries
+      // the 350+ users), People's Association on general only, the CS4277 award,
+      // the A*STAR attachment's new sentence, the summary, British spelling
+      // throughout, and the AI, optimisation and security skills lines.
+      'software-engineer': '05e57b7b5c4da5e1',
+      'solution-architect': '8eb89e61b6d8b106',
+      'ai-engineer': '37bbad666f47a010',
+      'operations-research-engineer': '38ea3f971a8817b4',
+      'cyber-security': 'ef2229cad2124d85',
+      'civic-tech-solution-architect': 'd62fde85750dccc9',
+      highlights: '4615aeb7dc575bd4',
+      general: '3e2999f47457ccbb',
     });
   });
 

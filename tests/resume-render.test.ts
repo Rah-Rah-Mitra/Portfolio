@@ -197,11 +197,13 @@ describe('résumé renderer', () => {
     // harvard back to two pages, while nus, with the rewritten summary, still
     // runs to a third. The nus overflow report is still pinned by the oversized
     // spec above; this one keeps both styles honest at the bottom of their
-    // ladders, and flips back the day nus deep detail fits again.
+    // ladders. The Dec 2026 CV put Churp's post-launch role back to four bullets
+    // and wrote the A*STAR heading out in full, so harvard runs to a third page
+    // again too; flip each back the day its deep detail fits.
     const general = configBySlug('general') as Spec;
     const harvard = await renderResumePdf({ ...general, detail: 'deep', style: 'harvard' }, pools, profile) as { fit: Fit; pages: number };
-    expect(harvard.fit.fitted).toBe(true);
-    expect(harvard.pages).toBe(2);
+    expect(harvard.fit.fitted).toBe(false);
+    expect(harvard.pages).toBe(3);
     const nus = await renderResumePdf({ ...general, detail: 'deep', style: 'nus' }, pools, profile) as { fit: Fit; pages: number };
     expect(nus.fit.fitted).toBe(false);
     expect(nus.pages).toBe(3);
@@ -410,18 +412,19 @@ describe('the master CV shapes a spec can ask for', () => {
       kind: string; ref?: string; entryId?: string; connect?: boolean; connectAbove?: boolean; connectBelow?: boolean; node?: string;
     }>;
     expect(items.filter((item) => item.connect).map((item) => item.ref)).toEqual([
-      'churp-founding.support', 'churp-founding.triage', 'churp-founding.feedback',
       'abbott-contract.fault-detection', 'abbott-contract.setpoint', 'abbott-contract.validation', 'abbott-contract.platform',
       'abbott-contract.guardrails', 'abbott-contract.relaxation', 'abbott-contract.harness',
+      'churp-founding.cofounded', 'churp-founding.support', 'churp-founding.feedback', 'churp-founding.coordination',
     ]);
-    expect(items.filter((item) => item.connectAbove).map((item) => item.entryId)).toEqual(['pa', 'abbott-intern']);
-    expect(items.filter((item) => item.connectBelow).map((item) => item.entryId)).toEqual(['churp-founding', 'abbott-contract']);
+    expect(items.filter((item) => item.connectAbove).map((item) => item.entryId)).toEqual(['abbott-intern', 'pa']);
+    expect(items.filter((item) => item.connectBelow).map((item) => item.entryId)).toEqual(['abbott-contract', 'churp-founding']);
     expect(Object.fromEntries(items.filter((item) => item.node).map((item) => [item.entryId, item.node]))).toEqual({
       'churp-founding': 'open', pa: 'filled', 'abbott-contract': 'open', 'abbott-intern': 'filled',
     });
     // The DOCX draws it as nus_style.py does: shapes anchored to the paragraphs
     // they pass, a node at each of the four titles and a stretch of rail at those
-    // titles, the ten bullets and the two blank lines between them; no border.
+    // titles, the eleven bullets (seven Abbott, four Churp since the Dec 2026 CV)
+    // and the two blank lines between them; no border.
     const zip = await renderResumeDocx(general, pools, profile) as Buffer;
     const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
     let at = zip.readUInt32LE(end + 16);
@@ -437,7 +440,7 @@ describe('the master CV shapes a spec can ask for', () => {
       at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
     }
     const names = [...xml.matchAll(/<wp:docPr id="\d+" name="([^"]+)"\/>/g)].map((match) => match[1]);
-    expect(names.filter((name) => name === 'progression rail')).toHaveLength(16);
+    expect(names.filter((name) => name === 'progression rail')).toHaveLength(17);
     expect(names.filter((name) => name.startsWith('progression node'))).toEqual([
       'progression node open', 'progression node filled', 'progression node open', 'progression node filled',
     ]);
@@ -447,7 +450,7 @@ describe('the master CV shapes a spec can ask for', () => {
     // page break was drawn on the next page.
     const paragraphs = xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) ?? [];
     const drawn = paragraphs.filter((paragraph) => paragraph.includes('<w:drawing>'));
-    expect(drawn).toHaveLength(16);
+    expect(drawn).toHaveLength(17);
     for (const paragraph of drawn) {
       expect(paragraph.lastIndexOf('<w:drawing>')).toBeLessThan(paragraph.search(/<w:t[ >]/));
     }
@@ -485,12 +488,13 @@ describe('the master CV shapes a spec can ask for', () => {
   it('keeps one company\'s entries together whatever their dates, by rule', () => {
     const order = (spec: Spec) => (assemble(spec, pools) as Rich[])
       .filter((item) => item.kind === 'entry' && item.sectionType === 'experience').map((item) => item.entryId);
-    // The date sort alone prints the running roles first (Churp, STMicro, the
-    // Abbott contract), then People's Association (ended Nov 2026) above the
-    // internship (Jun 2026). Each group takes the place of its first entry: the
-    // PA build phase moves up under the Churp role, whose `company` names PA,
-    // and the internship under the contract it became.
-    expect(order(general)).toEqual(['churp-founding', 'pa', 'stmicro-or', 'abbott-contract', 'abbott-intern']);
+    // The date sort alone prints the running roles first (STMicro, the Abbott
+    // contract, Churp since Sep 2025), then People's Association (ended Aug
+    // 2026) above the internship (Jun 2026). Each group takes the place of its
+    // first entry: the internship moves up under the contract it became, and
+    // the PA build phase stays under Churp, whose `company` names PA. That is
+    // the Dec 2026 master CV's order.
+    expect(order(general)).toEqual(['stmicro-or', 'abbott-contract', 'abbott-intern', 'churp-founding', 'pa']);
     const reversed = { ...general, sections: general.sections.map((section) => (section.type === 'experience'
       ? { ...section, entries: [...(section.entries ?? [])].reverse() } : section)) };
     expect(order(reversed)).toEqual(order(general));
@@ -519,7 +523,10 @@ describe('the master CV shapes a spec can ask for', () => {
 
   it('dates the A*STAR heading on general, as the 2026-11-02 master CV does', () => {
     const astar = items.find((item) => item.kind === 'entry' && item.entryId === 'astar-artc');
-    expect(astar?.organization).toBe('A*STAR');
+    // Rahul, 2026-12-10: the full centre name runs past the line at every size
+    // and the Word build cannot wrap a heading, so résumés print the short form;
+    // the site and the MCP profile keep the full name.
+    expect(astar?.organization).toBe('A*STAR ARTC');
     expect(astar?.dateLabel).toBe('Jan 2027 – May 2027');
     // `date: false` stays a spec option for an entry whose bullet says when.
     const undated = { pages: 1, sections: [{ type: 'research', title: 'RESEARCH EXPERIENCE', entries: [{ id: 'astar-artc', date: false, bullets: ['attachment'] }] }] };

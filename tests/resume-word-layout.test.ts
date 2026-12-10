@@ -27,8 +27,9 @@ const doc = () => new PDFDocument({ autoFirstPage: false });
 const CONTENT_WIDTH = 595.276 - 72; // nus: A4 less its 0.5in margins
 
 // The heading lines the canonical one-pagers print, as Word measures them.
-const STMICRO = 'Warehouse AI & Operations Research Engineer (Part-Time), STMicroelectronics (NUS Capstone)';
-const ABBOTT_CONTRACT = 'Global Operational AI Systems & Data Engineer (Part-Time), Abbott Laboratories (Contract)';
+const STMICRO = 'Warehouse AI & Optimisation Engineer (Capstone), STMicroelectronics (NUS IE3100R Capstone)';
+const ABBOTT_CONTRACT = 'Operational AI Systems & Data Engineer, Abbott Laboratories (Contract, Part-Time)';
+const BLENDED = 'Computer Vision Researcher, BlendED AI+X Global Challenge (Amazon Robotics project)';
 const ABBOTT_INTERN = 'Data Analytics & Product Management Intern, Abbott Laboratories (Converted to Contract)';
 
 /** One file out of a DOCX (a zip), by its central directory. */
@@ -160,9 +161,10 @@ describe('entry headings never run into their dates', () => {
   it('holds each long heading on one line exactly where Word does', () => {
     const d = doc();
     const wraps = (text: string, date: string, size: number) => headingLayout(d, { text, font: 'Helvetica-Bold', size, right: date, contentWidth: CONTENT_WIDTH }).wrapped;
-    // Word: STMicro's date glued to its text at 9.5pt, both Abbott headings split at 10pt.
+    // Word: STMicro's date glued to its text at 9.5pt, the internship's split at 10pt.
+    // The Abbott contract's Dec 2026 heading holds its date at every rung.
     expect([9, 9.5].map((pt) => wraps(STMICRO, 'Aug 2026 – Present', pt))).toEqual([false, true]);
-    expect([9.5, 10].map((pt) => wraps(ABBOTT_CONTRACT, 'Jun 2026 – Present', pt))).toEqual([false, true]);
+    expect([10, 10.5].map((pt) => wraps(ABBOTT_CONTRACT, 'Jun 2026 – Present', pt))).toEqual([false, false]);
     expect([9.5, 10].map((pt) => wraps(ABBOTT_INTERN, 'Jan 2026 – Jun 2026', pt))).toEqual([false, true]);
     d.end();
   });
@@ -180,14 +182,15 @@ describe('entry headings never run into their dates', () => {
   it('wraps cleanly at a size the spec fixes, in the PDF layout and in the DOCX alike', async () => {
     const spec = { ...configBySlug('ai-engineer'), bodyPt: 10.5, autoFit: false } as Spec;
     const result = await renderResume(spec, pools, profile) as { docx: Buffer; fit: Fit; spec: Spec };
-    expect(result.fit.wrappedHeadings).toEqual([STMICRO, ABBOTT_CONTRACT, ABBOTT_INTERN]);
+    // The Abbott contract's Dec 2026 title is short enough to hold its date at 10.5pt.
+    expect(result.fit.wrappedHeadings).toEqual([STMICRO, ABBOTT_INTERN, BLENDED]);
     const layout = layoutResume(result.spec, pools, profile, result.fit) as { paragraphs: Array<{ lines: number; text: string }> };
     const stmicro = layout.paragraphs.find((row) => row.text.startsWith('Warehouse AI'));
     expect(stmicro?.lines).toBe(2);
     // The DOCX carries the PDF's split: line 1, a real tab, the date, a break, the rest.
     const xml = unzip(result.docx, 'word/document.xml');
     const paragraph = xml.split('<w:p>').find((part) => part.includes('Warehouse AI')) ?? '';
-    expect(paragraph).toMatch(/Warehouse AI[^<]*<\/w:t>.*<w:tab\/>.*Aug 2026 – Present.*<w:br\/>.*\(NUS Capstone\)/s);
+    expect(paragraph).toMatch(/Warehouse AI[^<]*<\/w:t>.*<w:tab\/>.*Aug 2026 – Present.*<w:br\/>.*Capstone\)/s);
     expect(xml).not.toContain('\t');
   });
 
@@ -200,9 +203,10 @@ describe('entry headings never run into their dates', () => {
 describe('tier budgets at the size an entry can print at', () => {
   const entry = (sectionType: string, id: string) => referenceEntry(pools, sectionType, id);
 
-  it('budgets STMicro at 9pt and the Abbott entries at 9.5pt, where their headings fit', () => {
+  it('budgets STMicro at 9pt, the Abbott contract at 10pt and the internship at 9.5pt, where their headings fit', () => {
     expect(referenceBodyPt(entry('experience', 'stmicro-or'))).toBe(9);
-    expect(referenceBodyPt(entry('experience', 'abbott-contract'))).toBe(9.5);
+    // 10 since the Dec 2026 CV dropped "Global" and moved "Part-Time" into the organisation.
+    expect(referenceBodyPt(entry('experience', 'abbott-contract'))).toBe(10);
     expect(referenceBodyPt(entry('experience', 'abbott-intern'))).toBe(9.5);
     expect(referenceBodyPt(entry('experience', 'pa'))).toBe(REFERENCE_LAYOUT.bodyPt);
     expect(referenceBodyPt(entry('education', 'nus'))).toBe(REFERENCE_LAYOUT.bodyPt);

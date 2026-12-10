@@ -489,8 +489,10 @@ describe('the real corpus', () => {
     // 0.7 dB") and relaxation ("2 QP defects") count.
     // 0.62 since 2026-11-14: amazon-vision.recognition carries no measurement.
     // 0.58 since Churp's launch: four of the post-launch role's five duties are
-    // unmeasured.
-    expect(report.metrics.metricCoverage).toBe(0.58);
+    // unmeasured. 0.60 with the Dec 2026 CV: audit (unmeasured) folded into
+    // feedback, which carries the 80 households and 44 plots, and cofounded
+    // carries the 350+ users.
+    expect(report.metrics.metricCoverage).toBe(0.6);
     // Was the headline finding: seven of ten project bullets opened "Built", and
     // 24% of the pool carried a measurement. The 2026-11 pass spread the openers
     // and wrote the measurements in digits, so this rule now finds nothing in
@@ -590,17 +592,27 @@ describe('the real corpus', () => {
       // solution-architect and operations-research), and the combined
       // sentence's "building" trips the build family cap on software-engineer
       // and operations-research. software-engineer got pa.singpass back.
-      'software-engineer': { bullets: 19, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
-      'solution-architect': { bullets: 17, top: 2, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
+      // Dec 2026 CV: the one-pagers print Churp only. Each loses its People's
+      // Association bullets (pa.churp's "Built", which clears the build family
+      // cap on software-engineer and operations-research, and the second "Built"
+      // that made software-engineer's top 2) and takes the Churp role's CV
+      // bullets in their place: software-engineer 19 -> 18, solution-architect
+      // 17 -> 16, civic 18 -> 16, highlights 18 -> 17. Those CV sentences end in
+      // participles ("drawing", "triaging", "giving", "preparing"), a frame
+      // repeat on operations-research and solution-architect: Rahul's wording,
+      // a warning. civic's top 2 is "Coordinated": Churp's coordination bullet
+      // and NTUC's, both Rahul's own wording.
+      'software-engineer': { bullets: 18, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
+      'solution-architect': { bullets: 16, top: 2, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
       'ai-engineer': { bullets: 17, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
-      'operations-research-engineer': { bullets: 16, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence,verb-family-cap' },
+      'operations-research-engineer': { bullets: 16, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence' },
       'cyber-security': { bullets: 18, top: 1, codes: 'no-outcome-entry,unquantified,unused-evidence' },
       // 16 since 2026-11-29: the Abbott contract's two job-description bullets
       // (ai-systems, supply-chain) gave way to ADAM, the APC rebuild and its
       // verification, so the contract no longer prints without an outcome; 18
       // the same day with the Churp role's support and triage.
-      'civic-tech-solution-architect': { bullets: 18, top: 1, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence' },
-      highlights: { bullets: 18, top: 2, codes: 'unquantified,unused-evidence' },
+      'civic-tech-solution-architect': { bullets: 16, top: 2, codes: 'frame-repeat,no-outcome-entry,unquantified,unused-evidence' },
+      highlights: { bullets: 17, top: 1, codes: 'unquantified,unused-evidence' },
       // R8 counts a verb family anywhere in the sentence, not just as an opener:
       // "Built", "Build", "building" and "hackathon build" are four uses of one
       // family that R1's per-section opener tally cannot see. The master CV now
@@ -622,7 +634,9 @@ describe('the real corpus', () => {
       // note, and "Led" (stack, sparks, maritime) is the top opener again.
       // Churp's launch (2026-11-29) adds the post-launch role's bullets: five,
       // then three the same day after a review found two repeating the PA entry.
-      general: { bullets: 44, top: 2, codes: 'frame-repeat,unquantified,verb-family-cap,verb-family-cap' },
+      // The Dec 2026 CV gives the role four (cofounded in, triage out, audit
+      // folded into feedback, coordination in): 45.
+      general: { bullets: 45, top: 2, codes: 'frame-repeat,unquantified,verb-family-cap,verb-family-cap' },
     });
   });
 

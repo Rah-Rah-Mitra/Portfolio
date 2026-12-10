@@ -47,8 +47,13 @@
         {
           "id": "churp-founding",
           "bullets": [
-            "support",
-            "triage"
+            "cofounded",
+            {
+              "id": "support",
+              "tier": "full"
+            },
+            "feedback",
+            "coordination"
           ]
         }
       ]

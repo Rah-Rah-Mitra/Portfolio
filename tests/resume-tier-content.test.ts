@@ -32,9 +32,10 @@ describe('the tier guard', () => {
     // one of each since 2026-11-14 for amazon-vision.recognition. On 2026-11-29
     // the Churp role took a standard for support and shorts for support, triage,
     // audit and coordination, so the one-pagers can carry it (feedback's full
-    // wording is already one line).
+    // wording is already one line). The Dec 2026 CV folded audit into feedback,
+    // retiring audit's short.
     expect(rows.filter((row) => row.tier === 'standard')).toHaveLength(11);
-    expect(rows.filter((row) => row.tier === 'short')).toHaveLength(12);
+    expect(rows.filter((row) => row.tier === 'short')).toHaveLength(11);
   });
 
   // At each entry's reference size (referenceBodyPt): 10pt, or 9pt for STMicro
@@ -95,15 +96,17 @@ describe('the canonical résumés (acceptance checks)', () => {
       tierFallbacks(assemble(config, pools)).map((row: { block: string }) => row.block).sort()]));
     // Since 2026-11-29 the one-pagers print projects one line each, as the
     // master CV does, so the two Swarmline bullets became its combined sentence
-    // where both were picked.
+    // where both were picked. churp-founding.feedback joined in Dec 2026: the
+    // one-pagers print the Churp role's CV bullets in place of People's
+    // Association, and feedback's CV sentence is three lines at the reference.
     expect(fallbacks).toEqual({
-      'software-engineer': ['ntuc.main', 'swarmline.combined'],
-      'solution-architect': ['ntuc.main', 'swarmline.combined'],
+      'software-engineer': ['churp-founding.feedback', 'ntuc.main', 'swarmline.combined'],
+      'solution-architect': ['churp-founding.feedback', 'ntuc.main', 'swarmline.combined'],
       'ai-engineer': ['ntuc.main', 'swarmline.coordination'],
       'operations-research-engineer': ['ntuc.main', 'swarmline.combined'],
       'cyber-security': ['ntuc.main', 'swarmline.main'],
-      'civic-tech-solution-architect': ['ntuc.main'],
-      highlights: ['ntuc.main', 'swarmline.main'],
+      'civic-tech-solution-architect': ['churp-founding.feedback', 'ntuc.main'],
+      highlights: ['churp-founding.feedback', 'ntuc.main', 'swarmline.main'],
     });
   });
 

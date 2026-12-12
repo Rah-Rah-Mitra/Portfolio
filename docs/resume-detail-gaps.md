@@ -792,8 +792,17 @@ recommendation letter of 13 Nov 2026. It records 100/100 at the top tier (Level 
 System-Level Insight), credits Rahul with leading "much of the team's research into
 state-of-the-art super-resolution methods", and calls him "one of the biggest
 contributors to the project". It ships at
-`public/certificates/blended-amazon-robotics-pbl-evaluation-2026.pdf` and is linked
-from the Proof window.
+`public/certificates/blended-amazon-robotics-recommendation-2026-redacted.pdf` and is
+linked from the Proof window.
+
+- **Redacted, 2026-12-12.** Until then the public file was the signed copy
+  (`blended-amazon-robotics-pbl-evaluation-2026.pdf`, commit `03dd5f7`). The public
+  file is now the report page (no signature on it) followed by Rahul's redacted
+  LinkedIn pages; the old URL redirects to it (`vercel.json`). The signed copy is
+  served only by `api/letters.mjs` from the private Blob store, with the bearer
+  token. The old signed file stays in git history, by Rahul's decision. Abbott's
+  Letter of Commendation (Lester Eng, 1 Dec 2026) ships the same way
+  (`server/letters.mjs`).
 
 - **Mentor title.** The letter gives her title as VP of Computer Vision, Machine
   Learning and AI at ZELIG. `amazon-vision.brief` now reads "mentored by Dan Shao,

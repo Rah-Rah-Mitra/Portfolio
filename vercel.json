@@ -1,5 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/certificates/blended-amazon-robotics-pbl-evaluation-2026.pdf",
+      "destination": "/certificates/blended-amazon-robotics-recommendation-2026-redacted.pdf",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",

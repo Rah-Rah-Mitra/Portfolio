@@ -10,6 +10,7 @@ import { motionHalted, onMotionChange } from '../../lib/motion';
 import { Corners } from './bits';
 import { ESTATE_DESCRIPTION, ESTATE_DISPLAY_NAME } from './estate/EstateRegistry';
 import { track } from '../../lib/analytics';
+import { LetterUnlock } from './LetterUnlock';
 
 const KINDS = ['ALL', 'PROJECTS', 'EXPERIENCE', 'METHODS', 'PROOF', 'RESUMES', 'CERTS'] as const;
 type Kind = (typeof KINDS)[number];
@@ -23,6 +24,7 @@ interface IndexRow {
   detail: string;
   tags: string[];
   links?: Array<{ label: string; href: string }>;
+  letterId?: string;
 }
 
 const projectById = new Map(allProjects.map((project) => [project.id, project]));
@@ -86,6 +88,7 @@ const INDEX_ROWS: IndexRow[] = [
     detail: achievement.description,
     tags: achievement.tags?.slice(0, 3) ?? [],
     links: achievement.proofUrl ? [{ label: `${(achievement.proofLabel ?? 'View proof').toUpperCase()} ↗`, href: achievement.proofUrl }] : undefined,
+    letterId: achievement.letterId,
   })),
   // The builder is a two-column desktop surface; mobile gets a pointer to it,
   // the same way the labs and the Estate are not reproduced here.
@@ -642,6 +645,7 @@ const FieldIndex: React.FC = () => {
                               ))}
                             </div>
                           ) : null}
+                          {row.letterId && <LetterUnlock letterId={row.letterId} />}
                         </div>
                       </>
                     )}

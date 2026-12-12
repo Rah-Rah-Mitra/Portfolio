@@ -1512,6 +1512,25 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   URLs only), `tests/certifications.test.ts` is the only place in the repo that
   checks a `/public` reference resolves on disk.
 
+## Recommendation letters
+
+- `server/letters.mjs` lists them (BlendED x Amazon Robotics, Abbott's Letter of
+  Commendation). Each Proof row with a `letterId` links its **redacted** copy, a
+  public file under `public/certificates/*-redacted.pdf`, and carries
+  `LetterUnlock.tsx` (desktop and phone; its form is the lazy
+  `LetterUnlockForm.tsx` chunk, for the main-bundle cap): a token field that fetches the **signed**
+  copy from `api/letters.mjs`, which streams it from the project's **private Vercel
+  Blob** store (`letters/*-signed.pdf`) only for `Authorization: Bearer
+  <PORTFOLIO_JOB_TOKEN>`. The check is `server/bearer.mjs`, shared with
+  `jobSearch.mjs requireToken`; a token in the URL is ignored.
+- **The repo is public and Vercel builds from it: never commit a signed letter
+  anywhere in it.** Upload signed copies to the Blob store by hand. The signed
+  BlendED PDF was public before 2026-12-12 and stays in git history by Rahul's
+  decision; `tests/letters.test.ts` fails if its hash reappears under
+  `public/certificates/`, and pins the redacted files' hashes (a changed hash means
+  check the new file shows no signature). The LinkedIn redactions are flattened
+  page images with no text layer, so nothing sits under the box.
+
 ## Experience data (site)
 
 Career history renders from `experienceRecords` in `portfolioData.ts` (shown
@@ -1664,7 +1683,7 @@ then `npm run snapshot`.
   desk drawing set moved the desk-backdrop layer and its policy into a lazy chunk
   (−2,807 B) and spent 896 B on its gate, FX toggle, plate slot and assistant
   copy (506,380 B by the time it merged); the root's `onCaughtError` and
-  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, to 497,063 B; Churp's launch (2026-11-29: the post-launch role's record and PA's and the project's new wording) spent 1,512 B, the Dec 2026 VMock sync (the UNet-SR project, the CV's records and the archive flag) 1,928 B, so at 500,503 B **8,331 B are left** — anything bigger goes into the controller,
+  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, to 497,063 B; Churp's launch (2026-11-29: the post-launch role's record and PA's and the project's new wording) spent 1,512 B, the Dec 2026 VMock sync (the UNet-SR project, the CV's records and the archive flag) 1,928 B, to 500,503 B; the recommendation letters (2026-12-12: the Abbott Proof row and the `LetterUnlock` shell, its form a lazy chunk) spent 1,612 B, so at 502,115 B **6,719 B are left** — anything bigger goes into the controller,
   engine, HUD or desk-backdrop layer chunk. The
   same step also checks the Estate catalogue's URLs are in `dist/` (and that a
   dev catalogue never builds on Vercel/CI).

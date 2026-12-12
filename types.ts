@@ -8,6 +8,8 @@ export interface AchievementItem {
   tags?: string[];
   proofUrl?: string;
   proofLabel?: string;
+  /** A recommendation letter whose signed copy api/letters.mjs serves behind the bearer token (server/letters.mjs). */
+  letterId?: string;
 }
 
 export interface SkillItem {

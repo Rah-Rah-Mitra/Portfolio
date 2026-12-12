@@ -14,7 +14,8 @@
 // never supply prose has to survive this file, because a posting is written by
 // a third party and arrives as data.
 import { z } from 'zod';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { checkBearer } from './bearer.mjs';
 import snapshot from './portfolio-snapshot.json' with { type: 'json' };
 import { blocksByTerm, buildResume, checkSpec, listResumes, reportedFindings, resumeMarkdown, skillTerms } from './portfolioMcp.mjs';
 import { configBySlug, pools, resumeBlocks } from './resumeContent.mjs';
@@ -77,20 +78,13 @@ const pairs = (flat) => {
 // read tools down for a caller that merely sent a stale credential, and its
 // challenge advertises a /.well-known/oauth-protected-resource document nothing
 // in this repo serves.
-const jobToken = () => process.env.PORTFOLIO_JOB_TOKEN ?? '';
-
+// The comparison itself is server/bearer.mjs, shared with api/letters.mjs.
 export const requireToken = (ctx) => {
-  const expected = jobToken();
+  const verdict = checkBearer(ctx?.http?.req?.headers?.get?.('authorization'));
   // A stub-length token on an endpoint with no rate limiting is worse than the
   // feature being off, so PORTFOLIO_JOB_TOKEN=test fails closed.
-  if (expected.length < 24) throw new ToolError('Job-search tools are not configured on this deployment.');
-  const header = ctx?.http?.req?.headers?.get?.('authorization') ?? '';
-  const presented = /^bearer\s+(.+)$/i.exec(header.trim())?.[1] ?? '';
-  // Digest both sides first: equal-length inputs, so timingSafeEqual cannot throw
-  // and the comparison leaks neither the bytes nor the length.
-  const a = createHash('sha256').update(presented).digest();
-  const b = createHash('sha256').update(expected).digest();
-  if (!timingSafeEqual(a, b)) throw new ToolError('Unauthorized.');
+  if (verdict === 'unconfigured') throw new ToolError('Job-search tools are not configured on this deployment.');
+  if (verdict !== 'ok') throw new ToolError('Unauthorized.');
 };
 
 // ── YAML ──────────────────────────────────────────────────────────────────

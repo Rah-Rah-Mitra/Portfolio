@@ -33,6 +33,7 @@ import type { DesktopAppId } from '../../types';
 import { SITE_CONFIG } from '../../siteConfig';
 import { SE_PROFILE_IMAGE } from '../../assets';
 import { track } from '../../lib/analytics';
+import { LetterUnlock } from './LetterUnlock';
 
 export const HomeWindow: React.FC = () => (
   <div className="wb-home" id="home">
@@ -387,6 +388,7 @@ export const ProofWindow: React.FC = () => (
         <div>
           <h3>{achievement.title}</h3>
           <p>{achievement.description}</p>
+          {achievement.letterId && <LetterUnlock letterId={achievement.letterId} />}
         </div>
         <div className="wb-proofrow-side">
           {achievement.category && <span className="tag tag-neutral">{achievement.category}</span>}

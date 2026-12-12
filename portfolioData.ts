@@ -17,14 +17,26 @@ export const softwareEngineerData: PortfolioData = {
   instagramUrl: SITE_CONFIG.social.instagram,
   achievements: [
     {
+      id: 10,
+      title: "Letter of Commendation: Abbott Nutrition",
+      description: "Lester Eng, Director of Industrial Engineering and Analytics Services at Abbott Nutrition, supervised me from my January 2026 internship through the contract it became. His letter commends the plant simulation model I drove end to end, my part in stabilising and deploying the Dryer Control Simulator, the changeover-sequencing upgrade that made every sequencing decision in the full test run provably optimal, and the practical AI methods I shared with regional teams in Asia and Europe, and he recommends me for future professional opportunities.",
+      date: "2026 Dec",
+      category: "Professional Recommendation",
+      tags: ["Abbott", "Recommendation", "Operations Research", "Simulation", "Applied AI"],
+      proofUrl: '/certificates/abbott-letter-of-commendation-2026-redacted.pdf',
+      proofLabel: 'Read letter (signature redacted)',
+      letterId: 'abbott-commendation',
+    },
+    {
       id: 9,
       title: "Top Score: BlendED x Amazon Robotics Computer Vision Project",
       description: "Scored 100/100 in BlendED's Demonstrated Capability Report for the Amazon Robotics computer vision project (Image Enhancement track), at its highest tier, System-Level Insight. Project lead Dan Shao, VP of Computer Vision, Machine Learning and AI at Zelig, credited me with leading much of the team's research into state-of-the-art super-resolution methods, named me one of the project's biggest contributors and recommended me highly.",
       date: "2026 Nov",
       category: "Research Recognition",
       tags: ["Computer Vision", "Super-Resolution", "Amazon Robotics", "Recommendation", "System-Level Insight"],
-      proofUrl: '/certificates/blended-amazon-robotics-pbl-evaluation-2026.pdf',
-      proofLabel: 'View evaluation and recommendation',
+      proofUrl: '/certificates/blended-amazon-robotics-recommendation-2026-redacted.pdf',
+      proofLabel: 'Read evaluation and letter (signatures redacted)',
+      letterId: 'blended-amazon-robotics',
     },
     {
       id: 8,

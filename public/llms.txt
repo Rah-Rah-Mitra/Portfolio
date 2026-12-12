@@ -27,6 +27,11 @@
 - Cyber Security (on request; list_resumes shows it with include_hidden): bug bounty, web application security, secure system design: https://rahul-mitra.com/resume/generated/rahul-mitra-cyber-security-2026-12.pdf
 - Solution Architect · Civic Tech: Singpass-integrated civic platforms and AI for social good: https://rahul-mitra.com/resume/generated/rahul-mitra-civic-tech-solution-architect-2026-12.pdf
 
+## Recommendation letters (PDF, signatures redacted)
+- BlendED x Amazon Robotics: Demonstrated Capability Report (100/100, System-Level Insight) and project lead Dan Shao's recommendation, 13 Nov 2026: https://rahul-mitra.com/certificates/blended-amazon-robotics-recommendation-2026-redacted.pdf
+- Abbott Nutrition: Letter of Commendation from Lester Eng, Director of Industrial Engineering and Analytics Services, 1 Dec 2026: https://rahul-mitra.com/certificates/abbott-letter-of-commendation-2026-redacted.pdf
+- Signed copies are Rahul's only: GET https://rahul-mitra.com/api/letters?id=blended-amazon-robotics (or id=abbott-commendation) with the same bearer token the job-search MCP tools take, in an Authorization header. Without it the endpoint answers 401; the redacted copies above carry the same text.
+
 ## Contact
 - Email: mitrarahul2002@gmail.com
 - LinkedIn: https://www.linkedin.com/in/rahulmitra-dev

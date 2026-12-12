@@ -494,6 +494,18 @@ button { font-family: var(--font-body); color: inherit; }
 .wb-proofrow p { font-size: 11.5px; color: var(--color-neutral-700); max-width: 64ch; }
 .wb-proofrow-side { display: flex; align-items: center; gap: 8px; }
 .wb-proofrow-side a { font-size: 11px; letter-spacing: 0.05em; white-space: nowrap; }
+/* A letter's signed copy, behind the bearer token (LetterUnlock.tsx). */
+.wb-letter { margin-top: 6px; }
+.wb-letter > summary { list-style: none; cursor: pointer; width: fit-content; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 11px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--color-accent-700); }
+.wb-letter > summary::-webkit-details-marker { display: none; }
+.wb-letter > summary::after { content: '+'; margin-left: 8px; }
+.wb-letter[open] > summary::after { content: '−'; }
+.wb-letter-form { display: flex; gap: 8px; align-items: center; margin-top: 6px; max-width: 360px; }
+.wb-letter-form label { font-size: 10px; letter-spacing: 0.11em; text-transform: uppercase; color: var(--color-neutral-700); }
+.wb-letter-form .input { flex: 1; min-width: 0; min-height: 32px; font-size: 13px; }
+.wb-letter-form .btn { padding-block: 6px; font-size: 12px; }
+.wb-letter-status { font-size: 11px; color: var(--color-neutral-700); margin-top: 4px; min-height: 1em; }
+.wb-letter a { font-size: 11px; letter-spacing: 0.05em; }
 
 .wb-resumerow { display: grid; grid-template-columns: 172px 1fr auto; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--ink-8); }
 .wb-resumerow h3 { font-size: 15.5px; letter-spacing: 0.03em; text-transform: uppercase; }

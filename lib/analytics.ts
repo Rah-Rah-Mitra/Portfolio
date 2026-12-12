@@ -26,6 +26,7 @@ export type AnalyticsEvent =
   | { event: 'social_link_clicked'; props: { platform: 'linkedin' | 'github' | 'instagram'; location: 'hero' | 'contact' | 'footer' } }
   | { event: 'contact_email_clicked'; props: Partial<{ location: 'contact' | 'footer' }> }
   | { event: 'achievement_proof_opened'; props: { title: string } }
+  | { event: 'letter_unlock_attempted'; props: { letter: string; status: number } }
   | { event: 'effect_control_changed'; props: { effect: string; control: string; value: string } }
   | { event: 'effect_preset_applied'; props: { effect: string; preset: string } }
   | { event: 'project_link_clicked'; props: { title: string; destination: string } }

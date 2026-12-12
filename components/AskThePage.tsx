@@ -273,7 +273,7 @@ const AskThePage: React.FC = () => {
     if (navigator.onLine) {
       try {
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 12_500);
+        const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
         const apiResponse = await fetch('/api/page-agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: trimmed, pageState }), signal: controller.signal });
         window.clearTimeout(timeoutId);
         requestStatus = apiResponse.status;

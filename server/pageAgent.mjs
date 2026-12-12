@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { emitServerLog } from './posthogTelemetry.mjs';
 
 export const DEFAULT_GEMINI_MODEL = 'gemma-4-26b-a4b-it';
@@ -40,6 +40,28 @@ export const normaliseStoreyTag = (raw) => {
 
 const getGeminiModel = () => process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
 const getGeminiApiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+
+// Gemma 4 thinks by default: on the full page-state prompt (~8.5k tokens) it
+// spent ~1,100 thinking tokens and 33-36 s per answer (measured 2026-12-12),
+// so every production call hit the timeout and fell back. MINIMAL brings the
+// same prompt to ~8 s. Gemma 4 rejects thinkingBudget and the LOW level, and a
+// Gemini model named in GEMINI_MODEL may reject this setting, so it is Gemma 4's only.
+export const MODEL_TIMEOUT_MS = 20_000;
+export const generationConfig = (model) => ({
+  temperature: 0.15, responseMimeType: 'application/json',
+  ...(/^gemma-4/i.test(model) ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
+});
+
+/** Why a model call failed, in words the logs can count. Never the key or the prompt. */
+export const classifyModelError = (error) => {
+  const status = Number(error?.status ?? error?.code) || undefined;
+  const text = String(error?.message ?? '');
+  if (text === 'model_timeout') return { errorType: 'model_timeout', status };
+  if (status === 429) return { errorType: 'model_quota', status };
+  if (status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/.test(text)) return { errorType: 'model_auth', status };
+  if (status === 404) return { errorType: 'model_not_found', status };
+  return { errorType: 'model_error', status };
+};
 
 const extractJson = (text) => {
   const cleaned = String(text || '').trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
@@ -251,10 +273,10 @@ export const createPageAgentResponse = async (body) => {
     const generation = await Promise.race([
       ai.models.generateContent({
         model, contents: buildPrompt({ message, pageState }),
-        config: { temperature: 0.15, responseMimeType: 'application/json' },
+        config: generationConfig(model),
       }),
       new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('model_timeout')), 11_000);
+        timeoutId = setTimeout(() => reject(new Error('model_timeout')), MODEL_TIMEOUT_MS);
       }),
     ]).finally(() => clearTimeout(timeoutId));
     const parsed = extractJson(generation.text);
@@ -265,11 +287,17 @@ export const createPageAgentResponse = async (body) => {
     };
     logResult(startedAt, 200, payload);
     return { status: 200, payload };
-  } catch {
+  } catch (error) {
+    // The visitor still gets the local answer (reason stays 'model_error', the
+    // client's contract); the logs get the class, so a dead key, a quota or a
+    // timeout is told apart instead of all reading as one opaque fallback.
+    const { errorType, status } = classifyModelError(error);
+    const model = getGeminiModel();
+    console.warn('[page-agent]', errorType, status ?? '-', model);
     const payload = localAgent(message, 'model_error');
     payload.references = sanitizeReferences(payload.references, allowedLinks);
     payload.commands = sanitizeCommands(payload.commands, pageState);
-    logResult(startedAt, 200, payload, { error_type: 'model_error' });
+    logResult(startedAt, 200, payload, { error_type: errorType, error_status: status, model });
     return { status: 200, payload };
   }
 };

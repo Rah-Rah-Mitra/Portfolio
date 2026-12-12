@@ -483,7 +483,9 @@ one in this repo or OPFORGE:
   and authoring, and already on the `gen-cloud` line.
 - **Gemini**: Waaah Comics (Gemini 2.0 Flash). This site's assistant calls the
   Gemini API through the Google GenAI SDK (`server/pageAgent.mjs`), but its
-  default model is Gemma, so it is not evidence of Gemini the model.
+  default model is Gemma, so it is not evidence of Gemini the model (since
+  2026-12-12 Gemini Flash Lite and Flash models answer only when Gemma is over
+  its free-tier quota: a fallback chain, still not a claim).
 - **ComfyUI**: this repository's own media pipeline (`scripts/comfyui/`,
   `workflows/comfyui/`, `npm run comfy:*`). OPFORGE records that it was
   deliberately NOT used for Swarmline, so nothing ties the two.

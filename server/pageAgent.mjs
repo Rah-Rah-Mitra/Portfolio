@@ -38,15 +38,58 @@ export const normaliseStoreyTag = (raw) => {
   return level >= 1 && level <= 99 ? `L${level}` : null;
 };
 
-const getGeminiModel = () => process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
 const getGeminiApiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 
 // Gemma 4 thinks by default: on the full page-state prompt (~8.5k tokens) it
 // spent ~1,100 thinking tokens and 33-36 s per answer (measured 2026-12-12),
 // so every production call hit the timeout and fell back. MINIMAL brings the
 // same prompt to ~8 s. Gemma 4 rejects thinkingBudget and the LOW level, and a
-// Gemini model named in GEMINI_MODEL may reject this setting, so it is Gemma 4's only.
+// Gemini model may reject this setting, so it is Gemma 4's only.
+// The whole fallback chain shares this budget; it stays under the client's abort.
 export const MODEL_TIMEOUT_MS = 20_000;
+
+// The free tier's limits are per model, so when one runs out the next answers.
+// Every model here answered the real ~8.5k-token prompt (measured 2026-12-12,
+// free tier): Gemma 4 26B first (14,400 a day, but 16k input tokens a minute,
+// about one answer a minute), then the two Flash Lites (15 a minute, 500 a
+// day, under 2 s), the slower Gemma 4 31B (its own 16k bucket), and the 20-a-day
+// models last. Not here: gemini-2.5-flash-lite (404 for this key), 3.8 Flash
+// (over 20 s), 3.5-3.7 Flash (503). `timeoutMs` caps one attempt; an attempt
+// with under MIN_ATTEMPT_MS of the budget left is skipped.
+export const MODEL_CHAIN = Object.freeze([
+  { model: DEFAULT_GEMINI_MODEL, timeoutMs: 12_000 },
+  { model: 'gemini-3.5-flash-lite', timeoutMs: 8_000 },
+  { model: 'gemini-3.1-flash-lite', timeoutMs: 8_000 },
+  { model: 'gemma-4-31b-it', timeoutMs: 16_000 },
+  { model: 'gemini-3-flash-preview', timeoutMs: 12_000 },
+  { model: 'gemini-4-hydrogen', timeoutMs: 12_000 },
+]);
+const MIN_ATTEMPT_MS = 3_000;
+
+/** GEMINI_MODEL, when set, goes first; the chain follows without repeating it. */
+export const modelChain = () => {
+  const preferred = (process.env.GEMINI_MODEL || '').trim();
+  const chain = MODEL_CHAIN.filter((entry) => entry.model !== preferred);
+  return preferred ? [{ model: preferred, timeoutMs: 12_000 }, ...chain] : [...chain];
+};
+
+// A model that has just said "over quota" (or "not here") is skipped until it
+// may answer again, so a busy minute does not spend every visitor's budget on
+// a model that will refuse. Fluid Compute reuses an instance across requests,
+// so this holds for a while; a cold instance simply tries everything once.
+const cooldowns = new Map();
+export const resetCooldowns = () => cooldowns.clear();
+export const cooldownMs = (errorType, error) => {
+  const text = String(error?.message ?? '');
+  if (errorType === 'model_quota') {
+    if (/PerDay/i.test(text)) return 60 * 60_000;
+    const retry = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(text);
+    return retry ? Math.min(Math.ceil(Number(retry[1]) * 1000), 10 * 60_000) : 60_000;
+  }
+  if (errorType === 'model_not_found') return 60 * 60_000;
+  if (errorType === 'model_error' && Number(error?.status) >= 500) return 30_000;
+  return 0;
+};
 export const generationConfig = (model) => ({
   temperature: 0.15, responseMimeType: 'application/json',
   ...(/^gemma-4/i.test(model) ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
@@ -56,7 +99,7 @@ export const generationConfig = (model) => ({
 export const classifyModelError = (error) => {
   const status = Number(error?.status ?? error?.code) || undefined;
   const text = String(error?.message ?? '');
-  if (text === 'model_timeout') return { errorType: 'model_timeout', status };
+  if (text === 'model_timeout' || text === 'model_bad_output') return { errorType: text, status };
   if (status === 429) return { errorType: 'model_quota', status };
   if (status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/.test(text)) return { errorType: 'model_auth', status };
   if (status === 404) return { errorType: 'model_not_found', status };
@@ -267,37 +310,59 @@ export const createPageAgentResponse = async (body) => {
       logResult(startedAt, 200, payload);
       return { status: 200, payload };
     }
-    const model = getGeminiModel();
     const ai = new GoogleGenAI({ apiKey });
-    let timeoutId;
-    const generation = await Promise.race([
-      ai.models.generateContent({
-        model, contents: buildPrompt({ message, pageState }),
-        config: generationConfig(model),
-      }),
-      new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('model_timeout')), MODEL_TIMEOUT_MS);
-      }),
-    ]).finally(() => clearTimeout(timeoutId));
-    const parsed = extractJson(generation.text);
-    const payload = {
-      reply: typeof parsed?.reply === 'string' ? parsed.reply.slice(0, 700) : 'I could not find a grounded answer in the portfolio record.',
-      references: sanitizeReferences(parsed?.references, allowedLinks),
-      commands: sanitizeCommands(parsed?.commands, pageState), modelUsed: true, model,
-    };
-    logResult(startedAt, 200, payload);
-    return { status: 200, payload };
-  } catch (error) {
+    const contents = buildPrompt({ message, pageState });
+    const deadline = startedAt + MODEL_TIMEOUT_MS;
+    // Each failure is logged by class, so a dead key, a quota or a timeout is
+    // told apart; `attempts` says which models were tried and how each ended.
+    const attempts = [];
+    let last = { errorType: 'model_unavailable', status: undefined, model: undefined };
+    for (const { model, timeoutMs } of modelChain()) {
+      const now = Date.now();
+      if ((cooldowns.get(model) ?? 0) > now) { attempts.push(`${model}:cooling`); continue; }
+      const budget = Math.min(timeoutMs, deadline - now);
+      if (budget < MIN_ATTEMPT_MS) { attempts.push(`${model}:no_time`); continue; }
+      let timeoutId;
+      try {
+        const generation = await Promise.race([
+          ai.models.generateContent({ model, contents, config: generationConfig(model) }),
+          new Promise((_, reject) => { timeoutId = setTimeout(() => reject(new Error('model_timeout')), budget); }),
+        ]).finally(() => clearTimeout(timeoutId));
+        const parsed = extractJson(generation.text);
+        if (typeof parsed?.reply !== 'string' || !parsed.reply.trim()) throw new Error('model_bad_output');
+        attempts.push(`${model}:ok`);
+        const payload = {
+          reply: parsed.reply.slice(0, 700),
+          references: sanitizeReferences(parsed?.references, allowedLinks),
+          commands: sanitizeCommands(parsed?.commands, pageState), modelUsed: true, model,
+        };
+        logResult(startedAt, 200, payload, { attempts: attempts.join(',') });
+        return { status: 200, payload };
+      } catch (error) {
+        const { errorType, status } = classifyModelError(error);
+        console.warn('[page-agent]', errorType, status ?? '-', model);
+        attempts.push(`${model}:${errorType}`);
+        last = { errorType, status, model };
+        const wait = cooldownMs(errorType, error);
+        if (wait > 0) cooldowns.set(model, Date.now() + wait);
+        // One key serves every model: if it is refused, the rest will be too.
+        if (errorType === 'model_auth') break;
+      }
+    }
     // The visitor still gets the local answer (reason stays 'model_error', the
-    // client's contract); the logs get the class, so a dead key, a quota or a
-    // timeout is told apart instead of all reading as one opaque fallback.
-    const { errorType, status } = classifyModelError(error);
-    const model = getGeminiModel();
-    console.warn('[page-agent]', errorType, status ?? '-', model);
+    // client's contract).
     const payload = localAgent(message, 'model_error');
     payload.references = sanitizeReferences(payload.references, allowedLinks);
     payload.commands = sanitizeCommands(payload.commands, pageState);
-    logResult(startedAt, 200, payload, { error_type: errorType, error_status: status, model });
+    logResult(startedAt, 200, payload, { error_type: last.errorType, error_status: last.status, model: last.model, attempts: attempts.join(',') });
+    return { status: 200, payload };
+  } catch (error) {
+    const { errorType, status } = classifyModelError(error);
+    console.warn('[page-agent]', errorType, status ?? '-');
+    const payload = localAgent(message, 'model_error');
+    payload.references = sanitizeReferences(payload.references, allowedLinks);
+    payload.commands = sanitizeCommands(payload.commands, pageState);
+    logResult(startedAt, 200, payload, { error_type: errorType, error_status: status });
     return { status: 200, payload };
   }
 };

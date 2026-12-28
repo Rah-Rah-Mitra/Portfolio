@@ -29,6 +29,12 @@
       "title": "WORK EXPERIENCE",
       "entries": [
         {
+          "id": "astar-artc",
+          "bullets": [
+            "attachment"
+          ]
+        },
+        {
           "id": "stmicro-or",
           "bullets": [
             "layout-agnostic",
@@ -85,12 +91,6 @@
       "type": "research",
       "title": "RESEARCH EXPERIENCE",
       "entries": [
-        {
-          "id": "astar-artc",
-          "bullets": [
-            "attachment"
-          ]
-        },
         {
           "id": "amazon-vision",
           "bullets": [

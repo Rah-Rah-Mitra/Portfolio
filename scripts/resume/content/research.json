@@ -1,22 +1,6 @@
 {
   "entries": [
     {
-      "id": "astar-artc",
-      "organization": "A*STAR ARTC",
-      "location": "Singapore",
-      "role": "Research Intern, Digital Supply Chain Group",
-      "start": "2027-01",
-      "dateLabel": "Jan 2027 – Present",
-      "bullets": [
-        {
-          "id": "attachment",
-          "text": {
-            "full": "Selected for a part-time research attachment (2 days/week) in ARTC's Digital Supply Chain Group, Jan to May 2027, alongside final-semester studies."
-          }
-        }
-      ]
-    },
-    {
       "id": "amazon-vision",
       "organization": "BlendED AI+X Global Challenge (Amazon Robotics project)",
       "location": "Singapore",

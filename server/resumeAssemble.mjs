@@ -19,8 +19,8 @@
  *
  * The "1"/"0" prefix is what puts running entries on top under one descending
  * string compare, so this stays a single sort rather than a partition. An entry
- * marked `lead` sorts above every other: Churp and People's Association, which
- * Rahul moved to the top on 2026-12-28, when the Abbott contract ended.
+ * marked `lead` sorts above every other: A*STAR, Churp and People's Association,
+ * which Rahul moved to the top on 2026-12-28, when the Abbott contract ended.
  * build_resumes.py:entry_order is the same rule for the Word pipeline; the two
  * have to agree or the canonical PDFs and every custom build disagree on order.
  */

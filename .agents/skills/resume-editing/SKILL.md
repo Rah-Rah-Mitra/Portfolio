@@ -32,7 +32,7 @@ Read each config rather than assuming a size.
   internship, which ended in June, and that reads as a gap. `entry_order` in
   build_resumes.py and `entryOrder` in server/resumeAssemble.mjs are the same
   rule twice and must agree.)
-- **Churp and People's Association lead** (Rahul, 2026-12-28): `lead: true` in
+- **A*STAR, Churp and People's Association lead** (Rahul, 2026-12-28): `lead: true` in
   experience.json sorts them above the date rule, in both builders. Don't mark
   another entry without his say-so.
 - **Never split a company's entries.** On top of the date sort (Rahul,

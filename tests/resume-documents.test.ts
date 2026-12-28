@@ -192,6 +192,8 @@ describe('the shipped documents are a function of the content pool', () => {
       // did not move. Then all eight: "Global" back in the Abbott contract's
       // title, STMicro's role without its second "(Capstone)", pa.churp's
       // standard, and pa.singpass at "500+ users" in place of the 150 sign-ups.
+      // general alone moved on 2026-12-28, rebuilt in place through Word: A*STAR's
+      // bullet went from Research to Work Experience. Its words did not change.
       'software-engineer': '602f91e20c15699c',
       'solution-architect': '1fc464ed074b8e19',
       'ai-engineer': 'ff3923d81a8657d2',
@@ -199,7 +201,7 @@ describe('the shipped documents are a function of the content pool', () => {
       'cyber-security': '0871a134ddbda125',
       'civic-tech-solution-architect': '11771362406d75cf',
       highlights: '13154ce636923b84',
-      general: '8b4bf1150d9b57b2',
+      general: 'c1326576358c1069',
     });
   });
 

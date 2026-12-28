@@ -20,11 +20,10 @@ describe('unified portfolio record', () => {
     // that has none, so a new record cannot ship to list_experience without them.
     expect(snapshotExperience().every((record) => record.responsibilities.length > 0)).toBe(true);
     expect(snapshotExperience().map((record) => record.id)).toEqual(experienceRecords.map((record) => record.id));
-    // Churp and People's Association lead (Rahul, 2026-12-28, when the Abbott
-    // contract ended); the rest sort by start date, newest first, so the
-    // A*STAR attachment and STMicroelectronics follow them and Abbott comes below.
-    expect(experienceRecords.slice(0, 4).map((record) => record.id)).toEqual(['career-churp-founding', 'career-pa-churp', 'career-astar-artc', 'career-stmicro-or']);
-    const rest = experienceRecords.slice(2).map((record) => record.sortDate);
+    // A*STAR, Churp and People's Association lead (Rahul, 2026-12-28, when the
+    // Abbott contract ended); the rest sort by start date, newest first.
+    expect(experienceRecords.slice(0, 4).map((record) => record.id)).toEqual(['career-astar-artc', 'career-churp-founding', 'career-pa-churp', 'career-stmicro-or']);
+    const rest = experienceRecords.slice(3).map((record) => record.sortDate);
     expect(rest).toEqual([...rest].sort((a, b) => b.localeCompare(a)));
   });
 });

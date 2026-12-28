@@ -1027,8 +1027,9 @@ edit next month.
 
 - Abbott contract: *Jun 2026 – Dec 2026*. The month is the contract's own end
   (Jun to Dec 2026); no bullet changed, they were already in the past tense.
-- Order: Churp, People's Association, STMicroelectronics, Abbott contract, Abbott
+- Order: A\*STAR, Churp, People's Association, STMicroelectronics, Abbott contract, Abbott
   internship, on the résumés, the site and the MCP. He has seen that this leaves
   STMicroelectronics in the middle.
-- A\*STAR: *Jan 2027 – Present*, "(Incoming)" dropped. The bullet still says the
+- A\*STAR: work experience, not research, and first there (he corrected both the
+  same day). *Jan 2027 – Present*, "(Incoming)" dropped. On general only, as before. The bullet still says the
   attachment runs Jan to May 2027; end the entry then.

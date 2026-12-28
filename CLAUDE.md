@@ -1159,12 +1159,13 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   descending, then ended entries by end date descending; an entry is still
   running exactly when it has no `end` key. This replaced a strict start-date
   sort, which put People's Association (ended Sep 2026) below the Abbott
-  internship (ended Jun 2026). Never "relevance-first". **Churp and People's Association come first** (Rahul,
-  2026-12-28, when the Abbott contract ended Dec 2026): both carry `lead: true` in
+  internship (ended Jun 2026). Never "relevance-first". **A*STAR, Churp and People's Association come first** (Rahul,
+  2026-12-28, when the Abbott contract ended Dec 2026): each carries `lead: true` in
   experience.json, which both builders sort above everything, so the order is
-  Churp, PA, STMicro, Abbott contract, Abbott internship; the site's
+  A*STAR, Churp, PA, STMicro, Abbott contract, Abbott internship; the site's
   `experienceRecords` does the same with `LEAD` in portfolioData.ts, start dates
-  after. A*STAR reads "Jan 2027 – Present", no "(Incoming)", so it needs no edit
+  after. A*STAR is work experience, not research, and reads
+  "Jan 2027 – Present", no "(Incoming)", so it needs no edit
   when it starts (it runs to May 2027). One rule on top
   (user-mandated, 2026-11-02): **entries of the same company sit together,
   whatever their dates.** The group takes its first-sorted entry's place and
@@ -1717,7 +1718,7 @@ then `npm run snapshot`.
   desk drawing set moved the desk-backdrop layer and its policy into a lazy chunk
   (−2,807 B) and spent 896 B on its gate, FX toggle, plate slot and assistant
   copy (506,380 B by the time it merged); the root's `onCaughtError` and
-  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, to 497,063 B; Churp's launch (2026-11-29: the post-launch role's record and PA's and the project's new wording) spent 1,512 B, the Dec 2026 VMock sync (the UNet-SR project, the CV's records and the archive flag) 1,928 B, to 500,503 B; the recommendation letters (2026-12-12: the Abbott Proof row and the `LetterUnlock` shell, its form a lazy chunk) spent 1,612 B, and the job-description matcher (2026-12-28: its button, the long-paste check and the lazy import; the form is `ResumeMatch`'s own chunk) 787 B, its résumé-request check 308 B, the Dec 2026 role order 93 B, so at 503,303 B **5,531 B are left** — anything bigger goes into the controller,
+  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, to 497,063 B; Churp's launch (2026-11-29: the post-launch role's record and PA's and the project's new wording) spent 1,512 B, the Dec 2026 VMock sync (the UNet-SR project, the CV's records and the archive flag) 1,928 B, to 500,503 B; the recommendation letters (2026-12-12: the Abbott Proof row and the `LetterUnlock` shell, its form a lazy chunk) spent 1,612 B, and the job-description matcher (2026-12-28: its button, the long-paste check and the lazy import; the form is `ResumeMatch`'s own chunk) 787 B, its résumé-request check 308 B, the Dec 2026 role order 117 B, so at 503,327 B **5,507 B are left** — anything bigger goes into the controller,
   engine, HUD or desk-backdrop layer chunk. The
   same step also checks the Estate catalogue's URLs are in `dist/` (and that a
   dev catalogue never builds on Vercel/CI).

@@ -395,7 +395,7 @@ export const registerPortfolioTools = (server) => {
 
   server.registerTool('list_experience', {
     title: 'Experience',
-    description: 'Full professional and education record, Churp and People\'s Association first and then newest first, with scope, responsibilities, outcomes, and linked project ids.',
+    description: 'Full professional and education record, A*STAR, Churp and People\'s Association first and then newest first, with scope, responsibilities, outcomes, and linked project ids.',
     inputSchema: z.object({}),
   }, async () => text(snapshot.experience));
 

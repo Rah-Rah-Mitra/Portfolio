@@ -139,8 +139,8 @@ choose content, not typography.
 
 Every dated section sorts by END date: entries still running come first,
 ordered by start date descending, then ended entries by end date descending.
-People's Association and Churp, one company's two roles, always come first
-(Rahul, Dec 2026). Projects sort by most recent activity. This is Rahul's explicit instruction and
+A*STAR, then Churp and People's Association (one company's two roles), always
+come first (Rahul, Dec 2026). Projects sort by most recent activity. This is Rahul's explicit instruction and
 the renderer applies it regardless of the order you list entries in, so do not
 try to lead with a "most relevant" role. One rule sits on top of the date sort,
 also Rahul's: entries of the same company stay together whatever their dates.

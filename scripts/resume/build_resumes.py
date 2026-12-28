@@ -81,7 +81,7 @@ def entry_order(entry):
 
     Returns (lead, running, key) and is used with reverse=True, so running
     entries (1) sort above ended entries (0), and an entry marked `lead` above
-    both: Churp and People's Association (Rahul, 2026-12-28). `end` is an explicit key rather than
+    both: A*STAR, Churp and People's Association (Rahul, 2026-12-28). `end` is an explicit key rather than
     something parsed out of `dateLabel`: dateLabel is display text, and an
     ordering that depends on parsing it breaks silently the first time someone
     writes "Present" a new way.

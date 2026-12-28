@@ -488,15 +488,16 @@ describe('the master CV shapes a spec can ask for', () => {
   it('keeps one company\'s entries together whatever their dates, by rule', () => {
     const order = (spec: Spec) => (assemble(spec, pools) as Rich[])
       .filter((item) => item.kind === 'entry' && item.sectionType === 'experience').map((item) => item.entryId);
-    // Churp and People's Association are marked `lead` (Rahul, 2026-12-28), so
-    // they come first, Churp above the PA build phase because it still runs.
+    // A*STAR, Churp and People's Association are marked `lead` (Rahul,
+    // 2026-12-28), so they come first: A*STAR started last, and Churp sits above
+    // the PA build phase because it still runs.
     // Then the date sort: STMicro runs, the Abbott contract ended in Dec 2026,
     // and the internship stays under the contract it became.
-    expect(order(general)).toEqual(['churp-founding', 'pa', 'stmicro-or', 'abbott-contract', 'abbott-intern']);
+    expect(order(general)).toEqual(['astar-artc', 'churp-founding', 'pa', 'stmicro-or', 'abbott-contract', 'abbott-intern']);
     // `lead` holds for a custom build that picks only one of the two.
     const alone = { ...general, sections: general.sections.map((section) => (section.type === 'experience'
       ? { ...section, entries: (section.entries ?? []).filter((entry) => entry.id !== 'churp-founding') } : section)) };
-    expect(order(alone)).toEqual(['pa', 'stmicro-or', 'abbott-contract', 'abbott-intern']);
+    expect(order(alone)).toEqual(['astar-artc', 'pa', 'stmicro-or', 'abbott-contract', 'abbott-intern']);
     const reversed = { ...general, sections: general.sections.map((section) => (section.type === 'experience'
       ? { ...section, entries: [...(section.entries ?? [])].reverse() } : section)) };
     expect(order(reversed)).toEqual(order(general));
@@ -531,7 +532,7 @@ describe('the master CV shapes a spec can ask for', () => {
     expect(astar?.organization).toBe('A*STAR ARTC');
     expect(astar?.dateLabel).toBe('Jan 2027 – Present');
     // `date: false` stays a spec option for an entry whose bullet says when.
-    const undated = { pages: 1, sections: [{ type: 'research', title: 'RESEARCH EXPERIENCE', entries: [{ id: 'astar-artc', date: false, bullets: ['attachment'] }] }] };
+    const undated = { pages: 1, sections: [{ type: 'experience', title: 'WORK EXPERIENCE', entries: [{ id: 'astar-artc', date: false, bullets: ['attachment'] }] }] };
     expect((assemble(undated, pools) as Rich[]).find((item) => item.kind === 'entry')?.dateLabel).toBe('');
   });
 

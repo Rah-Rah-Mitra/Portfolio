@@ -1421,7 +1421,7 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
     outcomes: ['Targets replacing experience-based slotting decisions with systematic, capacity-aware storage recommendations. The NUS Capstone is still running, so there is no measured result yet.'],
   },
   'career-astar-artc': {
-    kind: 'research',
+    kind: 'professional',
     role: 'Research Intern, Digital Supply Chain Group',
     organization: 'A*STAR ARTC (Advanced Remanufacturing and Technology Centre)',
     location: 'Singapore',
@@ -1537,9 +1537,9 @@ const experienceStartById: Record<string, string> = {
   'education-asrjc-stem': '2019-02-01',
 };
 
-// Rahul's order (2026-12-28): Churp and People's Association lead, then every
+// Rahul's order (2026-12-28): A*STAR, Churp and People's Association lead, then every
 // other record by start date, newest first. The résumés' `lead` is the same call.
-const LEAD = ['career-churp-founding', 'career-pa-churp'];
+const LEAD = ['career-astar-artc', 'career-churp-founding', 'career-pa-churp'];
 const leadRank = (id: string) => LEAD.length - (LEAD.indexOf(id) + 1 || LEAD.length + 1);
 
 export const experienceRecords: ExperienceRecord[] = experienceNotes.map((note) => {

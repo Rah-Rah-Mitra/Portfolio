@@ -20,15 +20,11 @@ describe('unified portfolio record', () => {
     // that has none, so a new record cannot ship to list_experience without them.
     expect(snapshotExperience().every((record) => record.responsibilities.length > 0)).toBe(true);
     expect(snapshotExperience().map((record) => record.id)).toEqual(experienceRecords.map((record) => record.id));
-    expect(experienceRecords.map((record) => record.sortDate)).toEqual(
-      [...experienceRecords].sort((a, b) => b.sortDate.localeCompare(a.sortDate)).map((record) => record.sortDate),
-    );
-    // The incoming A*STAR attachment starts in Jan 2027, so it sorts first, then
-    // STMicroelectronics (Aug 2026). Churp has run since Sep 2025 (Dec 2026 CV),
-    // so it sits beside the People's Association build it came out of.
-    expect(experienceRecords[0].organization).toBe('A*STAR ARTC (Advanced Remanufacturing and Technology Centre)');
-    expect(experienceRecords[1].organization).toBe('STMicroelectronics (NUS IE3100R Capstone)');
-    const churp = experienceRecords.findIndex((record) => record.id === 'career-churp-founding');
-    expect(experienceRecords[churp + 1].id).toBe('career-pa-churp');
+    // Churp and People's Association lead (Rahul, 2026-12-28, when the Abbott
+    // contract ended); the rest sort by start date, newest first, so the
+    // A*STAR attachment and STMicroelectronics follow them and Abbott comes below.
+    expect(experienceRecords.slice(0, 4).map((record) => record.id)).toEqual(['career-churp-founding', 'career-pa-churp', 'career-astar-artc', 'career-stmicro-or']);
+    const rest = experienceRecords.slice(2).map((record) => record.sortDate);
+    expect(rest).toEqual([...rest].sort((a, b) => b.localeCompare(a)));
   });
 });

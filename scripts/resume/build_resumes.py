@@ -79,14 +79,16 @@ def entry_role(entry, selection):
 def entry_order(entry):
     """Sort key for a dated entry: running entries above ended ones.
 
-    Returns (running, key) and is used with reverse=True, so running entries
-    (1) sort above ended entries (0). `end` is an explicit key rather than
+    Returns (lead, running, key) and is used with reverse=True, so running
+    entries (1) sort above ended entries (0), and an entry marked `lead` above
+    both: Churp and People's Association (Rahul, 2026-12-28). `end` is an explicit key rather than
     something parsed out of `dateLabel`: dateLabel is display text, and an
     ordering that depends on parsing it breaks silently the first time someone
     writes "Present" a new way.
     """
     end = entry.get("end")
-    return (0, end) if end else (1, entry["start"])
+    lead = 1 if entry.get("lead") else 0
+    return (lead, 0, end) if end else (lead, 1, entry["start"])
 
 
 def company(entry):

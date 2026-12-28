@@ -412,14 +412,14 @@ describe('the master CV shapes a spec can ask for', () => {
       kind: string; ref?: string; entryId?: string; connect?: boolean; connectAbove?: boolean; connectBelow?: boolean; node?: string;
     }>;
     expect(items.filter((item) => item.connect).map((item) => item.ref)).toEqual([
+      'churp-founding.cofounded', 'churp-founding.support', 'churp-founding.feedback', 'churp-founding.coordination',
       'abbott-contract.fault-detection', 'abbott-contract.setpoint', 'abbott-contract.validation', 'abbott-contract.platform',
       'abbott-contract.guardrails', 'abbott-contract.relaxation', 'abbott-contract.harness',
-      'churp-founding.cofounded', 'churp-founding.support', 'churp-founding.feedback', 'churp-founding.coordination',
     ]);
-    expect(items.filter((item) => item.connectAbove).map((item) => item.entryId)).toEqual(['abbott-intern', 'pa']);
-    expect(items.filter((item) => item.connectBelow).map((item) => item.entryId)).toEqual(['abbott-contract', 'churp-founding']);
+    expect(items.filter((item) => item.connectAbove).map((item) => item.entryId)).toEqual(['pa', 'abbott-intern']);
+    expect(items.filter((item) => item.connectBelow).map((item) => item.entryId)).toEqual(['churp-founding', 'abbott-contract']);
     expect(Object.fromEntries(items.filter((item) => item.node).map((item) => [item.entryId, item.node]))).toEqual({
-      'churp-founding': 'open', pa: 'filled', 'abbott-contract': 'open', 'abbott-intern': 'filled',
+      'churp-founding': 'open', pa: 'filled', 'abbott-contract': 'filled', 'abbott-intern': 'filled',
     });
     // The DOCX draws it as nus_style.py does: shapes anchored to the paragraphs
     // they pass, a node at each of the four titles and a stretch of rail at those
@@ -442,7 +442,7 @@ describe('the master CV shapes a spec can ask for', () => {
     const names = [...xml.matchAll(/<wp:docPr id="\d+" name="([^"]+)"\/>/g)].map((match) => match[1]);
     expect(names.filter((name) => name === 'progression rail')).toHaveLength(17);
     expect(names.filter((name) => name.startsWith('progression node'))).toEqual([
-      'progression node open', 'progression node filled', 'progression node open', 'progression node filled',
+      'progression node open', 'progression node filled', 'progression node filled', 'progression node filled',
     ]);
     expect(xml).not.toContain('<w:left');
     // Each shape's run comes before its paragraph's text: Word anchors a shape at
@@ -463,7 +463,7 @@ describe('the master CV shapes a spec can ask for', () => {
       .filter((item) => item.kind === 'bullet' && item.connect).map((item) => item.text as string);
     expect(measureLines({ bodyPt: 8.5, marginIn: 0.5, items: texts.map((text) => ({ kind: 'bullet', text })) }))
       .toEqual(measureBulletLines(texts, { bodyPt: 8.5, marginIn: 0.5 }));
-    const heading = { kind: 'heading', text: 'Global Operational AI Systems & Data Engineer (Part-Time), Abbott Laboratories (Contract)', right: 'Jun 2026 – Present' };
+    const heading = { kind: 'heading', text: 'Global Operational AI Systems & Data Engineer (Part-Time), Abbott Laboratories (Contract)', right: 'Jun 2026 – Dec 2026' };
     // One line at the 9pt every build prints it at; wrapped at the 10.5pt the
     // parity matrix forces (headingLayout keeps the date on line 1).
     expect(measureLines({ bodyPt: 9, marginIn: 0.5, items: [heading] })).toEqual([1]);
@@ -488,13 +488,15 @@ describe('the master CV shapes a spec can ask for', () => {
   it('keeps one company\'s entries together whatever their dates, by rule', () => {
     const order = (spec: Spec) => (assemble(spec, pools) as Rich[])
       .filter((item) => item.kind === 'entry' && item.sectionType === 'experience').map((item) => item.entryId);
-    // The date sort alone prints the running roles first (STMicro, the Abbott
-    // contract, Churp since Sep 2025), then People's Association (ended Aug
-    // 2026) above the internship (Jun 2026). Each group takes the place of its
-    // first entry: the internship moves up under the contract it became, and
-    // the PA build phase stays under Churp, whose `company` names PA. That is
-    // the Dec 2026 master CV's order.
-    expect(order(general)).toEqual(['stmicro-or', 'abbott-contract', 'abbott-intern', 'churp-founding', 'pa']);
+    // Churp and People's Association are marked `lead` (Rahul, 2026-12-28), so
+    // they come first, Churp above the PA build phase because it still runs.
+    // Then the date sort: STMicro runs, the Abbott contract ended in Dec 2026,
+    // and the internship stays under the contract it became.
+    expect(order(general)).toEqual(['churp-founding', 'pa', 'stmicro-or', 'abbott-contract', 'abbott-intern']);
+    // `lead` holds for a custom build that picks only one of the two.
+    const alone = { ...general, sections: general.sections.map((section) => (section.type === 'experience'
+      ? { ...section, entries: (section.entries ?? []).filter((entry) => entry.id !== 'churp-founding') } : section)) };
+    expect(order(alone)).toEqual(['pa', 'stmicro-or', 'abbott-contract', 'abbott-intern']);
     const reversed = { ...general, sections: general.sections.map((section) => (section.type === 'experience'
       ? { ...section, entries: [...(section.entries ?? [])].reverse() } : section)) };
     expect(order(reversed)).toEqual(order(general));
@@ -527,7 +529,7 @@ describe('the master CV shapes a spec can ask for', () => {
     // and the Word build cannot wrap a heading, so résumés print the short form;
     // the site and the MCP profile keep the full name.
     expect(astar?.organization).toBe('A*STAR ARTC');
-    expect(astar?.dateLabel).toBe('Jan 2027 – May 2027');
+    expect(astar?.dateLabel).toBe('Jan 2027 – Present');
     // `date: false` stays a spec option for an entry whose bullet says when.
     const undated = { pages: 1, sections: [{ type: 'research', title: 'RESEARCH EXPERIENCE', entries: [{ id: 'astar-artc', date: false, bullets: ['attachment'] }] }] };
     expect((assemble(undated, pools) as Rich[]).find((item) => item.kind === 'entry')?.dateLabel).toBe('');

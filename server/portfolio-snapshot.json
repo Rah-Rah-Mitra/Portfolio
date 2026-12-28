@@ -174,8 +174,77 @@
   },
   "experience": [
     {
+      "id": "career-churp-founding",
+      "dateLabel": "Sep 2025-Present",
+      "sortDate": "2025-09-01",
+      "tags": [
+        "Churp",
+        "People's Association",
+        "Civic Tech",
+        "Product Ownership",
+        "User Support",
+        "Stakeholder Management",
+        "Production Operations",
+        "Singpass",
+        "Myinfo"
+      ],
+      "linkedProjectIds": [
+        "churp"
+      ],
+      "kind": "professional",
+      "role": "Co-Founder & Software Engineer",
+      "organization": "Churp",
+      "location": "Singapore",
+      "scope": "Co-founded Churp, a nine-person volunteer civic-tech team that came out of PA's Sparks programme in 2025 and built the Singpass-integrated balloting platform behind Tengah's first allotment gardens. Since the 29 Nov 2026 launch I run most of the engineering and the resident-facing support. Funded under PA's Sparks Citizen Developer programme until Aug 2026, volunteer-run since.",
+      "responsibilities": [
+        "Co-founded Churp, a 9-person volunteer civic-tech team from PA's Sparks programme, and run most engineering and resident-facing support since its 29 Nov 2026 launch, drawing 350+ users within a day.",
+        "Fielded questions from residents, garden operators, and PA staff through community centres and Residents' Network channels as first point of contact, triaging Singpass and Myinfo sign-in, eligibility, ballot result, and plot assignment issues into user guidance or platform fixes.",
+        "Turned user feedback into prioritised fixes shipped through CI/CD, and explained allocation outcomes to residents and PA staff from a 4-control-point audit trail, giving contested results an evidence-based answer for 80 households balloting for 44 plots.",
+        "Coordinated incidents and releases with People's Association, Tengah community partners, and PA ICT (GovTech), preparing to onboard further sites for national rollout."
+      ],
+      "outcomes": [
+        "350+ users signed up within a day of the 29 Nov 2026 launch; 80 households balloted for 44 plots in the first cycle."
+      ]
+    },
+    {
+      "id": "career-pa-churp",
+      "dateLabel": "Sep 2025-Aug 2026",
+      "sortDate": "2025-09-01",
+      "tags": [
+        "People's Association",
+        "Civic Tech",
+        "Singpass",
+        "Myinfo",
+        "GIS",
+        "AWS Fargate",
+        "Terraform",
+        "RDS",
+        "WAFv2",
+        "Cloud Security"
+      ],
+      "linkedProjectIds": [
+        "churp"
+      ],
+      "kind": "professional",
+      "role": "Software Engineer (Sparks Citizen Developer)",
+      "organization": "People's Association",
+      "location": "Singapore",
+      "scope": "Funded build phase of Churp under PA's Sparks Citizen Developer programme (S$20K Sparks Community Innovation Fund), pro bono: admin and public Next.js frontends, NestJS backend, GIS allocation, Singpass and Myinfo identity, Terraform-provisioned AWS. Funding ended Aug 2026; the team carried Churp to its Nov 2026 launch as volunteers (see Churp).",
+      "responsibilities": [
+        "Designed, built, and deployed Churp pro bono, a resident-driven garden-plot balloting platform launched on 29 Nov 2026 alongside Tengah's first allotment garden plots, funded by a S$20K Sparks Community Innovation Fund award.",
+        "Integrated Singpass Login and Myinfo (OIDC) to verify identity and address, keeping balloting fair for 500+ users.",
+        "Provisioned 10 AWS services with Terraform (ECS Fargate, Multi-AZ RDS with PostGIS, WAFv2, Lambda, KMS), deployed through keyless GitHub Actions CI/CD across 5 repos with gated migrations and auto-rollback.",
+        "Owned most software development and deployment across admin and public Next.js frontends, a NestJS backend, and GIS mapping.",
+        "Surveyed garden sites into geospatial datasets for mapping and plot allocation, and designed rules-based balloting across 4 control points (eligibility, conflict resolution, exceptions, admin oversight), keeping allocation auditable.",
+        "Led deployment planning, multi-repo coordination, and stakeholder management in a 9-person team across People's Association, Tengah community partners, and PA ICT (GovTech)."
+      ],
+      "outcomes": [
+        "Built and deployed the platform that launched on 29 Nov 2026 alongside Tengah's first allotment garden plots."
+      ]
+    },
+    {
       "id": "career-astar-artc",
-      "dateLabel": "Jan 2027-May 2027",
+      "dateLabel": "Jan 2027-Present",
       "sortDate": "2027-01-01",
       "tags": [
         "A*STAR",
@@ -185,7 +254,7 @@
       ],
       "linkedProjectIds": [],
       "kind": "research",
-      "role": "Research Intern, Digital Supply Chain Group (Incoming)",
+      "role": "Research Intern, Digital Supply Chain Group",
       "organization": "A*STAR ARTC (Advanced Remanufacturing and Technology Centre)",
       "location": "Singapore",
       "scope": "Part-time research attachment (2 days/week) in ARTC's Digital Supply Chain Group, Jan to May 2027, alongside final-semester studies.",
@@ -258,7 +327,7 @@
     },
     {
       "id": "career-abbott-contract",
-      "dateLabel": "Jun 2026-Present",
+      "dateLabel": "Jun 2026-Dec 2026",
       "sortDate": "2026-06-01",
       "tags": [
         "Abbott",
@@ -294,7 +363,7 @@
         "Hardened global deployment with lock-pinned CUDA and CPU builds, OS trust-store integration for enterprise TLS-inspecting proxies, and an auditable decision register for every deviation from the vendor reference."
       ],
       "outcomes": [
-        "Consolidates globally distributed plants’ Advanced Process Control models into one solver-backed engine with no commercial licence, back-tested against the production system’s own historical targets.",
+        "Consolidated globally distributed plants’ Advanced Process Control models into one solver-backed engine with no commercial licence, back-tested against the production system’s own historical targets.",
         "Matched live APC move direction in 83% of cases and temperature setpoints within 0.12 °C over 24 readings."
       ]
     },
@@ -334,75 +403,6 @@
       "outcomes": [
         "Processed five years of previously unseen, unclean operational data with zero execution failures.",
         "Supported an actively used manufacturing and engineer-training simulator while preserving the originating team’s authorship."
-      ]
-    },
-    {
-      "id": "career-churp-founding",
-      "dateLabel": "Sep 2025-Present",
-      "sortDate": "2025-09-01",
-      "tags": [
-        "Churp",
-        "People's Association",
-        "Civic Tech",
-        "Product Ownership",
-        "User Support",
-        "Stakeholder Management",
-        "Production Operations",
-        "Singpass",
-        "Myinfo"
-      ],
-      "linkedProjectIds": [
-        "churp"
-      ],
-      "kind": "professional",
-      "role": "Co-Founder & Software Engineer",
-      "organization": "Churp",
-      "location": "Singapore",
-      "scope": "Co-founded Churp, a nine-person volunteer civic-tech team that came out of PA's Sparks programme in 2025 and built the Singpass-integrated balloting platform behind Tengah's first allotment gardens. Since the 29 Nov 2026 launch I run most of the engineering and the resident-facing support. Funded under PA's Sparks Citizen Developer programme until Aug 2026, volunteer-run since.",
-      "responsibilities": [
-        "Co-founded Churp, a 9-person volunteer civic-tech team from PA's Sparks programme, and run most engineering and resident-facing support since its 29 Nov 2026 launch, drawing 350+ users within a day.",
-        "Fielded questions from residents, garden operators, and PA staff through community centres and Residents' Network channels as first point of contact, triaging Singpass and Myinfo sign-in, eligibility, ballot result, and plot assignment issues into user guidance or platform fixes.",
-        "Turned user feedback into prioritised fixes shipped through CI/CD, and explained allocation outcomes to residents and PA staff from a 4-control-point audit trail, giving contested results an evidence-based answer for 80 households balloting for 44 plots.",
-        "Coordinated incidents and releases with People's Association, Tengah community partners, and PA ICT (GovTech), preparing to onboard further sites for national rollout."
-      ],
-      "outcomes": [
-        "350+ users signed up within a day of the 29 Nov 2026 launch; 80 households balloted for 44 plots in the first cycle."
-      ]
-    },
-    {
-      "id": "career-pa-churp",
-      "dateLabel": "Sep 2025-Aug 2026",
-      "sortDate": "2025-09-01",
-      "tags": [
-        "People's Association",
-        "Civic Tech",
-        "Singpass",
-        "Myinfo",
-        "GIS",
-        "AWS Fargate",
-        "Terraform",
-        "RDS",
-        "WAFv2",
-        "Cloud Security"
-      ],
-      "linkedProjectIds": [
-        "churp"
-      ],
-      "kind": "professional",
-      "role": "Software Engineer (Sparks Citizen Developer)",
-      "organization": "People's Association",
-      "location": "Singapore",
-      "scope": "Funded build phase of Churp under PA's Sparks Citizen Developer programme (S$20K Sparks Community Innovation Fund), pro bono: admin and public Next.js frontends, NestJS backend, GIS allocation, Singpass and Myinfo identity, Terraform-provisioned AWS. Funding ended Aug 2026; the team carried Churp to its Nov 2026 launch as volunteers (see Churp).",
-      "responsibilities": [
-        "Designed, built, and deployed Churp pro bono, a resident-driven garden-plot balloting platform launched on 29 Nov 2026 alongside Tengah's first allotment garden plots, funded by a S$20K Sparks Community Innovation Fund award.",
-        "Integrated Singpass Login and Myinfo (OIDC) to verify identity and address, keeping balloting fair for 500+ users.",
-        "Provisioned 10 AWS services with Terraform (ECS Fargate, Multi-AZ RDS with PostGIS, WAFv2, Lambda, KMS), deployed through keyless GitHub Actions CI/CD across 5 repos with gated migrations and auto-rollback.",
-        "Owned most software development and deployment across admin and public Next.js frontends, a NestJS backend, and GIS mapping.",
-        "Surveyed garden sites into geospatial datasets for mapping and plot allocation, and designed rules-based balloting across 4 control points (eligibility, conflict resolution, exceptions, admin oversight), keeping allocation auditable.",
-        "Led deployment planning, multi-repo coordination, and stakeholder management in a 9-person team across People's Association, Tengah community partners, and PA ICT (GovTech)."
-      ],
-      "outcomes": [
-        "Built and deployed the platform that launched on 29 Nov 2026 alongside Tengah's first allotment garden plots."
       ]
     },
     {

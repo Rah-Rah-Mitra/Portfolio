@@ -1018,3 +1018,17 @@ eight verified: general 2 pages, the rest 1).
 - **Still open from the list:** the
   forward-deployed-engineer variant, a warehouse-putaway-engine project record,
   and the LinkedIn items.
+
+## 24. Abbott concluded, A*STAR as present (2026-12-28)
+
+Rahul: the Abbott role has concluded, so the pair moves below People's
+Association, which goes to the top; A\*STAR is listed as present so it needs no
+edit next month.
+
+- Abbott contract: *Jun 2026 – Dec 2026*. The month is the contract's own end
+  (Jun to Dec 2026); no bullet changed, they were already in the past tense.
+- Order: Churp, People's Association, STMicroelectronics, Abbott contract, Abbott
+  internship, on the résumés, the site and the MCP. He has seen that this leaves
+  STMicroelectronics in the middle.
+- A\*STAR: *Jan 2027 – Present*, "(Incoming)" dropped. The bullet still says the
+  attachment runs Jan to May 2027; end the entry then.

@@ -18,11 +18,13 @@
  * `end` descending. An entry is still running exactly when it has no `end`.
  *
  * The "1"/"0" prefix is what puts running entries on top under one descending
- * string compare, so this stays a single sort rather than a partition.
+ * string compare, so this stays a single sort rather than a partition. An entry
+ * marked `lead` sorts above every other: Churp and People's Association, which
+ * Rahul moved to the top on 2026-12-28, when the Abbott contract ended.
  * build_resumes.py:entry_order is the same rule for the Word pipeline; the two
  * have to agree or the canonical PDFs and every custom build disagree on order.
  */
-const entryOrder = (entry) => (entry.end ? `0${entry.end}` : `1${entry.start}`);
+const entryOrder = (entry) => `${entry.lead ? 1 : 0}${entry.end ? `0${entry.end}` : `1${entry.start}`}`;
 
 /**
  * The employer an entry belongs to: its organization without trailing
@@ -39,7 +41,7 @@ const company = (entry) => (entry.company ?? entry.organization).replace(/(\s*\(
  * Rahul's rule on top of the date sort (2026-11-02): entries of one company sit
  * together whatever their dates. Each company's entries are pulled up under its
  * first-sorted one, in date order, so the Abbott internship prints directly under
- * the contract it became, above People's Association, which ended later. It
+ * the contract it became, whatever ended between them. It
  * replaced a per-selection `after` key that only general carried.
  * build_resumes.py:group_by_company is the same pass.
  */

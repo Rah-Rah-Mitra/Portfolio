@@ -162,11 +162,11 @@ describe('entry headings never run into their dates', () => {
     const d = doc();
     const wraps = (text: string, date: string, size: number) => headingLayout(d, { text, font: 'Helvetica-Bold', size, right: date, contentWidth: CONTENT_WIDTH }).wrapped;
     // Word: STMicro's date glued to its text at 9.5pt, the internship's split at 10pt.
-    // The Abbott contract's heading, "Global" back in its title (Rahul,
-    // 2026-12-10), holds its date at 10pt and wraps at 10.5pt.
+    // The Abbott contract's heading holds its date at 9.5pt and wraps at 10pt
+    // since it ended: "Dec 2026" is wider than "Present" (Word parity, 2026-12-28).
     // STMicro's, "(Capstone)" no longer printed twice (2026-12-10), holds to 10pt.
     expect([10, 10.5].map((pt) => wraps(STMICRO, 'Aug 2026 – Present', pt))).toEqual([false, true]);
-    expect([10, 10.5].map((pt) => wraps(ABBOTT_CONTRACT, 'Jun 2026 – Present', pt))).toEqual([false, true]);
+    expect([9.5, 10].map((pt) => wraps(ABBOTT_CONTRACT, 'Jun 2026 – Dec 2026', pt))).toEqual([false, true]);
     expect([9.5, 10].map((pt) => wraps(ABBOTT_INTERN, 'Jan 2026 – Jun 2026', pt))).toEqual([false, true]);
     d.end();
   });
@@ -206,11 +206,11 @@ describe('entry headings never run into their dates', () => {
 describe('tier budgets at the size an entry can print at', () => {
   const entry = (sectionType: string, id: string) => referenceEntry(pools, sectionType, id);
 
-  it('budgets STMicro and the Abbott contract at 10pt and the internship at 9.5pt, where their headings fit', () => {
+  it('budgets STMicro at 10pt and both Abbott entries at 9.5pt, where their headings fit', () => {
     // STMicro 10 since its role stopped repeating "(Capstone)" (2026-12-10).
     expect(referenceBodyPt(entry('experience', 'stmicro-or'))).toBe(10);
-    // 10 since the Dec 2026 CV dropped "Global" and moved "Part-Time" into the organisation.
-    expect(referenceBodyPt(entry('experience', 'abbott-contract'))).toBe(10);
+    // 9.5 since it ended: "Dec 2026" takes more room than "Present".
+    expect(referenceBodyPt(entry('experience', 'abbott-contract'))).toBe(9.5);
     expect(referenceBodyPt(entry('experience', 'abbott-intern'))).toBe(9.5);
     expect(referenceBodyPt(entry('experience', 'pa'))).toBe(REFERENCE_LAYOUT.bodyPt);
     expect(referenceBodyPt(entry('education', 'nus'))).toBe(REFERENCE_LAYOUT.bodyPt);

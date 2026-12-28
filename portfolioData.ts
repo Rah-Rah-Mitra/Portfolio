@@ -873,10 +873,10 @@ export const eventHighlights: EventHighlight[] = [
   {
     id: 'abbott-internship',
     title: 'Abbott - Data Analytics to Operational AI',
-    dateLabel: 'Jan 2026 - Present',
-    exactDateRange: '2026-01-01 to Present',
+    dateLabel: 'Jan 2026 - Dec 2026',
+    exactDateRange: '2026-01-01 to 2026-12',
     source: 'LinkedIn',
-    summary: 'Built a SimPy and CP-SAT hybrid flow-shop digital twin, researched robust optimisation, and engineered a 15-stage changeover-data pipeline that processed five years of unseen, unclean data with zero execution failures. Productionized and operated a team-built APC simulator for live internal manufacturing and engineer-training use through Docker and Azure App Service, and trained regional engineering teams across Asia and Europe on repeatable AI workflows. Now builds an air-gapped process-intelligence platform for globally distributed spray-drying plants (GPU document parsing, ONNX embeddings, a Chroma vector store, and a locally hosted quantized Gemma model), alongside a Seeq-backed multi-site data layer and a setpoint engine that converts 4 sites’ Advanced Process Control models into 7 steady-state gain models solved by HiGHS and SLSQP.',
+    summary: 'Built a SimPy and CP-SAT hybrid flow-shop digital twin, researched robust optimisation, and engineered a 15-stage changeover-data pipeline that processed five years of unseen, unclean data with zero execution failures. Productionized and operated a team-built APC simulator for live internal manufacturing and engineer-training use through Docker and Azure App Service, and trained regional engineering teams across Asia and Europe on repeatable AI workflows. Then built an air-gapped process-intelligence platform for globally distributed spray-drying plants (GPU document parsing, ONNX embeddings, a Chroma vector store, and a locally hosted quantized Gemma model), alongside a Seeq-backed multi-site data layer and a setpoint engine that converted 4 sites’ Advanced Process Control models into 7 steady-state gain models solved by HiGHS and SLSQP.',
     tags: ['Air-Gapped RAG', 'PyTorch', 'ONNX', 'Chroma', 'LangChain', 'llama.cpp', 'Seeq', 'HiGHS', 'SciPy', 'STUMPY', 'Data Quality', 'CP-SAT', 'Robust Optimisation', 'Cloud Operations', 'AI Upskilling'],
     organizations: ['Abbott'],
     linkedProjectIds: ['hybrid-flow-shop-digital-twin', 'changeover-data-quality-pipeline', 'azure-apc-web-simulator'],
@@ -1054,13 +1054,13 @@ const careerAndEducationNotes: FieldNote[] = [
     tags: ['STMicroelectronics', 'Operations Research', 'Warehouse Optimisation', 'Demand Forecasting', 'AI'],
   },
   {
-    // Incoming: the contract is signed and the attachment starts in Jan 2027.
-    // Drop "(Incoming)" and replace the summary with the work once it begins.
+    // Runs Jan to May 2027. Listed as present since 2026-12-28 at Rahul's word, so
+    // it needs no edit when it starts; add the work itself once there is some.
     id: 'career-astar-artc',
-    title: 'A*STAR ARTC (Advanced Remanufacturing and Technology Centre) - Research Intern, Digital Supply Chain Group (Incoming)',
+    title: 'A*STAR ARTC (Advanced Remanufacturing and Technology Centre) - Research Intern, Digital Supply Chain Group',
     kind: 'career',
     kinds: ['career'],
-    dateLabel: 'Jan 2027-May 2027',
+    dateLabel: 'Jan 2027-Present',
     sortDate: '2027-01-01',
     source: 'Portfolio',
     summary: "Part-time research attachment (2 days/week) in ARTC's Digital Supply Chain Group, Jan to May 2027, alongside final-semester studies.",
@@ -1086,7 +1086,7 @@ const careerAndEducationNotes: FieldNote[] = [
     title: 'Abbott Laboratories (Contract, Part-Time) - Global Operational AI Systems & Data Engineer',
     kind: 'career',
     kinds: ['career'],
-    dateLabel: 'Jun 2026-Present',
+    dateLabel: 'Jun 2026-Dec 2026',
     sortDate: '2026-06-01',
     source: 'LinkedIn',
     summary: 'Built ADAM, an offline tool-calling assistant on a locally hosted Gemma 4 E4B model answering spray-dryer setpoint, process, and signal questions for 6 dryers across 4 global sites, over 7 steady-state gain models solved as HiGHS linear programs and SLSQP tracking QPs.',
@@ -1422,7 +1422,7 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
   },
   'career-astar-artc': {
     kind: 'research',
-    role: 'Research Intern, Digital Supply Chain Group (Incoming)',
+    role: 'Research Intern, Digital Supply Chain Group',
     organization: 'A*STAR ARTC (Advanced Remanufacturing and Technology Centre)',
     location: 'Singapore',
     scope: "Part-time research attachment (2 days/week) in ARTC's Digital Supply Chain Group, Jan to May 2027, alongside final-semester studies.",
@@ -1440,8 +1440,7 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
     ],
   },
   // One merged Abbott record used to cover both roles. Split to match the
-  // documents. Both read in the past tense since the 8 Nov 2026 master CV, which
-  // writes the running contract's finished work that way too.
+  // documents. The contract ended in Dec 2026; both read in the past tense.
   'career-abbott-contract': {
     kind: 'professional',
     role: 'Global Operational AI Systems & Data Engineer',
@@ -1449,7 +1448,7 @@ const experienceDetailById: Record<string, Omit<ExperienceRecord, 'id' | 'dateLa
     location: 'Singapore',
     scope: 'Offline process intelligence, multi-site historian analytics, setpoint optimisation, and manufacturing decision support.',
     outcomes: [
-      'Consolidates globally distributed plants’ Advanced Process Control models into one solver-backed engine with no commercial licence, back-tested against the production system’s own historical targets.',
+      'Consolidated globally distributed plants’ Advanced Process Control models into one solver-backed engine with no commercial licence, back-tested against the production system’s own historical targets.',
       'Matched live APC move direction in 83% of cases and temperature setpoints within 0.12 °C over 24 readings.',
     ],
   },
@@ -1538,6 +1537,11 @@ const experienceStartById: Record<string, string> = {
   'education-asrjc-stem': '2019-02-01',
 };
 
+// Rahul's order (2026-12-28): Churp and People's Association lead, then every
+// other record by start date, newest first. The résumés' `lead` is the same call.
+const LEAD = ['career-churp-founding', 'career-pa-churp'];
+const leadRank = (id: string) => LEAD.length - (LEAD.indexOf(id) + 1 || LEAD.length + 1);
+
 export const experienceRecords: ExperienceRecord[] = experienceNotes.map((note) => {
   const detail = experienceDetailById[note.id]
     ?? note.aliases?.map((alias) => experienceDetailById[alias]).find(Boolean);
@@ -1559,7 +1563,7 @@ export const experienceRecords: ExperienceRecord[] = experienceNotes.map((note) 
       outcomes: [],
     }),
   };
-}).sort((a, b) => b.sortDate.localeCompare(a.sortDate));
+}).sort((a, b) => leadRank(b.id) - leadRank(a.id) || b.sortDate.localeCompare(a.sortDate));
 
 export const unifiedPortfolioData: PortfolioData & Required<Pick<PortfolioData, 'experience' | 'projects' | 'capabilities' | 'resumes'>> = {
   ...softwareEngineerData,

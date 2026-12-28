@@ -40,7 +40,8 @@
       "location": "Singapore",
       "role": "Global Operational AI Systems & Data Engineer",
       "start": "2026-06",
-      "dateLabel": "Jun 2026 – Present",
+      "end": "2026-12",
+      "dateLabel": "Jun 2026 – Dec 2026",
       "bullets": [
         {
           "id": "fault-detection",
@@ -199,6 +200,7 @@
     },
     {
       "id": "pa",
+      "lead": true,
       "organization": "People's Association",
       "location": "Singapore",
       "role": {
@@ -261,6 +263,7 @@
     },
     {
       "id": "churp-founding",
+      "lead": true,
       "organization": "Churp",
       "company": "People's Association",
       "location": "Singapore",

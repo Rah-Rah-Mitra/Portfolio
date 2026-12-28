@@ -32,10 +32,13 @@ Read each config rather than assuming a size.
   internship, which ended in June, and that reads as a gap. `entry_order` in
   build_resumes.py and `entryOrder` in server/resumeAssemble.mjs are the same
   rule twice and must agree.)
+- **Churp and People's Association lead** (Rahul, 2026-12-28): `lead: true` in
+  experience.json sorts them above the date rule, in both builders. Don't mark
+  another entry without his say-so.
 - **Never split a company's entries.** On top of the date sort (Rahul,
   2026-11-02): entries of the same company sit together whatever their dates,
   in the place of the first-sorted one, so the Abbott internship always prints
-  under the Abbott contract it became, above People's Association. A company is
+  under the Abbott contract it became. A company is
   the `organization` without trailing parentheticals. It is a rule in both
   builders (`group_by_company`, `groupByCompany`), not a per-résumé setting:
   the old `after` key is retired. `verify_resumes.py` fails a DOCX that splits
@@ -53,8 +56,7 @@ closes the contact line with it, 488pt of 523pt at 8.5pt, while `harvard`'s
 bullets per entry and 4 where the material earns it (People's Association on
 the two architecture résumés — buy the room by dropping a project, not by
 cutting a bullet), action verb first, in the master CV's tense (past for
-finished work, which since Nov 2026 includes the running STMicro and Abbott
-contract roles); literal "• " bullets with a hanging indent (ATS-safe,
+finished work, which since Nov 2026 includes the running STMicro role); literal "• " bullets with a hanging indent (ATS-safe,
 deliberate, and the one place both styles depart from their source).
 Since 2026-11-29, nus joins one company's neighbouring entries with a
 progression timeline in the left margin: a node beside each title, a ring while
@@ -211,7 +213,7 @@ sentence can pass every rule and still be wrong. Read them.
 Length tiers come first (Nov 2026). Every bullet can carry `short` (1 line),
 `standard` (≤ 2 lines), `full` (the master CV's sentence) and `deep`, budgets
 measured at nus 10pt 0.5in, or at the largest size an entry's heading holds its
-dates at (STMicro 9pt, both Abbott entries 9.5pt: no build prints them larger;
+dates at (STMicro 10pt, both Abbott entries 9.5pt: no build prints them larger;
 `referenceBodyPt`). The one-pagers print `standard` (`detail` in each
 config) and `general` prints `full`. A one-pager that overflows takes the
 JS short-first fit's choices: the weakest bullets' `short` wordings, written into

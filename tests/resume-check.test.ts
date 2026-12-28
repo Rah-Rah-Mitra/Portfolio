@@ -506,15 +506,13 @@ describe('the real corpus', () => {
     // "Assessed"), STMicro's design milestones (Architected, Designed, Defined:
     // finished stages of work in a running role), and the incoming A*STAR
     // attachment, whose one bullet says Rahul was "Selected", which he was.
-    // The Abbott contract joined them with the 8 Nov 2026 master CV, which writes
-    // its finished work in the past tense ("Developed ADAM", "Converted"); the
-    // four bullets off the CV were put in the same tense so the entry reads in one.
+    // The Abbott contract was among them until it ended in Dec 2026.
     // churp-founding joined them on 2026-11-29: a review asked for results over
     // duties, so the four things Rahul confirmed he had done since the launch read
     // in the past tense ("Fielded", "Triaged"); coordination, unconfirmed, stays
     // a present-tense duty and off the master CV.
     const tense = report.findings.filter((item) => item.category === 'tense-vs-dates');
-    expect(tense.map((item) => item.where.entryId).sort()).toEqual(['abbott-contract', 'astar-artc', 'churp-founding', 'stmicro-or', 'ywh']);
+    expect(tense.map((item) => item.where.entryId).sort()).toEqual(['astar-artc', 'churp-founding', 'stmicro-or', 'ywh']);
     expect(report.counts.errors).toBe(0);
   });
 

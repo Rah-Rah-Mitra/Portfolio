@@ -998,7 +998,7 @@ export const checkResume = (bullets, { candidates = [], rephrasings = {}, skillT
  * that month, 2026-11 since People's Association did (Churp's launch), or its
  * correct past tense reads as an ongoing role's.
  */
-export const checkPool = (entries, { today = '2026-11' } = {}) => {
+export const checkPool = (entries, { today = '2026-12' } = {}) => {
   const findings = [];
   const texts = entries.flatMap((entry) => entry.bullets.map((bullet) => ({
     ...bullet, sectionType: entry.sectionType, entryId: entry.entryId,

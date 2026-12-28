@@ -1031,5 +1031,7 @@ edit next month.
   internship, on the résumés, the site and the MCP. He has seen that this leaves
   STMicroelectronics in the middle.
 - A\*STAR: work experience, not research, and first there (he corrected both the
-  same day). *Jan 2027 – Present*, "(Incoming)" dropped. On general only, as before. The bullet still says the
+  same day). *Jan 2027 – Present*, "(Incoming)" dropped. On all eight
+  résumés: the one-pagers left it out until he noticed that afternoon; short
+  wordings on ai-engineer, cyber-security and highlights made the room. The bullet still says the
   attachment runs Jan to May 2027; end the entry then.

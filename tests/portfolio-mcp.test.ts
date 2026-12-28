@@ -210,7 +210,8 @@ describe('api/mcp', () => {
     // 18 since 2026-11-14: amazon-vision.recognition, from the BlendED evaluation.
     // 17 since Dec 2026: the one-pagers print Churp only, so PA's three went,
     // and the Churp role's cofounded and feedback took two of their places.
-    expect(report.metrics.bullets).toBe(17);
+    // 18 since 2026-12-28: the A*STAR attachment is on every résumé.
+    expect(report.metrics.bullets).toBe(18);
     // The 2026-11 pass spread the openers; "Built" is no longer the top one on
     // any résumé. What matters here is that the field is still reported.
     expect(report.metrics.topOpener.openers.length).toBeGreaterThan(0);

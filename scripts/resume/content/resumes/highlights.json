@@ -24,15 +24,27 @@
       "title": "WORK EXPERIENCE",
       "entries": [
         {
+          "id": "astar-artc",
+          "bullets": [
+            "attachment"
+          ]
+        },
+        {
           "id": "stmicro-or",
           "bullets": [
-            "layout-agnostic"
+            {
+              "id": "layout-agnostic",
+              "tier": "short"
+            }
           ]
         },
         {
           "id": "abbott-contract",
           "bullets": [
-            "fault-detection",
+            {
+              "id": "fault-detection",
+              "tier": "short"
+            },
             {
               "id": "setpoint",
               "tier": "short"

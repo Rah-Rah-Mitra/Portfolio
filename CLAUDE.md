@@ -1164,7 +1164,8 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   experience.json, which both builders sort above everything, so the order is
   A*STAR, Churp, PA, STMicro, Abbott contract, Abbott internship; the site's
   `experienceRecords` does the same with `LEAD` in portfolioData.ts, start dates
-  after. A*STAR is work experience, not research, and reads
+  after. A*STAR is work experience, not research, prints on
+  all eight résumés, and reads
   "Jan 2027 – Present", no "(Incoming)", so it needs no edit
   when it starts (it runs to May 2027). One rule on top
   (user-mandated, 2026-11-02): **entries of the same company sit together,

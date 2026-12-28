@@ -194,13 +194,17 @@ describe('the shipped documents are a function of the content pool', () => {
       // standard, and pa.singpass at "500+ users" in place of the 150 sign-ups.
       // general alone moved on 2026-12-28, rebuilt in place through Word: A*STAR's
       // bullet went from Research to Work Experience. Its words did not change.
-      'software-engineer': '602f91e20c15699c',
-      'solution-architect': '1fc464ed074b8e19',
-      'ai-engineer': 'ff3923d81a8657d2',
-      'operations-research-engineer': 'fe648cdad61f988d',
-      'cyber-security': '0871a134ddbda125',
-      'civic-tech-solution-architect': '11771362406d75cf',
-      highlights: '13154ce636923b84',
+      // The seven one-pagers followed the same day: each gained the A*STAR entry
+      // (Rahul: the recommended résumés left it out), paid for with short wordings
+      // on ai-engineer (validation, sr-reproduction), cyber-security
+      // (sr-reproduction, Churp's support) and highlights (ADAM, STMicro).
+      'software-engineer': '2aa8cf912ba1f0cb',
+      'solution-architect': '802ec67be2796363',
+      'ai-engineer': 'f11a4bc8b653d561',
+      'operations-research-engineer': 'f9c5da78465f26b8',
+      'cyber-security': 'f80ebf1bf7943b22',
+      'civic-tech-solution-architect': '6741e0490c6ba487',
+      highlights: '91161147e84b19b8',
       general: 'c1326576358c1069',
     });
   });

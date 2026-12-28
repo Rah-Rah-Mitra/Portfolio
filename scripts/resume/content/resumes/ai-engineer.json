@@ -24,6 +24,12 @@
       "title": "WORK EXPERIENCE",
       "entries": [
         {
+          "id": "astar-artc",
+          "bullets": [
+            "attachment"
+          ]
+        },
+        {
           "id": "stmicro-or",
           "bullets": [
             "layout-agnostic"
@@ -34,7 +40,10 @@
           "bullets": [
             "fault-detection",
             "setpoint",
-            "validation"
+            {
+              "id": "validation",
+              "tier": "short"
+            }
           ]
         },
         {
@@ -65,7 +74,10 @@
         {
           "id": "amazon-vision",
           "bullets": [
-            "sr-reproduction",
+            {
+              "id": "sr-reproduction",
+              "tier": "short"
+            },
             {
               "id": "recognition",
               "tier": "short"

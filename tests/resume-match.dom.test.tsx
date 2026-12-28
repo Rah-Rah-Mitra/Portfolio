@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import AskThePage, { looksLikeJobDescription } from '../components/AskThePage';
+import AskThePage, { asksForResume, looksLikeJobDescription } from '../components/AskThePage';
 import { parseMatch } from '../components/ResumeMatch';
 import { EffectsProvider } from '../contexts/PhysicsContext';
 import { resumeProfiles } from '../portfolioData';
@@ -56,6 +56,21 @@ describe('job-description matcher', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(looksLikeJobDescription('Which résumé suits an AI engineer job?')).toBe(false);
     expect(looksLikeJobDescription(`${'Build things. '.repeat(16)}Requirements: Python`)).toBe(true);
+  });
+
+  it('runs the agent at once for a résumé request typed into the chat, and again when asked again', async () => {
+    const fetchMock = stubFetch(answer);
+    openPanel();
+    const request = 'Give me a tailored resume for rahul for a AI role that demands supply chain work';
+    for (const times of [1, 2]) {
+      fireEvent.change(screen.getByLabelText('Question or page command'), { target: { value: request } });
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(times));
+      expect(JSON.parse(String(fetchMock.mock.calls[times - 1][1].body))).toEqual({ jobDescription: request });
+      await screen.findByText('Recommended résumé');
+    }
+    for (const yes of ['Which résumé suits an AI engineer job?', 'tailor his CV to a fintech company']) expect(asksForResume(yes), yes).toBe(true);
+    for (const no of ['Which résumé should I download?', 'What CV role did Rahul have at Amazon?', 'Show Rahul’s security record.']) expect(asksForResume(no), no).toBe(false);
   });
 
   it('says when only keywords were compared, and when the job is outside the record', async () => {

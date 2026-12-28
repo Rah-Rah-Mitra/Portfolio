@@ -690,6 +690,12 @@ button { font-family: var(--font-body); color: inherit; }
   padding: 18px 20px 26px; display: flex; flex-direction: column; gap: 12px;
   box-shadow: var(--shadow-lg);
 }
+/* The panel scrolls; its parts never shrink. The transcript has a min-height, so it
+   was squeezed to it and its messages ran over the question box. */
+.ask-page > * { flex-shrink: 0; }
+/* The question box stays in reach under a long chat; a new message stops above it. */
+.ask-page > .assistant-form { position: sticky; bottom: 0; background: var(--color-bg); padding-block: 8px; }
+.ask-page .assistant-transcript article, .ask-page .match-result { scroll-margin-bottom: 112px; }
 .effects-lab { width: min(30rem, 100vw); }
 .panel-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid var(--color-divider); padding-bottom: 10px; }
 .panel-header h2 { font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase; }

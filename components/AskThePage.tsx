@@ -21,6 +21,10 @@ const ResumeMatch = React.lazy(() => import('./ResumeMatch').catch(() => ({ defa
 export const looksLikeJobDescription = (text: string) => text.length > 600
   || (text.length > 200 && /job description|responsibilit|requirements|qualifications|we are (looking|hiring)|years of experience/i.test(text));
 
+/** "Give me a tailored résumé for an AI role": the résumé agent's question, not the chat's. Bare "CV" is computer vision here. */
+export const asksForResume = (text: string) => text.length >= 20
+  && ((/r[ée]sum[ée]/i.test(text) && /\b(tailor\w*|roles?|jobs?|positions?|vacanc\w+|internships?)\b/i.test(text)) || /\btailor\w*\b.*\bcv\b|\bcv for\b/i.test(text));
+
 type Reference = { label: string; href: string };
 type ChatMessage = { role: 'assistant' | 'user'; content: string; references?: Reference[] };
 type LabMode = 'intrinsics' | 'extrinsics' | 'optics' | 'stereo';
@@ -195,8 +199,8 @@ const AskThePage: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
-  // The job description form: null while closed, else the text it opens with.
-  const [posting, setPosting] = useState<string | null>(null);
+  // The job description form: null while closed, else what it opens with; `run` sends it at once.
+  const [posting, setPosting] = useState<{ text: string; run?: boolean; at?: number } | null>(null);
   const [serviceNote, setServiceNote] = useState('Grounded in the visible portfolio record.');
   const [messages, setMessages] = useState<ChatMessage[]>([{ role: 'assistant', content: 'Ask about Rahul’s work, technical foundations, security record, or which résumé fits a role. I only answer from this portfolio’s data.' }]);
   const panelRef = useRef<HTMLElement>(null);
@@ -231,7 +235,8 @@ const AskThePage: React.FC = () => {
     window.addEventListener('portfolio:openAssistant', handleOpen);
     return () => window.removeEventListener('portfolio:openAssistant', handleOpen);
   }, []);
-  useEffect(() => { transcriptRef.current?.scrollTo({ top: transcriptRef.current.scrollHeight }); }, [messages, isSending]);
+  // The panel is the scroller, not the transcript: bring the newest message in.
+  useEffect(() => { if (messages.length > 1) transcriptRef.current?.lastElementChild?.scrollIntoView?.({ block: 'nearest' }); }, [messages, isSending]);
   useEffect(() => {
     if (!open) return undefined;
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') close('escape_key'); };
@@ -270,7 +275,8 @@ const AskThePage: React.FC = () => {
     const trimmed = message.trim();
     if (!trimmed || isSending) return;
     setInput('');
-    if (looksLikeJobDescription(trimmed)) { setPosting(trimmed); return; }
+    const run = asksForResume(trimmed);
+    if (run || looksLikeJobDescription(trimmed)) { setPosting({ text: trimmed, run, at: Date.now() }); return; }
     setIsSending(true);
     setServiceNote(navigator.onLine ? 'Checking the portfolio record…' : 'Offline: using the safe local portfolio index.');
     setMessages((current) => [...current, { role: 'user', content: trimmed }]);
@@ -316,9 +322,9 @@ const AskThePage: React.FC = () => {
         <p className="panel-intro">Ask a recruiter-style question or navigate the page. Keys remain server-side; if the service is unavailable, the assistant falls back to a small factual local index.</p>
         <div className="assistant-starters" aria-label="Starter questions">
           {starters.map((starter) => <button key={starter} type="button" onClick={() => void submitMessage(starter)} aria-disabled={isSending}>{starter}</button>)}
-          <button type="button" aria-expanded={posting !== null} onClick={() => setPosting(posting === null ? '' : null)}>Match a job description</button>
+          <button type="button" aria-expanded={posting !== null} onClick={() => setPosting(posting ? null : { text: '' })}>Match a job description</button>
         </div>
-        {posting !== null && <Suspense fallback={<p className="assistant-loading" role="status">Loading…</p>}><ResumeMatch key={posting} initial={posting} onLeave={() => close('reference')} /></Suspense>}
+        {posting !== null && <Suspense fallback={<p className="assistant-loading" role="status">Loading…</p>}><ResumeMatch key={posting.at ?? 0} initial={posting.text} run={posting.run} onLeave={() => close('reference')} /></Suspense>}
         <div ref={transcriptRef} className="assistant-transcript" data-private="true" aria-live="polite" aria-busy={isSending}>
           {messages.map((message, index) => (
             <article key={`${message.role}-${index}`} data-role={message.role}>

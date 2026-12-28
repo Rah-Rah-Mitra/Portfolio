@@ -1,4 +1,4 @@
-import React, { FormEvent, useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { captureAnalyticsException, track } from '../lib/analytics';
 import { allowedLinks } from '../lib/askPageState';
 import { dispatchWorkbenchOpen } from '../lib/workbench';
@@ -6,7 +6,7 @@ import { dispatchWorkbenchOpen } from '../lib/workbench';
 // "Match a job description" inside the assistant panel: a lazy chunk, loaded when
 // the visitor opens it (AskThePage.tsx). It posts the job description to
 // /api/page-agent, where server/resumeAgent.mjs picks a résumé; nothing is kept.
-const JD_MIN = 40;
+const JD_MIN = 20;
 const JD_MAX = 20_000;
 /** Longer than the agent's own budget (AGENT_TIMEOUT_MS), so its fallback always arrives. */
 const CLIENT_TIMEOUT_MS = 35_000;
@@ -87,7 +87,7 @@ const Result: React.FC<{ match: MatchResult }> = ({ match }) => (
   </section>
 );
 
-const ResumeMatch: React.FC<{ initial: string; onLeave: () => void }> = ({ initial, onLeave }) => {
+const ResumeMatch: React.FC<{ initial: string; run?: boolean; onLeave: () => void }> = ({ initial, run = false, onLeave }) => {
   const fieldId = useId();
   const [text, setText] = useState(initial.slice(0, JD_MAX));
   const [busy, setBusy] = useState(false);
@@ -95,11 +95,10 @@ const ResumeMatch: React.FC<{ initial: string; onLeave: () => void }> = ({ initi
   const [failed, setFailed] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => { field.current?.focus(); return () => request.current?.abort(); }, []);
+  const card = useRef<HTMLDivElement>(null);
   const length = text.trim().length;
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     if (busy || length < JD_MIN) return;
     setBusy(true); setMatch(null); setFailed(false);
     const controller = new AbortController();
@@ -118,9 +117,13 @@ const ResumeMatch: React.FC<{ initial: string; onLeave: () => void }> = ({ initi
     track('resume_match_completed', { status, decided_by: result ? (result.byAgent ? 'agent' : 'keyword') : 'none', slug: result?.slug ?? 'none', tailored: Boolean(result?.tailored), duration_ms: Math.round(performance.now() - startedAt) });
   };
 
+  // `run`: the visitor already pressed Send on this request in the chat box.
+  useEffect(() => { field.current?.focus(); if (run) void submit(); return () => request.current?.abort(); }, []);
+  useEffect(() => { if (match) card.current?.scrollIntoView?.({ block: 'start' }); }, [match]);
+
   return (
     <div className="resume-match">
-      <form className="assistant-form" onSubmit={submit}>
+      <form className="assistant-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label htmlFor={fieldId}>Job description</label>
         <textarea ref={field} id={fieldId} className="ph-no-capture" data-private="true" data-block-replay="true" rows={7} maxLength={JD_MAX} value={text} onChange={(event) => setText(event.target.value)} placeholder="Paste the full text of the job posting" aria-describedby={`${fieldId}-note`} />
         <div><p id={`${fieldId}-note`} className="assistant-status">Sent to Google’s Gemini API to choose a résumé. This site does not store it.</p><button type="submit" disabled={busy || length < JD_MIN}>Find résumé</button></div>
@@ -130,7 +133,7 @@ const ResumeMatch: React.FC<{ initial: string; onLeave: () => void }> = ({ initi
         {match && <p className="sr-only">{match.related === false ? 'No close match.' : `Recommended: ${match.role} résumé.`}</p>}
         {failed && <p>The matcher did not answer. Try again, or <a href="#resumes" onClick={(event) => { event.preventDefault(); dispatchWorkbenchOpen({ appId: 'resumes-contact', targetId: 'resumes' }); onLeave(); }}>compare the résumés yourself</a>.</p>}
       </div>
-      {match && <Result match={match} />}
+      <div ref={card}>{match && <Result match={match} />}</div>
     </div>
   );
 };

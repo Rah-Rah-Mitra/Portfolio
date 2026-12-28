@@ -60,6 +60,11 @@ describe('page agent model chain', () => {
     expect(logs.at(-1)?.attributes).toMatchObject({ model_used: true, attempts: 'gemma-4-26b-a4b-it:ok' });
   });
 
+  it('prints a reply as plain text, with the model’s Markdown links reduced to their labels', async () => {
+    generateContent.mockResolvedValue(answer('Here: - [AI Engineer PDF](/resume/generated/a.pdf) and **Word**.'));
+    expect((await ask()).payload).toMatchObject({ reply: 'Here: - AI Engineer PDF and Word.' });
+  });
+
   it('moves on when a model is over quota, and skips it on the next request', async () => {
     generateContent.mockImplementation(async ({ model }) => {
       if (model === 'gemma-4-26b-a4b-it') throw fail(429, '{"error":{"status":"RESOURCE_EXHAUSTED","details":[{"retryDelay":"37s"}]}}');

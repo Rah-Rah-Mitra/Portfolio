@@ -12,6 +12,22 @@ const answer = {
   tailored: { pdfUrl: 'https://rahul-mitra.com/api/resume?spec=abc', docxUrl: 'https://rahul-mitra.com/api/resume?format=docx&spec=abc', added: [{ id: 'pa.survey', text: 'Ran a site survey.' }], removed: [] },
 };
 
+test('a long chat pushes the question box down instead of running over it', async ({ page }) => {
+  await page.route('**/api/page-agent', (route) => route.fulfill({ json: { reply: 'Rahul built things for real operations. '.repeat(16), references: [], commands: [], modelUsed: true } }));
+  await page.goto('/');
+  await page.locator('.ask-dock').click();
+  for (const count of [3, 5]) {
+    await page.getByLabel('Question or page command').fill('What has he built?');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.locator('.assistant-transcript article')).toHaveCount(count);
+  }
+  const [last, form] = await Promise.all([page.locator('.assistant-transcript article').last().boundingBox(), page.locator('.assistant-form').boundingBox()]);
+  expect(last!.y + last!.height).toBeLessThanOrEqual(form!.y);
+  await expect(page.locator('.assistant-transcript article').last()).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Send' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: 'test-results/resume-match-chat.png' });
+});
+
 for (const [surface, viewport] of [['desktop', { width: 1280, height: 720 }], ['phone', { width: 390, height: 844 }]] as const) {
   test(`matches a pasted job description on the ${surface}`, async ({ page }) => {
     const errors: string[] = [];

@@ -77,6 +77,11 @@ export const sanitizeCommands = (commands, pageState = {}) => {
   return sanitized;
 };
 
+// The reply is printed as plain text, so Markdown the model adds anyway is
+// reduced to its words; the links belong in `references`.
+export const plainReply = (reply) => reply
+  .replace(/\[([^\]]+)\]\([^)\s]*\)/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1').slice(0, 700);
+
 const sanitizeReferences = (references, allowedLinks) => {
   if (!Array.isArray(references)) return [];
   return references.slice(0, 5).flatMap((reference) => {
@@ -200,6 +205,7 @@ Answer only from SITE EXHIBITS and CURRENT PAGE STATE. Never infer credentials, 
 Return strict JSON only:
 {"reply":"concise grounded answer","references":[{"label":"useful label","href":"exact allowlisted link"}],"commands":[]}
 
+The reply is plain text: no Markdown, links, URLs or file paths in it. Links go in references only.
 References must use exact values from allowedLinks. Prefer relevant section/project/resume links and return at most five.
 Allowed commands:
 - {"type":"focusExperience","experienceId":"optional experience id from page state"}
@@ -282,7 +288,7 @@ export const createPageAgentResponse = async (body) => {
     });
     if (model) {
       const payload = {
-        reply: parsed.reply.slice(0, 700),
+        reply: plainReply(parsed.reply),
         references: sanitizeReferences(parsed?.references, allowedLinks),
         commands: sanitizeCommands(parsed?.commands, pageState), modelUsed: true, model,
       };

@@ -1,7 +1,10 @@
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
+import { MODEL_TIMEOUT_MS, classifyModelError, generationConfig, getGeminiApiKey, modelChain, runModelChain } from './modelChain.mjs';
 import { emitServerLog } from './posthogTelemetry.mjs';
 
-export const DEFAULT_GEMINI_MODEL = 'gemma-4-26b-a4b-it';
+export {
+  DEFAULT_GEMINI_MODEL, MODEL_CHAIN, MODEL_TIMEOUT_MS, classifyModelError, cooldownMs, generationConfig, modelChain, resetCooldowns,
+} from './modelChain.mjs';
 
 const labModes = new Set(['intrinsics', 'extrinsics', 'optics', 'stereo']);
 const canonicalProjectIds = new Set([
@@ -36,74 +39,6 @@ export const normaliseStoreyTag = (raw) => {
   const match = /^[Ll](\d{1,3})$/.exec(text);
   const level = match ? Number(match[1]) : 0;
   return level >= 1 && level <= 99 ? `L${level}` : null;
-};
-
-const getGeminiApiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-
-// Gemma 4 thinks by default: on the full page-state prompt (~8.5k tokens) it
-// spent ~1,100 thinking tokens and 33-36 s per answer (measured 2026-12-12),
-// so every production call hit the timeout and fell back. MINIMAL brings the
-// same prompt to ~8 s. Gemma 4 rejects thinkingBudget and the LOW level, and a
-// Gemini model may reject this setting, so it is Gemma 4's only.
-// The whole fallback chain shares this budget; it stays under the client's abort.
-export const MODEL_TIMEOUT_MS = 20_000;
-
-// The free tier's limits are per model, so when one runs out the next answers.
-// Every model here answered the real ~8.5k-token prompt (measured 2026-12-12,
-// free tier): Gemma 4 26B first (14,400 a day, but 16k input tokens a minute,
-// about one answer a minute), then the two Flash Lites (15 a minute, 500 a
-// day, under 2 s), the slower Gemma 4 31B (its own 16k bucket), and the 20-a-day
-// models last. Not here: gemini-2.5-flash-lite (404 for this key), 3.8 Flash
-// (over 20 s), 3.5-3.7 Flash (503). `timeoutMs` caps one attempt; an attempt
-// with under MIN_ATTEMPT_MS of the budget left is skipped.
-export const MODEL_CHAIN = Object.freeze([
-  { model: DEFAULT_GEMINI_MODEL, timeoutMs: 12_000 },
-  { model: 'gemini-3.5-flash-lite', timeoutMs: 8_000 },
-  { model: 'gemini-3.1-flash-lite', timeoutMs: 8_000 },
-  { model: 'gemma-4-31b-it', timeoutMs: 16_000 },
-  { model: 'gemini-3-flash-preview', timeoutMs: 12_000 },
-  { model: 'gemini-4-hydrogen', timeoutMs: 12_000 },
-]);
-const MIN_ATTEMPT_MS = 3_000;
-
-/** GEMINI_MODEL, when set, goes first; the chain follows without repeating it. */
-export const modelChain = () => {
-  const preferred = (process.env.GEMINI_MODEL || '').trim();
-  const chain = MODEL_CHAIN.filter((entry) => entry.model !== preferred);
-  return preferred ? [{ model: preferred, timeoutMs: 12_000 }, ...chain] : [...chain];
-};
-
-// A model that has just said "over quota" (or "not here") is skipped until it
-// may answer again, so a busy minute does not spend every visitor's budget on
-// a model that will refuse. Fluid Compute reuses an instance across requests,
-// so this holds for a while; a cold instance simply tries everything once.
-const cooldowns = new Map();
-export const resetCooldowns = () => cooldowns.clear();
-export const cooldownMs = (errorType, error) => {
-  const text = String(error?.message ?? '');
-  if (errorType === 'model_quota') {
-    if (/PerDay/i.test(text)) return 60 * 60_000;
-    const retry = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(text);
-    return retry ? Math.min(Math.ceil(Number(retry[1]) * 1000), 10 * 60_000) : 60_000;
-  }
-  if (errorType === 'model_not_found') return 60 * 60_000;
-  if (errorType === 'model_error' && Number(error?.status) >= 500) return 30_000;
-  return 0;
-};
-export const generationConfig = (model) => ({
-  temperature: 0.15, responseMimeType: 'application/json',
-  ...(/^gemma-4/i.test(model) ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } } : {}),
-});
-
-/** Why a model call failed, in words the logs can count. Never the key or the prompt. */
-export const classifyModelError = (error) => {
-  const status = Number(error?.status ?? error?.code) || undefined;
-  const text = String(error?.message ?? '');
-  if (text === 'model_timeout' || text === 'model_bad_output') return { errorType: text, status };
-  if (status === 429) return { errorType: 'model_quota', status };
-  if (status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/.test(text)) return { errorType: 'model_auth', status };
-  if (status === 404) return { errorType: 'model_not_found', status };
-  return { errorType: 'model_error', status };
 };
 
 const extractJson = (text) => {
@@ -162,6 +97,7 @@ export const SITE_EXHIBITS = [
   'Systems Lab (#systems-lab, app systems-lab): an illustrative figure of the Abbott hybrid flow-shop schedule (operating details abstracted), the 15-stage changeover pipeline figure, the Mechanism Bench of six planar mechanisms, an interactive permutation flow-shop teaching model that compares the exact optimum with Johnson’s rule and NEH on synthetic, seeded jobs (not Abbott data), and a contained matter.js drop test.',
   'FX panel: Pause all motion, sound cues, and three desk backgrounds: the Estate drawing set, on by default (plans of Sample Town N5, a generated sample, drawn behind the windows), and two that stay off until switched on: an N-body gravity field computed with a fast multipole method, and a WebGL2 fluid. The drawing set is one finished sheet, held still, under Data Saver, reduced motion or Pause all motion, and the desk stays plain grid under ?mode=scan; its sheets carry the credit "Sample Town N5 © Rahul Mitra, CC BY 4.0, generated by Bonsai-Estate" and say it is a generated sample, not a real town or HDB’s own plans. There is no Quick Scan switch any more: every window is plain, readable HTML, and Pause all motion halts the site’s animation. An old ?mode=scan link still opens the page without the desk backgrounds or sound cues, and without ?app= deep links.',
   'Estate (#world, app world-3d, command focusEstate): Sample Town N5, a generated sample HDB neighbourhood (not a real town or HDB’s own plans) built as IFC4X3 by Rahul’s Bonsai-Estate pipeline with IfcOpenShell, Bonsai and Blender: 12 residential blocks with 1,206 flats, a multi-storey car park and a hawker centre. Visitors orbit it or fly to a building and walk in through void decks, stairs and lifts, and detail loads as they get closer; a storey also opens in plan, cut at 1.2 m, to pick a room and walk into it. focusEstate flies to one building (BLK_501 to BLK_512, MSCP_513 the car park, NC_514 the hawker centre), opens a storey in plan when given one, and walks in with enter. Desktop only; it shows a still render under Save-Data, reduced motion or ?mode=scan until the visitor asks.',
+  'Résumé matcher: the "Match a job description" button in this assistant takes a pasted job description and recommends one of the ready-made résumés, sometimes with a tailored version built from Rahul’s approved lines. When a visitor asks which résumé suits a particular job, point them to it.',
   'Surfaces: page state surface field-workbench is the desktop (881px and wider), where every window opens. field-index is the phone registry, which does not show the Camera Lab, the Systems Lab or the Estate: on field-index say they are desktop windows (881px and wider) instead of offering to open them.',
 ];
 
@@ -220,7 +156,7 @@ export const localAgent = (message, reason = 'model_unavailable') => {
     references = [{ label: '3D perception capability map', href: '#domains' }, { label: 'NUS distinction and proof', href: '#proof' }];
     commands.push({ type: 'focusGuideChapter', chapterId: 'domains' });
   } else if (text.includes('resume') || text.includes('résumé') || text.includes('cv')) {
-    reply = 'Use the role-specific résumé when the vacancy is clear; use the one-page Highlights résumé for preference forms and broad applications, or the two-page General / Master CV for full detail. Eight PDF and DOCX variants are available.';
+    reply = 'Use the role-specific résumé when the vacancy is clear; use the one-page Highlights résumé for preference forms and broad applications, or the two-page General / Master CV for full detail. Eight PDF and DOCX variants are available. To have one picked for a vacancy, press “Match a job description” and paste it in.';
     references = [{ label: 'Compare all eight résumés', href: '#resumes' }, { label: 'Download the General / Master CV', href: '/resume/generated/rahul-mitra-general-2026-12.pdf' }];
     commands.push({ type: 'focusGuideChapter', chapterId: 'resumes' });
   } else if (text.includes('security') || text.includes('cyber') || text.includes('bug bounty') || text.includes('adversarial')) {
@@ -291,8 +227,31 @@ const logResult = (startedAt, status, payload, attributes = {}) => emitServerLog
   model_used: payload?.modelUsed === true, fallback_reason: payload?.reason, model: payload?.model, ...attributes,
 });
 
+// The chatbot's "Match a job description". Imported on use: the résumé modules
+// bring pdfkit, which an ordinary question has no need to load.
+const createResumeMatchResponse = async (jobDescription, startedAt) => {
+  const { JD_MAX, JD_MIN, recommendResume } = await import('./resumeAgent.mjs');
+  const length = jobDescription.trim().length;
+  let result;
+  if (length < JD_MIN || length > JD_MAX) {
+    result = { status: 400, payload: { error: `jobDescription must be ${JD_MIN} to ${JD_MAX} characters` } };
+    logResult(startedAt, result.status, result.payload, { error_type: 'validation_error' });
+    return result;
+  }
+  try {
+    return { status: 200, payload: await recommendResume({ jd_text: jobDescription }, { route: '/api/page-agent' }) };
+  } catch (error) {
+    // Only a bug lands here: a model failure is already a keyword answer.
+    console.warn('[resume-agent]', error instanceof Error ? error.name : 'error');
+    result = { status: 500, payload: { error: 'The résumé agent could not answer.' } };
+    logResult(startedAt, result.status, result.payload, { error_type: 'resume_agent_error' });
+    return result;
+  }
+};
+
 export const createPageAgentResponse = async (body) => {
   const startedAt = Date.now();
+  if (typeof body?.jobDescription === 'string') return createResumeMatchResponse(body.jobDescription, startedAt);
   const message = typeof body?.message === 'string' ? body.message.slice(0, 1000) : '';
   const pageState = body?.pageState && typeof body.pageState === 'object' ? body.pageState : {};
   const allowedLinks = new Set(Array.isArray(pageState.allowedLinks) ? pageState.allowedLinks.filter((link) => typeof link === 'string').slice(0, 500) : []);
@@ -312,49 +271,30 @@ export const createPageAgentResponse = async (body) => {
     }
     const ai = new GoogleGenAI({ apiKey });
     const contents = buildPrompt({ message, pageState });
-    const deadline = startedAt + MODEL_TIMEOUT_MS;
-    // Each failure is logged by class, so a dead key, a quota or a timeout is
-    // told apart; `attempts` says which models were tried and how each ended.
-    const attempts = [];
-    let last = { errorType: 'model_unavailable', status: undefined, model: undefined };
-    for (const { model, timeoutMs } of modelChain()) {
-      const now = Date.now();
-      if ((cooldowns.get(model) ?? 0) > now) { attempts.push(`${model}:cooling`); continue; }
-      const budget = Math.min(timeoutMs, deadline - now);
-      if (budget < MIN_ATTEMPT_MS) { attempts.push(`${model}:no_time`); continue; }
-      let timeoutId;
-      try {
-        const generation = await Promise.race([
-          ai.models.generateContent({ model, contents, config: generationConfig(model) }),
-          new Promise((_, reject) => { timeoutId = setTimeout(() => reject(new Error('model_timeout')), budget); }),
-        ]).finally(() => clearTimeout(timeoutId));
-        const parsed = extractJson(generation.text);
-        if (typeof parsed?.reply !== 'string' || !parsed.reply.trim()) throw new Error('model_bad_output');
-        attempts.push(`${model}:ok`);
-        const payload = {
-          reply: parsed.reply.slice(0, 700),
-          references: sanitizeReferences(parsed?.references, allowedLinks),
-          commands: sanitizeCommands(parsed?.commands, pageState), modelUsed: true, model,
-        };
-        logResult(startedAt, 200, payload, { attempts: attempts.join(',') });
-        return { status: 200, payload };
-      } catch (error) {
-        const { errorType, status } = classifyModelError(error);
-        console.warn('[page-agent]', errorType, status ?? '-', model);
-        attempts.push(`${model}:${errorType}`);
-        last = { errorType, status, model };
-        const wait = cooldownMs(errorType, error);
-        if (wait > 0) cooldowns.set(model, Date.now() + wait);
-        // One key serves every model: if it is refused, the rest will be too.
-        if (errorType === 'model_auth') break;
-      }
+    const { model, value: parsed, attempts, last } = await runModelChain({
+      chain: modelChain(), deadline: startedAt + MODEL_TIMEOUT_MS, tag: '[page-agent]',
+      attempt: async (candidate) => {
+        const generation = await ai.models.generateContent({ model: candidate, contents, config: generationConfig(candidate) });
+        const answer = extractJson(generation.text);
+        if (typeof answer?.reply !== 'string' || !answer.reply.trim()) throw new Error('model_bad_output');
+        return answer;
+      },
+    });
+    if (model) {
+      const payload = {
+        reply: parsed.reply.slice(0, 700),
+        references: sanitizeReferences(parsed?.references, allowedLinks),
+        commands: sanitizeCommands(parsed?.commands, pageState), modelUsed: true, model,
+      };
+      logResult(startedAt, 200, payload, { attempts });
+      return { status: 200, payload };
     }
     // The visitor still gets the local answer (reason stays 'model_error', the
     // client's contract).
     const payload = localAgent(message, 'model_error');
     payload.references = sanitizeReferences(payload.references, allowedLinks);
     payload.commands = sanitizeCommands(payload.commands, pageState);
-    logResult(startedAt, 200, payload, { error_type: last.errorType, error_status: last.status, model: last.model, attempts: attempts.join(',') });
+    logResult(startedAt, 200, payload, { error_type: last.errorType, error_status: last.status, model: last.model, attempts });
     return { status: 200, payload };
   } catch (error) {
     const { errorType, status } = classifyModelError(error);

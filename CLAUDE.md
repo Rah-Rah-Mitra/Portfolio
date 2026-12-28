@@ -1210,7 +1210,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
 
 - `api/mcp.mjs` is the public MCP endpoint — open read/build tools plus a
   bearer-gated job-search surface (`https://rahul-mitra.com/api/mcp`, stateless
-  Streamable HTTP via `mcp-handler@2`, seventeen tools) and
+  Streamable HTTP via `mcp-handler@2`, eighteen tools) and
   `api/portfolio.mjs` returns the same data as
   one JSON document. Both read `server/portfolioMcp.mjs`, which imports ONLY
   `server/portfolio-snapshot.json`, the resume content JSONs, and packages —
@@ -1419,6 +1419,31 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   filling it removes exactly those entries. `proof_points` are the spotlight
   projects — same withholding as the digest — not `snapshot.profile.stats`, two of
   which are site counters and all four of which shared one `#proof` anchor.
+- **Résumé agent** (`server/resumeAgent.mjs`, 2026-12-28): a posting in, one of the
+  eight résumés out, with evidence, coverage and sometimes a tailored build. Two
+  doors: the open MCP tool `recommend_resume`, and `POST /api/page-agent` with
+  `{ jobDescription }`, which `pageAgent.mjs` answers through a dynamic `import()`
+  so ordinary chats never load pdfkit. It is an in-process MCP client: its own
+  handler registers the portfolio and job-search tools but not itself, carries no
+  token, and `AGENT_TOOLS` allowlists four. The model submits ids only
+  (`submit_recommendation`: related, slug, evidence, add, remove, rationale, gaps,
+  swap_note); code drops unusable ids, applies at most six swaps, never removes an experience
+  entry's top-ranked bullet (`KEPT`), and offers a
+  tailored build only when it is one page, fits and has no error finding. The
+  model's own words (`rationale`, and `gaps`, kept only when the posting says them and
+  the pool does not: `realGaps`) reach the chatbot only, `swap_note` nowhere;
+  `toolResult()` strips it from MCP, where it could relay a posting's text. The
+  posting is never stored, logged (digest and length only) or fetched.
+  `cyber-security` is offered only when the posting mentions security. Budgets:
+  30 s in all (`AGENT_TIMEOUT_MS`) under the client's 35 s abort, three turns. The
+  chain is the two Flash Lites, 3.5 first, measured on nine postings; it ignores
+  `GEMINI_MODEL`. No key, no quota or a bad reply gives `matchSlug`'s answer as
+  `decided_by: "keyword"`. `server/modelChain.mjs` holds the key, cooldowns, error
+  classes and attempt loop for it and the page assistant. The tool is open and
+  nothing rate-limits a caller: heavy use drains the free quota both share. UI:
+  `components/ResumeMatch.tsx`, a lazy chunk; a long paste into the chat box opens
+  it (`looksLikeJobDescription`). Pinned by `tests/resume-agent.test.ts` and
+  `tests/resume-match.dom.test.tsx`.
 - **`blocked` withholds a card, never a fact.** The flag in `projects.json` is a
   curation flag: its reasons scope to "off résumés", two of them (weakest in the
   pool; the site is already in the contact line) cannot be about secrecy, and every
@@ -1456,7 +1481,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   GENERALIST purely because it sits earlier in `portfolio-snapshot.json`;
   `tests/job-search.test.ts` pins that posting to the civic résumé. `dry_run: true`
   returns the same analysis with no render and no URL (prefer a new optional
-  PARAMETER to a new tool — the 17-tool count is pinned in two places), and
+  PARAMETER to a new tool — the 18-tool count is pinned in two places), and
   `resume_version` (`rv_` + 16 hex of the canonicalised spec plus the résumé
   edition) is the stable id `create_application`'s field always wanted. Two
   non-obvious guards hold that honest, and both cost a real bug to find: the four
@@ -1683,7 +1708,7 @@ then `npm run snapshot`.
   desk drawing set moved the desk-backdrop layer and its policy into a lazy chunk
   (−2,807 B) and spent 896 B on its gate, FX toggle, plate slot and assistant
   copy (506,380 B by the time it merged); the root's `onCaughtError` and
-  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, to 497,063 B; Churp's launch (2026-11-29: the post-launch role's record and PA's and the project's new wording) spent 1,512 B, the Dec 2026 VMock sync (the UNet-SR project, the CV's records and the archive flag) 1,928 B, to 500,503 B; the recommendation letters (2026-12-12: the Abbott Proof row and the `LetterUnlock` shell, its form a lazy chunk) spent 1,612 B, so at 502,115 B **6,719 B are left** — anything bigger goes into the controller,
+  `AppErrorBoundary`'s own report spent 226 B; the sheet traverse left it at 506,694 B, and edition 2026-12's Amazon record (kept short in `portfolioData.ts` for this reason) spent 106 B, and the Abbott contract's "Global" retitle 40 B, to 506,840 B; the Nov 2026 master CV sync moved every experience record's responsibilities into the snapshot-only `lib/experienceResponsibilities.ts` (−3,953 B net, the A*STAR record included), to 502,887 B; the 2026-11-02 CV update shortened A*STAR's record (−165 B), to 502,722 B; the 2026-11-05 PA retitle and the 2026-11-08 CV sync's Abbott wording together came to +17 B, to 502,739 B; the length tiers (the builder window's four tiers and lazy resolver, and the 18:31 CV's site text) +310 B, to 503,049 B; the résumé builder's UI moved into its lazy `ResumeBuilderPanel` chunk when it took the master CV's options (−6,903 B), so it stood at 496,146 B; the BlendED evaluation's Proof row and Amazon outcome (2026-11-14) spent 871 B, and the analytics token fix (2026-11-29) 46 B, to 497,063 B; Churp's launch (2026-11-29: the post-launch role's record and PA's and the project's new wording) spent 1,512 B, the Dec 2026 VMock sync (the UNet-SR project, the CV's records and the archive flag) 1,928 B, to 500,503 B; the recommendation letters (2026-12-12: the Abbott Proof row and the `LetterUnlock` shell, its form a lazy chunk) spent 1,612 B, and the job-description matcher (2026-12-28: its button, the long-paste check and the lazy import; the form is `ResumeMatch`'s own chunk) 787 B, so at 502,902 B **5,932 B are left** — anything bigger goes into the controller,
   engine, HUD or desk-backdrop layer chunk. The
   same step also checks the Estate catalogue's URLs are in `dist/` (and that a
   dev catalogue never builds on Vercel/CI).

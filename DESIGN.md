@@ -369,7 +369,11 @@ focus trap. FX holds Pause all motion, sound cues (muted until opted in) and
 the three desk backgrounds (the Estate drawing set, on; N-body and smoke, off);
 the backgrounds are desktop-only and paint behind every window with
 `pointer-events: none`. The assistant answers from the page state
-and opens windows through `dispatchWorkbenchOpen`.
+and opens windows through `dispatchWorkbenchOpen`. "Match a job description", the
+last starter, opens a textarea and a result card (`.resume-match`,
+`.match-result`): the pick, the résumé's own lines, what it leaves off, and a
+tailored build when there is one. The card always says when a language model
+wrote the reasons and when only keywords were compared.
 
 ### Motion
 

@@ -731,6 +731,23 @@ button { font-family: var(--font-body); color: inherit; }
 .assistant-form button:hover { background: var(--color-accent-800); }
 .assistant-form button:disabled { opacity: 0.45; cursor: not-allowed; }
 .assistant-status { font-size: 10.5px; color: var(--color-neutral-700); }
+/* The job-description matcher inside the assistant (components/ResumeMatch.tsx). */
+.resume-match { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5; }
+.assistant-form textarea {
+  display: block; width: 100%; min-height: 120px; padding: 8px 10px; margin-bottom: 8px; resize: vertical; font: inherit; font-size: 13px;
+  color: var(--color-text); caret-color: var(--color-accent);
+  background: var(--paper-55); border: 1px solid var(--color-divider); border-radius: 0;
+}
+.assistant-form textarea:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
+.resume-match .assistant-form > div { align-items: center; justify-content: space-between; }
+.resume-match .assistant-form button { flex: none; }
+.match-result { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--color-divider); border-left: 2px solid var(--color-accent-300); padding: 12px; background: var(--paper-55); }
+.match-result h3, .match-result h4 { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent-700); }
+.match-result h4 { margin-top: 6px; color: var(--color-neutral-700); }
+.match-result .match-role { font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 20px; line-height: 1.15; }
+.match-result ul { display: flex; flex-direction: column; gap: 6px; padding-left: 16px; list-style: square; }
+.match-links { display: flex; gap: 8px; }
+.match-links .btn { padding: 6px 14px; font-size: 12px; }
 
 .lab-safety-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .lab-safety-row button {

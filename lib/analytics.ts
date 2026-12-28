@@ -37,6 +37,7 @@ export type AnalyticsEvent =
   | { event: 'panel_opened'; props: { panel: PanelName; source: string } }
   | { event: 'panel_closed'; props: { panel: PanelName; reason: string; duration_ms: number } }
   | { event: 'chatbot_command_submitted'; props: { used_model: string; command_count: string; status: string; fallback_reason?: string } }
+  | { event: 'resume_match_completed'; props: { status: number | 'network_error'; decided_by: string; slug: string; tailored: boolean; duration_ms: number } }
   | { event: 'api_request_completed'; props: { route: string; status: number | 'network_error'; ok: boolean; duration_ms: number; response_source: string } }
   | { event: 'session_replay_triggered'; props: { reason: ReplayReason; source?: string } }
   | { event: 'frontend_exception_captured'; props: { area: string; error_name: string } }

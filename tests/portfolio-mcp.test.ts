@@ -9,7 +9,7 @@ import { configBySlug } from '../server/resumeContent.mjs';
 import { POST } from '../api/mcp.mjs';
 import { GET } from '../api/portfolio.mjs';
 
-const TOOLS = ['build_resume', 'build_tailored_resume', 'check_resume', 'create_application', 'export_profile', 'get_job_preferences', 'get_profile', 'get_project', 'get_resume', 'get_resume_guide', 'list_applications', 'list_experience', 'list_projects', 'list_resume_blocks', 'list_resumes', 'set_job_preferences', 'update_application'];
+const TOOLS = ['build_resume', 'build_tailored_resume', 'check_resume', 'create_application', 'export_profile', 'get_job_preferences', 'get_profile', 'get_project', 'get_resume', 'get_resume_guide', 'list_applications', 'list_experience', 'list_projects', 'list_resume_blocks', 'list_resumes', 'recommend_resume', 'set_job_preferences', 'update_application'];
 const highlightsPdf = `${SITE_CONFIG.canonicalUrl}resume/generated/rahul-mitra-highlights-${SITE_CONFIG.resumeEdition}.pdf`;
 
 const rpc = async (method: string, params?: unknown) => {

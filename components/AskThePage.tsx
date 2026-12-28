@@ -1,4 +1,4 @@
-import React, { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import React, { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { SECTION_IDS } from '../constants';
 import { ASSISTANT_STARTERS, NARROW_ASSISTANT_STARTERS } from '../siteConfig';
 import { allProjects, experienceRecords, resumeProfiles } from '../portfolioData';
@@ -13,6 +13,13 @@ import { allowedLinks, buildPageState } from '../lib/askPageState';
 import { ESTATE_CATALOGUE } from '../lib/estate/catalogue.generated';
 import type { EstateSiteId, EstateStoreyTag } from '../lib/estate/ids';
 import { ESTATE_FOCUS_EVENT_NAME } from './workbench/estate/EstateWindow';
+
+// The job-description form and its result card: a lazy chunk, for the main
+// bundle's cap. A failed import says so rather than taking the page down.
+const ResumeMatch = React.lazy(() => import('./ResumeMatch').catch(() => ({ default: () => <p className="assistant-status" role="alert">The matcher could not load. Reload the page to try again.</p> })));
+/** A posting pasted into the chat box, which the chat would cut at 1,000 characters. */
+export const looksLikeJobDescription = (text: string) => text.length > 600
+  || (text.length > 200 && /job description|responsibilit|requirements|qualifications|we are (looking|hiring)|years of experience/i.test(text));
 
 type Reference = { label: string; href: string };
 type ChatMessage = { role: 'assistant' | 'user'; content: string; references?: Reference[] };
@@ -137,7 +144,7 @@ export const localAgent = (message: string): AgentResponse => {
     references = [{ label: '3D perception capability map', href: '#domains' }, { label: 'NUS distinction and proof', href: '#proof' }];
     commands.push({ type: 'focusGuideChapter', chapterId: SECTION_IDS.DOMAINS });
   } else if (text.includes('resume') || text.includes('résumé') || text.includes('cv')) {
-    reply = 'Choose the role-specific résumé when the vacancy is clear: Software, Solution Architecture, AI, Operations Research, Cyber Security, or Civic Tech. Use the one-page Highlights résumé for preference forms and broad applications, or the two-page General / Master CV for full multidisciplinary detail.';
+    reply = 'Choose the role-specific résumé when the vacancy is clear: Software, Solution Architecture, AI, Operations Research, Cyber Security, or Civic Tech. Use the one-page Highlights résumé for preference forms and broad applications, or the two-page General / Master CV for full multidisciplinary detail. To have one picked for a vacancy, press “Match a job description” and paste it in.';
     references = [{ label: 'Compare all eight résumés', href: '#resumes' }, { label: 'Download the General / Master CV', href: resumeProfiles.find((resume) => resume.id === 'general')!.pdfUrl }];
     commands.push({ type: 'focusGuideChapter', chapterId: SECTION_IDS.RESUMES });
   } else if (text.includes('security') || text.includes('cyber') || text.includes('bug bounty') || text.includes('adversarial')) {
@@ -188,6 +195,8 @@ const AskThePage: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
+  // The job description form: null while closed, else the text it opens with.
+  const [posting, setPosting] = useState<string | null>(null);
   const [serviceNote, setServiceNote] = useState('Grounded in the visible portfolio record.');
   const [messages, setMessages] = useState<ChatMessage[]>([{ role: 'assistant', content: 'Ask about Rahul’s work, technical foundations, security record, or which résumé fits a role. I only answer from this portfolio’s data.' }]);
   const panelRef = useRef<HTMLElement>(null);
@@ -261,6 +270,7 @@ const AskThePage: React.FC = () => {
     const trimmed = message.trim();
     if (!trimmed || isSending) return;
     setInput('');
+    if (looksLikeJobDescription(trimmed)) { setPosting(trimmed); return; }
     setIsSending(true);
     setServiceNote(navigator.onLine ? 'Checking the portfolio record…' : 'Offline: using the safe local portfolio index.');
     setMessages((current) => [...current, { role: 'user', content: trimmed }]);
@@ -306,7 +316,9 @@ const AskThePage: React.FC = () => {
         <p className="panel-intro">Ask a recruiter-style question or navigate the page. Keys remain server-side; if the service is unavailable, the assistant falls back to a small factual local index.</p>
         <div className="assistant-starters" aria-label="Starter questions">
           {starters.map((starter) => <button key={starter} type="button" onClick={() => void submitMessage(starter)} aria-disabled={isSending}>{starter}</button>)}
+          <button type="button" aria-expanded={posting !== null} onClick={() => setPosting(posting === null ? '' : null)}>Match a job description</button>
         </div>
+        {posting !== null && <Suspense fallback={<p className="assistant-loading" role="status">Loading…</p>}><ResumeMatch key={posting} initial={posting} onLeave={() => close('reference')} /></Suspense>}
         <div ref={transcriptRef} className="assistant-transcript" data-private="true" aria-live="polite" aria-busy={isSending}>
           {messages.map((message, index) => (
             <article key={`${message.role}-${index}`} data-role={message.role}>

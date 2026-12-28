@@ -182,7 +182,7 @@ const statusSchema = z.preprocess(
   z.enum(APPLICATION_STATUSES),
 );
 
-const httpUrl = z.string().max(2048).refine((value) => {
+export const httpUrl = z.string().max(2048).refine((value) => {
   try { return ['http:', 'https:'].includes(new URL(value).protocol); } catch { return false; }
 }, 'must be an http(s) URL');
 
@@ -846,7 +846,7 @@ const jdHashOf = ({ jd_text, jd_url }) => (jd_url
 
 // Through selectedBullets, so a per-bullet tier object or a `top: N` selection
 // names the same block ids a list of strings would.
-const idsOfSpec = (spec) => spec.sections.flatMap((section) => (section.type === 'skills'
+export const idsOfSpec = (spec) => spec.sections.flatMap((section) => (section.type === 'skills'
   ? section.lines
   : (section.entries ?? []).flatMap((entry) => {
     const poolEntry = pools[section.type]?.entries.find((item) => item.id === entry.id) ?? { id: entry.id, bullets: [] };

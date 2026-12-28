@@ -161,7 +161,7 @@ describe('auth', () => {
     vi.stubEnv('PORTFOLIO_JOB_TOKEN', '');
     vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
-    expect(await listTools()).toHaveLength(17);
+    expect(await listTools()).toHaveLength(18);
     for (const name of ['get_profile', 'list_resumes']) {
       expect((await call(name)).isError).toBeUndefined();
     }

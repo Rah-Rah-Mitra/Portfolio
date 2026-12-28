@@ -19,6 +19,10 @@ If a job asks for something the blocks do not cover, say so in your reply. Do
 not stretch a nearby bullet to imply it. An accurate résumé that misses a
 keyword is recoverable; an inaccurate one is not.
 
+Short of time? \`recommend_resume\` takes the job description, names the closest
+ready-made résumé and may return a tailored one. The steps below are for
+composing it yourself, which gives you the whole menu.
+
 ## How to tailor
 
 1. \`get_resume_guide\` (this), then \`list_resume_blocks\` for the menu. Each

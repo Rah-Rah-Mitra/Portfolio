@@ -8,7 +8,7 @@ const file = (format: string) => `https://rahul-mitra.com/resume/generated/rahul
 const answer = {
   decided_by: 'agent', related: true,
   resume: { slug: 'civic-tech-solution-architect', role: 'Solution Architect · Civic Tech', headline: 'Civic platforms.', pdfUrl: file('pdf'), docxUrl: file('docx') },
-  evidence: [{ id: 'pa.singpass', text: 'Integrated Singpass Login and Myinfo.' }], coverage: { covered: [], missing: ['Docker'] }, rationale: 'It prints the Singpass work.',
+  evidence: [{ id: 'pa.singpass', text: 'Integrated Singpass Login and Myinfo.' }], coverage: { covered: [], missing: ['Docker'] }, gaps: ['Gurobi'],
   tailored: { pdfUrl: 'https://rahul-mitra.com/api/resume?spec=abc', docxUrl: 'https://rahul-mitra.com/api/resume?format=docx&spec=abc', added: [{ id: 'pa.survey', text: 'Ran a site survey.' }], removed: [] },
 };
 
@@ -30,7 +30,7 @@ for (const [surface, viewport] of [['desktop', { width: 1280, height: 720 }], ['
     await field.fill('Solution architect for government digital services: Singpass, AWS, Terraform.');
     await page.getByRole('button', { name: 'Find résumé' }).click();
     const card = page.getByRole('region', { name: 'Résumé recommendation' });
-    await expect(card).toContainText('It prints the Singpass work.');
+    await expect(card).toContainText('Gurobi');
     const pdf = card.getByRole('link', { name: /Civic Tech résumé, PDF/ });
     await expect(pdf).toHaveAttribute('href', new URL(file('pdf')).pathname);
     expect((await page.request.head(new URL(file('pdf')).pathname)).ok()).toBe(true);

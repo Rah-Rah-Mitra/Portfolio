@@ -10,7 +10,7 @@ const site = (path: string) => `https://rahul-mitra.com${path}`;
 const answer = {
   decided_by: 'agent', related: true,
   resume: { slug: civic.id, role: civic.role, headline: 'Civic work.', pdfUrl: site(civic.pdfUrl), docxUrl: site(civic.docxUrl) },
-  evidence: [{ id: 'pa.singpass', text: 'Integrated Singpass Login.' }], coverage: { covered: ['AWS'], missing: ['Kafka'] }, gaps: ['Gurobi'], rationale: 'It prints the Singpass work.',
+  evidence: [{ id: 'pa.singpass', text: 'Integrated Singpass Login.' }], coverage: { covered: ['AWS'], missing: ['Kafka'] }, gaps: ['Gurobi'],
   tailored: { pdfUrl: site('/api/resume?spec=abc'), docxUrl: site('/api/resume?format=docx&spec=abc'), added: [{ id: 'pa.survey', text: 'Ran a site survey.' }], removed: [] },
 };
 const posting = `We are hiring. ${'Design citizen platforms with agencies. '.repeat(20)}`;
@@ -38,7 +38,7 @@ describe('job-description matcher', () => {
     expect(find.disabled).toBe(true);
     fireEvent.change(field, { target: { value: posting } });
     fireEvent.click(find);
-    await screen.findByText('It prints the Singpass work.');
+    await screen.findByText('Recommended résumé');
     expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({ jobDescription: posting.trim() });
     expect(screen.getByRole('link', { name: `${civic.role} résumé, PDF (opens in a new tab)` }).getAttribute('href')).toBe(civic.pdfUrl);
     expect(screen.getByRole('link', { name: /Tailored résumé, PDF/ }).getAttribute('href')).toBe('/api/resume?spec=abc');
@@ -59,7 +59,7 @@ describe('job-description matcher', () => {
   });
 
   it('says when only keywords were compared, and when the job is outside the record', async () => {
-    stubFetch({ ...answer, decided_by: 'keyword', related: null, rationale: null, tailored: null, evidence: [] });
+    stubFetch({ ...answer, decided_by: 'keyword', related: null, tailored: null, evidence: [] });
     openPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Match a job description' }));
     fireEvent.change(await screen.findByLabelText('Job description'), { target: { value: posting } });

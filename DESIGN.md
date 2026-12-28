@@ -373,7 +373,7 @@ and opens windows through `dispatchWorkbenchOpen`. "Match a job description", th
 last starter, opens a textarea and a result card (`.resume-match`,
 `.match-result`): the pick, the résumé's own lines, what the posting asks for
 that the record does not show, and a tailored build when there is one. The card always says when a language model
-wrote the reasons and when only keywords were compared.
+made the pick and when only keywords were compared.
 
 ### Motion
 

@@ -1426,14 +1426,14 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   so ordinary chats never load pdfkit. It is an in-process MCP client: its own
   handler registers the portfolio and job-search tools but not itself, carries no
   token, and `AGENT_TOOLS` allowlists five. The model submits ids only
-  (`submit_recommendation`: related, slug, evidence, add, remove, rationale, gaps,
-  swap_note); code drops unusable ids, applies at most six swaps, never removes what `KEPT`
+  (`submit_recommendation`: related, slug, evidence, add, remove, gaps); code drops unusable ids, applies at most six swaps, never removes what `KEPT`
   names (education, each experience entry's top bullet, Volt Pulse), edits the
   résumé's own spec (`swapSpec`: a rebuild from bare ids changed 4-10 other lines),
   and offers a
   tailored build only when it is one page, fits and has no error finding. The
-  model's own words (`rationale`, and `gaps`, kept only when the posting says them and
-  the pool does not: `realGaps`) reach the chatbot only, `swap_note` nowhere;
+  model is asked for no prose (its reasons claimed work Rahul had not done; he had
+  them removed). `gaps`, kept only when the posting says them and the pool does
+  not (`realGaps`), reach the chatbot only;
   `toolResult()` strips it from MCP, where it could relay a posting's text. The
   posting is never stored, logged (digest and length only) or fetched.
   `cyber-security` is offered only when the posting mentions security. Budgets:

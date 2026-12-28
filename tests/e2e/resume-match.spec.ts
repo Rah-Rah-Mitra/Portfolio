@@ -25,6 +25,10 @@ test('a long chat pushes the question box down instead of running over it', asyn
   expect(last!.y + last!.height).toBeLessThanOrEqual(form!.y);
   await expect(page.locator('.assistant-transcript article').last()).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Send' })).toBeInViewport({ ratio: 1 });
+  // Scrolled up, the pinned box reaches the panel's foot: no chat shows below it.
+  await page.locator('.ask-page').evaluate((panel) => { panel.scrollTop = 0; });
+  const foot = await page.locator('.ask-page').evaluate((panel) => panel.getBoundingClientRect().bottom - panel.querySelector('.assistant-form')!.getBoundingClientRect().bottom);
+  expect(Math.abs(foot)).toBeLessThanOrEqual(1);
   await page.screenshot({ path: 'test-results/resume-match-chat.png' });
 });
 

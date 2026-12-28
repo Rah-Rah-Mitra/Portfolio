@@ -15,7 +15,7 @@ type Line = { id: string; text: string };
 type Links = { pdf: string; docx: string };
 export type MatchResult = {
   byAgent: boolean; related: boolean | null; slug: string; role: string; headline: string; links: Links;
-  rationale: string | null; evidence: Line[]; missing: string[]; gaps: string[];
+  rationale: string | null; evidence: Line[]; gaps: string[];
   tailored: { links: Links; added: Line[]; removed: Line[] } | null;
 };
 
@@ -52,7 +52,7 @@ export const parseMatch = (value: unknown): MatchResult | null => {
     byAgent: body.decided_by === 'agent',
     related: typeof body.related === 'boolean' ? body.related : null,
     slug, role, links, headline: string(resume.headline) ?? '', rationale: string(body.rationale), evidence: lines(body.evidence),
-    missing: words(record(body.coverage).missing, 12), gaps: words(body.gaps, 5),
+    gaps: words(body.gaps, 5),
     tailored: buildLinks ? { links: buildLinks, added: lines(build.added), removed: lines(build.removed) } : null,
   };
 };
@@ -74,7 +74,6 @@ const Result: React.FC<{ match: MatchResult }> = ({ match }) => (
     {match.rationale && <p>{match.rationale}</p>}
     <Downloads links={match.links} name={`${match.role} résumé`} />
     {match.evidence.length > 0 && <><h4>From this résumé</h4><ul>{match.evidence.map((line) => <li key={line.id}>{line.text}</li>)}</ul></>}
-    {match.missing.length > 0 && <><h4>In Rahul’s record, not on this résumé</h4><p>{match.missing.join(', ')}</p></>}
     {match.gaps.length > 0 && <><h4>Asked for, not in Rahul’s record</h4><p>{match.gaps.join(', ')}</p></>}
     {match.tailored && <>
       <h4>Tailored version</h4>

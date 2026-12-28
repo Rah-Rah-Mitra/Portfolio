@@ -18,7 +18,7 @@
 import { FunctionCallingConfigMode, GoogleGenAI } from '@google/genai';
 import { createMcpHandler } from 'mcp-handler';
 import { z } from 'zod';
-import { coverageOf, httpUrl, idsOfSpec, registerJobSearchTools } from './jobSearch.mjs';
+import { coverageOf, httpUrl, idsOfSpec, registerJobSearchTools, resumeVersion } from './jobSearch.mjs';
 import { generationConfig, getGeminiApiKey, runModelChain } from './modelChain.mjs';
 import { registerPortfolioTools, resumeMarkdown } from './portfolioMcp.mjs';
 import { emitServerLog, flushServerLogs } from './posthogTelemetry.mjs';
@@ -43,7 +43,7 @@ export const AGENT_CHAIN = Object.freeze([
 ]);
 
 // ── MCP client ────────────────────────────────────────────────────────────
-const AGENT_TOOLS = new Set(['list_resumes', 'list_resume_blocks', 'get_resume', 'build_tailored_resume']);
+const AGENT_TOOLS = new Set(['list_resumes', 'list_resume_blocks', 'get_resume', 'build_tailored_resume', 'build_resume']);
 const mcp = createMcpHandler((server) => {
   registerPortfolioTools(server);
   registerJobSearchTools(server);
@@ -73,33 +73,59 @@ const distinct = (terms) => terms.filter((term, index) => terms.findIndex((other
 // The first word only: the models often copy a menu line's "[on: ...]" along with its id.
 const ids = (value) => (Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === 'string').map((id) => id.trim().split(/\s/)[0]))].filter(Boolean) : []);
 
-/** The ids a swap may name, and their text: every bullet as "entry.bullet", every skills line. */
-const menuOf = (blocks) => new Map([
-  ...blocks.sections.filter((section) => !FIXED_SECTIONS.has(section.type)).flatMap((section) => section.entries
-    .flatMap((entry) => entry.bullets.map((bullet) => [`${entry.id}.${bullet.id}`, bullet.text]))),
-  ...blocks.skillLines.map((line) => [line.id, `${line.label}: ${line.items}`]),
-]);
+/** The bullets a swap may name, "entry.bullet", and their text. Skills lines are not swappable: a résumé has one that fits it. */
+const menuOf = (blocks) => new Map(blocks.sections.filter((section) => !FIXED_SECTIONS.has(section.type)).flatMap((section) => section.entries
+  .flatMap((entry) => entry.bullets.map((bullet) => [`${entry.id}.${bullet.id}`, bullet.text]))));
 
 /** Bullets the résumé prints, from what the model cited: a bullet id, or an entry's id for its first bullet. */
 const evidenceOn = (slug, cited) => {
   const bullets = idsOfSpec(configBySlug(slug)).filter((id) => id.includes('.'));
-  return [...new Set(ids(cited).flatMap((id) => bullets.find((bullet) => bullet === id || bullet.startsWith(`${id}.`)) ?? []))].slice(0, 4);
+  return [...new Set(ids(cited).flatMap((id) => bullets.find((bullet) => bullet === id || bullet.startsWith(`${id}.`)) ?? []))].slice(0, 3);
 };
 
-// Never removed: the strongest bullet of each work-experience entry. The model
-// once traded away both Churp lines, which every one-pager prints (Rahul, Dec 2026).
-const KEPT = new Set(pools.experience.entries.flatMap((entry) => {
-  const [top] = [...(entry.bullets ?? [])].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
-  return top ? [`${entry.id}.${top.id}`] : [];
-}));
+// Never removed, whatever the model asks: education, the strongest bullet of
+// each work-experience entry (it once traded away both Churp lines, which every
+// one-pager prints), and Volt Pulse, on all eight at Rahul's instruction.
+const KEPT = new Set([
+  'voltpulse.main',
+  ...pools.education.entries.flatMap((entry) => (entry.bullets ?? []).map((bullet) => `${entry.id}.${bullet.id}`)),
+  ...pools.experience.entries.flatMap((entry) => {
+    const [top] = [...(entry.bullets ?? [])].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
+    return top ? [`${entry.id}.${top.id}`] : [];
+  }),
+]);
+const sectionTypeOf = new Map(ENTRY_SECTION_TYPES.flatMap((type) => pools[type].entries.map((entry) => [entry.id, type])));
 
-/** The chosen résumé's block ids with the swaps applied; an entry emptied by a removal goes with its last bullet. */
-export const applySwaps = (base, add, remove) => {
+/**
+ * A ready-made résumé's own spec with the swaps applied, so every line that was
+ * not swapped prints exactly as it did: its slug's wordings, its per-bullet
+ * lengths and its project layout all live in the spec, and a rebuild from bare
+ * block ids loses them (4 to 10 lines a résumé). An entry goes with its last
+ * bullet, a section with its last entry.
+ */
+export const swapSpec = (config, add, remove) => {
   const gone = new Set(remove);
-  const kept = base.filter((id) => !gone.has(id));
-  const emptied = new Set(remove.filter((id) => id.includes('.')).map((id) => id.split('.')[0])
-    .filter((entry) => !kept.some((id) => id.startsWith(`${entry}.`))));
-  return [...kept.filter((id) => !emptied.has(id)), ...add];
+  const sections = structuredClone(config.sections).map((section) => (section.entries ? {
+    ...section,
+    entries: section.entries.map((entry) => (entry.bullets ? {
+      ...entry, bullets: entry.bullets.filter((bullet) => !gone.has(`${entry.id}.${bullet.id ?? bullet}`)),
+    } : entry)).filter((entry, index) => !entry.bullets || entry.bullets.length || !section.entries[index].bullets.length),
+  } : section));
+  for (const id of add) {
+    const [entryId, bulletId] = id.split('.');
+    const type = sectionTypeOf.get(entryId);
+    let section = sections.find((candidate) => candidate.type === type);
+    if (!section) {
+      const { title } = configBySlug('general').sections.find((candidate) => candidate.type === type);
+      section = { type, title, entries: [] };
+      const next = sections.findIndex((candidate) => !ENTRY_SECTION_TYPES.includes(candidate.type) || ENTRY_SECTION_TYPES.indexOf(candidate.type) > ENTRY_SECTION_TYPES.indexOf(type));
+      sections.splice(next < 0 ? sections.length : next, 0, section);
+    }
+    const entry = section.entries.find((candidate) => candidate.id === entryId);
+    if (entry) entry.bullets = [...(entry.bullets ?? []), bulletId];
+    else section.entries.push({ id: entryId, bullets: [bulletId] });
+  }
+  return { ...config, subject: 'Tailored résumé', sections: sections.filter((section) => !section.entries || section.entries.length) };
 };
 
 /**
@@ -108,16 +134,17 @@ export const applySwaps = (base, add, remove) => {
  * rather than argued about: each argument is a model turn. Only a clean one-pager
  * that prints something new is worth handing over.
  */
-const tailor = async (jd, slug, wanted, unwanted, menu) => {
+const tailor = async (slug, wanted, unwanted, menu) => {
   if (slug === 'general') return { tailored: null }; // the two-page CV already prints nearly everything
   const base = idsOfSpec(configBySlug(slug));
   const add = wanted.filter((id) => menu.has(id) && !base.includes(id));
   const remove = unwanted.filter((id) => menu.has(id) && base.includes(id) && !KEPT.has(id));
   if (!add.length) return { tailored: null };
   if (add.length + remove.length > MAX_SWAPS) return { problem: `At most ${MAX_SWAPS} swaps in all.` };
+  const spec = swapSpec((await callTool('get_resume', { slug })).spec, add, remove);
   let built;
   try {
-    built = await callTool('build_tailored_resume', { jd_text: jd, block_ids: applySwaps(base, add, remove) });
+    built = await callTool('build_resume', { spec });
   } catch (error) {
     return { problem: error.message };
   }
@@ -125,7 +152,7 @@ const tailor = async (jd, slug, wanted, unwanted, menu) => {
   const errors = built.check.findings.filter((finding) => finding.severity === 'error');
   if (errors.length) return { problem: `The checker refuses that selection: ${errors.map((finding) => finding.category).join(', ')}.` };
   const named = (list) => list.map((id) => ({ id, text: menu.get(id) }));
-  return { tailored: { pdfUrl: built.pdf_url, docxUrl: built.docx_url, resume_version: built.resume_version, added: named(add), removed: named(remove) } };
+  return { tailored: { pdfUrl: built.pdfUrl, docxUrl: built.docxUrl, resume_version: resumeVersion(spec), added: named(add), removed: named(remove) } };
 };
 
 // ── the model's half ──────────────────────────────────────────────────────
@@ -144,7 +171,7 @@ const declarations = (slugs) => [
       properties: {
         related: { type: 'boolean', description: 'False only when the job needs a different profession, such as nursing or law. True for graduate programmes and other roles open to any discipline.' },
         slug: { type: 'string', enum: slugs, description: 'The ready-made résumé to recommend; "highlights" for an unrelated job.' },
-        evidence: idList('Two to four bullet ids ON that résumé which best answer the posting, strongest first.'),
+        evidence: idList('Two or three bullet ids ON that résumé which directly answer a duty in the posting, strongest first. No fillers.'),
         add: idList('Menu ids NOT on that résumé which answer a requirement better than what it prints. Empty when there are none.'),
         remove: idList('Ids ON that résumé, the least relevant to this posting, dropped so the additions fit on one page. Empty when add is.'),
         rationale: { type: 'string', description: 'One or two plain sentences, under 45 words, to a recruiter: which printed work answers which duty. Name employers and projects, never ids. Nothing about gaps or swaps.' },
@@ -169,7 +196,7 @@ Rules:
 - Government, public-sector and community platforms belong to "civic-tech-solution-architect" rather than "solution-architect".
 - Evidence ids are copied exactly from the menu, "entry.bullet", and each must list your chosen résumé in its [on: ...].
 - Then look for swaps. Go through the posting's main requirements; where a menu block that is not on your chosen résumé names a tool or duty the posting asks for, add it (one or two is usual) and remove the least relevant block of about the same length, from a project or an entry with several bullets where you can. At most ${MAX_SWAPS} ids in all, added and removed together. Send none when the résumé already covers the posting or the posting has little to do with Rahul's work.
-- Keep voltpulse.main unless it is irrelevant to the job. The first-listed bullet of each work experience entry is always kept, so do not remove it.
+- Swap bullets only. Education, voltpulse.main and the first-listed bullet of each work experience entry are always kept. A project takes one bullet: to change it, remove its bullet and add the other.
 - Call get_resume only when two résumés are close. Then call submit_recommendation. Answer only with tool calls.`;
 
 const buildContents = (jd, matched, resumes, blocks) => {
@@ -185,7 +212,7 @@ ${resumes.map(({ slug, role, headline, keywords, pages }) => `- ${slug} (${pages
 
 BLOCK MENU (id [on: the résumés that print it] text):
 ${menu}
-## skills lines
+## skills lines (to read, not to swap)
 ${blocks.skillLines.map((line) => `${line.id} [on: ${line.usedBy.join(', ') || 'none'}] ${line.label}: ${line.items}`).join('\n')}
 
 KEYWORD MATCHER: ${matched.ranking.map((row) => `${row.slug} ${row.score}`).join(', ')}
@@ -216,11 +243,13 @@ export const realGaps = (value, jd) => (Array.isArray(value) ? value : [])
   .slice(0, 5);
 
 /** One model's run: read, maybe compare, submit. A refused submission is told why while turns remain. */
-const converse = async ({ ai, model, jd, prompt, slugs, menu }) => {
+const converse = async ({ ai, model, jd, prompt, slugs, menu, until }) => {
   const contents = [{ role: 'user', parts: [{ text: prompt }] }];
   const { responseMimeType: _json, ...config } = generationConfig(model);
   for (let turn = 1; turn <= MAX_TURNS; turn += 1) {
     const last = turn === MAX_TURNS;
+    // The chain has already moved on: spend no more of the quota on an answer nobody will read.
+    if (Date.now() >= until) throw new Error('model_timeout');
     const response = await ai.models.generateContent({
       model,
       contents,
@@ -241,12 +270,13 @@ const converse = async ({ ai, model, jd, prompt, slugs, menu }) => {
         // An unrelated job has no best résumé: the general one-pager, no evidence claimed.
         if (related === false && typeof rationale === 'string') return { slug: 'highlights', related: false, tailored: null, evidence: [], gaps: [], rationale: note(rationale, menu) };
         if (slugs.includes(slug) && typeof rationale === 'string' && rationale.trim()) {
-          const { tailored = null, problem } = await tailor(jd, slug, ids(call.args.add), ids(call.args.remove), menu);
+          const { tailored = null, problem } = await tailor(slug, ids(call.args.add), ids(call.args.remove), menu);
+          const evidence = evidenceOn(slug, call.args.evidence);
           // Out of turns, a bad swap costs the tailored build, never the answer.
-          if (!problem || last) {
-            return { slug, related: true, evidence: evidenceOn(slug, call.args.evidence), gaps: realGaps(call.args.gaps, jd), rationale: note(rationale, menu), tailored };
+          if ((!problem && evidence.length) || last) {
+            return { slug, related: true, evidence, gaps: realGaps(call.args.gaps, jd), rationale: note(rationale, menu), tailored };
           }
-          result = { error: `${problem} Submit again with other swaps, or none.` };
+          result = { error: `${problem ? `${problem} Send other swaps, or none.` : `None of the evidence ids is on ${slug}.`} Submit again.` };
         } else result = { error: `slug must be one of ${slugs.join(', ')}, with a rationale.` };
       } else if (call.name === 'get_resume' && slugs.includes(call.args?.slug)) {
         result = { markdown: (await callTool('get_resume', { slug: call.args.slug })).markdown };
@@ -286,7 +316,7 @@ export const recommendResume = async ({ jd_text, jd_url }, { route = '/api/mcp',
     const prompt = buildContents(jd, baseline.matched, offered, blocks);
     run = await runModelChain({
       chain, deadline: startedAt + AGENT_TIMEOUT_MS, tag: '[resume-agent]',
-      attempt: (model) => converse({ ai, model, jd, prompt, slugs, menu }),
+      attempt: (model, budgetMs) => converse({ ai, model, jd, prompt, slugs, menu, until: Date.now() + budgetMs }),
     });
   }
 

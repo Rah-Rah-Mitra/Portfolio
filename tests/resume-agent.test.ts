@@ -15,11 +15,12 @@ vi.mock('../server/posthogTelemetry.mjs', () => ({
   flushServerLogs: async () => {},
 }));
 
-const { AGENT_CHAIN, AGENT_TIMEOUT_MS, JD_MAX, MAX_TURNS, applySwaps, callTool, realGaps, recommendResume } = await import('../server/resumeAgent.mjs');
+const { AGENT_CHAIN, AGENT_TIMEOUT_MS, JD_MAX, MAX_TURNS, callTool, realGaps, recommendResume, swapSpec } = await import('../server/resumeAgent.mjs');
 const { resetCooldowns } = await import('../server/modelChain.mjs');
 const { createPageAgentResponse } = await import('../server/pageAgent.mjs');
 const { idsOfSpec } = await import('../server/jobSearch.mjs');
-const { configBySlug } = await import('../server/resumeContent.mjs');
+const { configBySlug, resumeConfigs } = await import('../server/resumeContent.mjs');
+const { resumeMarkdown } = await import('../server/portfolioMcp.mjs');
 const { POST } = await import('../api/mcp.mjs');
 
 const CIVIC = 'Solution architect for government digital services: stakeholder management, Singpass, AWS, Terraform, CI/CD, agile delivery.';
@@ -60,7 +61,7 @@ describe('résumé agent', () => {
   });
 
   it('builds a tailored one-pager from the swaps, ignoring ids that cannot be swapped', async () => {
-    generateContent.mockResolvedValue(submit({ slug: 'ai-engineer', evidence: ['voltpulse.main'], add: ['abbott-contract.harness [on: general]', 'voltpulse.main', 'ns.anything', 'I led a team of 40'], remove: ['swarmline.coordination', 'pa.infra', 'churp-founding.cofounded', 'pa.churp'], swap_note: 'Adds evaluation.' }));
+    generateContent.mockResolvedValue(submit({ slug: 'ai-engineer', evidence: ['voltpulse.main'], add: ['abbott-contract.harness [on: general]', 'voltpulse.main', 'ns.anything', 'I led a team of 40'], remove: ['swarmline.coordination', 'pa.infra', 'churp-founding.cofounded', 'pa.churp', 'voltpulse.main', 'nus.majors', 'certs-core'], swap_note: 'Adds evaluation.' }));
     const result = await recommendResume({ jd_text: 'ML engineer building RAG and agent pipelines in PyTorch.' });
     const tailored = result.tailored as unknown as { pdfUrl: string; added: Array<{ id: string }>; removed: Array<{ id: string }> };
     expect(tailored.added.map((line) => line.id)).toEqual(['abbott-contract.harness']);
@@ -92,7 +93,20 @@ describe('résumé agent', () => {
   });
 
   it('drops an entry with its last bullet', () => {
-    expect(applySwaps(['a', 'a.x', 'b', 'b.y', 'b.z', 'skills'], ['c.w'], ['a.x', 'b.y'])).toEqual(['b', 'b.z', 'skills', 'c.w']);
+    const { sections } = swapSpec(configBySlug('ai-engineer')!, ['abbott-contract.harness'], ['ntuc.main']);
+    expect(sections.map((section: { type: string }) => section.type)).not.toContain('leadership');
+    expect(sections.find((section: { type: string }) => section.type === 'experience').entries.find((entry: { id: string }) => entry.id === 'abbott-contract').bullets.at(-1)).toBe('harness');
+  });
+
+  it('changes only the swapped lines of a ready-made résumé', () => {
+    const lines = (config: unknown) => resumeMarkdown(config).split('\n').filter((line: string) => line.startsWith('- ') || line.startsWith('**'));
+    for (const config of resumeConfigs.filter(({ slug }) => slug !== 'general')) {
+      expect(lines(swapSpec(config, [], [])), config.slug).toEqual(lines(config));
+      const before = lines(config);
+      const after = lines(swapSpec(config, ['stmicro-or.replay-eval'], []));
+      expect(after.filter((line: string) => !before.includes(line)), config.slug).toHaveLength(1);
+      expect(before.filter((line: string) => !after.includes(line)), config.slug).toEqual([]);
+    }
   });
 
   it('answers an unrelated job with the general one-pager and claims no evidence', async () => {
@@ -134,6 +148,15 @@ describe('résumé agent', () => {
     expect(await pending).toMatchObject({ decided_by: 'keyword', fallback_reason: 'model_timeout' });
     const client = Number(/CLIENT_TIMEOUT_MS = ([\d_]+)/.exec(readFileSync('components/ResumeMatch.tsx', 'utf8'))![1].replace(/_/g, ''));
     expect(AGENT_TIMEOUT_MS).toBeLessThan(client);
+  });
+
+  it('asks a model nothing more once its time is up', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    generateContent.mockImplementation(() => new Promise((resolve) => { setTimeout(() => resolve({ functionCalls: [{ name: 'nope', args: {} }], candidates: [{ content: { role: 'model', parts: [] } }] }), 20_000); }));
+    const pending = recommendResume({ jd_text: CIVIC });
+    for (let step = 0; step < 60; step += 1) { await new Promise((resolve) => setImmediate(resolve)); await vi.advanceTimersByTimeAsync(1000); }
+    expect((await pending).decided_by).toBe('keyword');
+    expect(generateContent).toHaveBeenCalledTimes(AGENT_CHAIN.length);
   });
 
   it('keeps the posting and the model’s prose out of the MCP answer and the logs', async () => {

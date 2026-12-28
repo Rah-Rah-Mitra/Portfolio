@@ -43,7 +43,6 @@ describe('job-description matcher', () => {
     expect(screen.getByRole('link', { name: `${civic.role} résumé, PDF (opens in a new tab)` }).getAttribute('href')).toBe(civic.pdfUrl);
     expect(screen.getByRole('link', { name: /Tailored résumé, PDF/ }).getAttribute('href')).toBe('/api/resume?spec=abc');
     expect(screen.getByText('Integrated Singpass Login.')).toBeTruthy();
-    expect(screen.getByText('Kafka')).toBeTruthy();
     expect(screen.getByText('Gurobi')).toBeTruthy();
     expect(screen.getByText(/he has not reviewed this version/)).toBeTruthy();
   });

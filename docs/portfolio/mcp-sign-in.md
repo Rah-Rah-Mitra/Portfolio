@@ -1,8 +1,8 @@
 # Signing in to the portfolio MCP
 
-> Set up on 2026-12-28 in WorkOS's Staging environment, with every step below
-> done. No agent had signed in yet when this was written: the tests sign their
-> own tokens, and the Gemini commands have not been run.
+> Set up on 2026-12-28 in WorkOS's Staging environment. Claude on the web signed
+> in that day and read both private tools it tried; Codex, Claude Code and Gemini
+> CLI have not been tried.
 
 Two addresses serve the same tools:
 

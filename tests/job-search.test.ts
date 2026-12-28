@@ -5,11 +5,11 @@
 // HGETALL. A fake that returned an object there would let a broken pairs() pass.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../api/mcp.mjs';
-import { applicationId, BLOCKED_SITE_IDS, blockedSiteProjectIds, isBlockedProject, normalizeJdUrl, toYaml, trackerTable } from '../server/jobSearch.mjs';
+import { applicationId, BLOCKED_SITE_IDS, blockedSiteProjectIds, isBlockedProject, normalizeJdUrl, seniorityLevels, toYaml, trackerTable } from '../server/jobSearch.mjs';
 import snapshot from '../server/portfolio-snapshot.json';
 import { skillTerms } from '../server/portfolioMcp.mjs';
 import { decodeSpec } from '../server/resumeRender.mjs';
-import { configBySlug, pools, resumeBlocks, resumeConfigs } from '../server/resumeContent.mjs';
+import { configBySlug, pools, profile, resumeBlocks, resumeConfigs } from '../server/resumeContent.mjs';
 import { RESUME_GUIDE } from '../server/resumeGuide.mjs';
 import { SITE_CONFIG } from '../siteConfig';
 
@@ -168,7 +168,7 @@ describe('auth', () => {
     const exported = await call('export_profile');
     expect(exported.isError).toBeUndefined();
     // The export falls back to the defaults rather than failing with storage down.
-    expect(payload(exported).profile_yml).toContain('2026-11-30');
+    expect(payload(exported).profile_yml).toContain('2027-06-01');
   });
 });
 
@@ -181,10 +181,12 @@ describe('preferences', () => {
     for (const entry of upstash.calls) expect(entry.auth).toBe('Bearer fake-upstash-token');
   });
 
-  it('returns the winter internship window before anything is stored', async () => {
+  it('returns the start date the résumés print before anything is stored', async () => {
     const prefs = payload(await call('get_job_preferences', {}, TOKEN));
     expect(prefs.source).toBe('default');
-    expect(prefs.availability_windows[0]).toMatchObject({ start: '2026-11-30', end: '2027-01-22' });
+    expect(prefs.availability_windows).toEqual([{ start: '2027-06-01', label: 'Expected start date' }]);
+    const [startMonth, startYear] = profile.availability.split(' ').slice(-2);
+    expect(prefs.availability_windows[0].start.startsWith(`${startYear}-${String(MONTHS.indexOf(startMonth) + 1).padStart(2, '0')}`)).toBe(true);
     expect(prefs.graduation_date).toBe('2027-07-31');
     // The date now lives in three places — this literal, siteConfig (which the
     // site prints) and education.json. Nothing else asserts they agree, so a slip
@@ -195,13 +197,32 @@ describe('preferences', () => {
     expect(prefs.graduation_date.startsWith(`${year}-${iso}`), SITE_CONFIG.graduation).toBe(true);
   });
 
+  // Invented answers: the repo is public, so Rahul's own never appear in a test.
+  it('keeps application answers private, merged one question at a time', async () => {
+    await call('set_job_preferences', { application_answers: { nationality: 'Testlandian-7', favourite_colour: 'Teal-7' } }, TOKEN);
+    await call('set_job_preferences', { application_answers: { notice_period: 'Fortnight-7', favourite_colour: null } }, TOKEN);
+    await call('set_job_preferences', { locations: ['Singapore'] }, TOKEN);
+    const answers = { nationality: 'Testlandian-7', notice_period: 'Fortnight-7' };
+    expect(payload(await call('get_job_preferences', {}, TOKEN)).application_answers).toEqual(answers);
+
+    // No other tool may carry them: not to the public, nor into the profile files
+    // the signed-in export writes to disk.
+    const elsewhere = [
+      await call('get_job_preferences'), await call('get_profile'), await call('export_profile'),
+      await call('export_profile', {}, TOKEN), await call('get_resume', { slug: 'general' }, TOKEN),
+    ].map((result) => JSON.stringify(result)).join('\n');
+    for (const answer of [...Object.values(answers), 'application_answers']) expect(elsewhere, answer).not.toContain(answer);
+
+    expect((await call('set_job_preferences', { application_answers: { 'Not A Name': 'x' } }, TOKEN)).isError).toBe(true);
+  });
+
   it('merges a partial write and keeps the window', async () => {
     await call('set_job_preferences', { target_roles: ['Computer Vision Engineer'] }, TOKEN);
     const prefs = payload(await call('get_job_preferences', {}, TOKEN));
     expect(prefs.source).toBe('stored');
     expect(prefs.target_roles).toEqual(['Computer Vision Engineer']);
     // The whole point of merging rather than replacing.
-    expect(prefs.availability_windows[0].start).toBe('2026-11-30');
+    expect(prefs.availability_windows[0].start).toBe('2027-06-01');
     expect(prefs.locations).toEqual(['Singapore']);
   });
 
@@ -324,7 +345,7 @@ describe('application tracker', () => {
     await call('create_application', { company: 'A', role: 'R1' }, TOKEN);
     await call('create_application', { company: 'B', role: 'R2', status: 'Applied' }, TOKEN);
     // The tool promises oldest-first and trackerTable numbers `#` off that order.
-    const listed = payload(await call('list_applications', {}, TOKEN));
+    const listed = payload(await call('list_applications', { include_table: true }, TOKEN));
     expect(listed.applications.map((row: { company: string }) => row.company)).toEqual(['A', 'B']);
     expect(listed.tracker_md.split('\n')[2]).toContain('| 1 |');
     expect(listed.tracker_md.split('\n')[2]).toContain('| A |');
@@ -332,6 +353,27 @@ describe('application tracker', () => {
     expect(payload(await call('list_applications', { status: 'Offer' }, TOKEN)).count).toBe(0);
     expect(payload(await call('list_applications', { since: '2000-01-01' }, TOKEN)).count).toBe(2);
     expect(payload(await call('list_applications', { since: '2999-01-01' }, TOKEN)).count).toBe(0);
+  });
+
+  it('pages through every row once, in order, and sends the table only when asked', async () => {
+    for (let index = 0; index < 53; index += 1) {
+      await call('create_application', { company: `Company ${index}`, role: 'Engineer', status: index % 2 ? 'Applied' : 'Evaluated' }, TOKEN);
+    }
+    const first = payload(await call('list_applications', {}, TOKEN));
+    expect(first).toMatchObject({ count: 53, offset: 0, next_offset: 50, by_status: { Evaluated: 27, Applied: 26 } });
+    expect(first.applications).toHaveLength(50);
+    expect(first).not.toHaveProperty('tracker_md');
+
+    const second = payload(await call('list_applications', { offset: first.next_offset, include_table: true }, TOKEN));
+    expect(second).toMatchObject({ count: 53, offset: 50, next_offset: null });
+    expect(new Set([...first.applications, ...second.applications].map((row: { id: string }) => row.id)).size).toBe(53);
+    // The numbering carries on, so pages paste together into one table.
+    expect(second.tracker_md.split('\n')[2]).toMatch(/^\| 51 \|/);
+
+    // Counts follow the filter; a page past the end is empty, not an error.
+    expect(payload(await call('list_applications', { status: 'Applied', limit: 10 }, TOKEN))).toMatchObject({ count: 26, by_status: { Applied: 26 }, next_offset: 10 });
+    expect(payload(await call('list_applications', { offset: 500 }, TOKEN))).toMatchObject({ count: 53, applications: [], next_offset: null });
+    expect((await call('list_applications', { limit: 5000 }, TOKEN)).isError).toBe(true);
   });
 
   it('reports a missing storage configuration distinctly, and never leaks the host or token', async () => {
@@ -765,7 +807,7 @@ describe('export_profile', () => {
     expect(exported.cv_md).toContain(snapshot.profile.tagline);
     expect(exported.cv_md).toContain('## RESUME EDITIONS');
     expect(exported.profile_yml).toContain(`full_name: ${JSON.stringify(snapshot.site.name)}`);
-    expect(exported.profile_yml).toContain('2026-11-30');
+    expect(exported.profile_yml).toContain('2027-06-01');
     expect(exported.article_digest_md).toContain('---');
   });
 
@@ -947,9 +989,10 @@ describe('export_profile', () => {
 
   it('carries a level on target_roles and on every archetype', async () => {
     const yaml = payload(await call('export_profile')).profile_yml as string;
-    // Both are true today: the winter window opens before the degree ends.
-    expect(yaml).toContain('"internship"');
+    // June 2027 is before the degree ends, but open-ended: a job, not an internship.
+    expect(yaml).not.toContain('"internship"');
     expect(yaml).toContain('"new-grad"');
+    expect(seniorityLevels({ availability_windows: [{ start: '2026-11-30', end: '2027-01-22' }], graduation_date: '2027-07-31' })).toEqual(['internship', 'new-grad']);
     const archetypes = yaml.split('archetypes:')[1].split('\nnarrative:')[0];
     expect(archetypes.match(/name: /g)).toHaveLength(archetypes.match(/ {6}level:/g)?.length ?? 0);
   });
@@ -1057,7 +1100,7 @@ describe('definition of done', () => {
       company: 'Acme', role: 'Software Engineer Intern', jd_hash: built.jd_hash, pdf_url: built.pdf_url, score: 4,
     }, TOKEN));
 
-    const listed = payload(await call('list_applications', {}, TOKEN));
+    const listed = payload(await call('list_applications', { include_table: true }, TOKEN));
     expect(listed.count).toBe(1);
     expect(listed.applications[0].id).toBe(created.id);
     expect(listed.tracker_md.split('\n')[0]).toBe('| # | Date | Company | Role | Score | Status | PDF | Report |');

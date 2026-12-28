@@ -124,15 +124,17 @@ export const toYaml = (value) => `${yamlLines(value, 0).join('\n')}\n`;
 // ── preferences ───────────────────────────────────────────────────────────
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-// The winter internship window is the standing fact this feature exists to
-// carry, so it is the default rather than something that has to be written once
-// before it is true. graduation_date is a literal, not a parse of the NUS
-// dateLabel "Aug 2023 – Jul 2027": it is a preference, it is settable, and
-// parsing a human date string to save one literal is the opposite of lazy.
+// When Rahul can start is the standing fact this feature exists to carry, so it
+// is the default rather than something that has to be written once before it is
+// true. It is the résumés' own "Expected Start Date: Jun 2027" (profile.json
+// `availability`), open-ended because a job has no end date. graduation_date is a
+// literal, not a parse of the NUS dateLabel "Aug 2023 – Jul 2027": it is a
+// preference, it is settable, and parsing a human date string to save one
+// literal is the opposite of lazy.
 export const DEFAULT_PREFERENCES = Object.freeze({
   target_roles: ['Software Engineer', 'AI Engineer', 'Operations Research Engineer', 'Solution Architect'],
   locations: ['Singapore'],
-  availability_windows: [{ start: '2026-11-30', end: '2027-01-22', label: 'Winter internship' }],
+  availability_windows: [{ start: '2027-06-01', label: 'Expected start date' }],
   graduation_date: '2027-07-31',
   exclusions: [],
 });
@@ -142,9 +144,9 @@ export const preferencesSchema = z.object({
   locations: z.array(z.string().min(1).max(80)).max(20).optional(),
   availability_windows: z.array(z.object({
     start: isoDate,
-    end: isoDate,
+    end: isoDate.optional(),   // absent: from `start` onwards
     label: z.string().max(60).optional(),
-  }).refine((window) => window.end >= window.start, 'end must not precede start')).max(12).optional(),
+  }).refine((window) => !window.end || window.end >= window.start, 'end must not precede start')).max(12).optional(),
   graduation_date: isoDate.optional(),
   exclusions: z.array(z.string().min(1).max(120)).max(40).optional(),
   // The one gap worth being able to fill. career-ops treats "no sponsorship" in
@@ -158,6 +160,14 @@ export const preferencesSchema = z.object({
     authorized_in: z.array(z.string().min(1).max(80)).max(10).optional(),
     needs_sponsorship: z.boolean().optional(),
   }).optional(),
+  // Personal facts application forms keep asking for. This repo is public, so the
+  // answers live in job:prefs alone: never a default, a test value or a comment
+  // here. Only the two preferences tools return them; profileYaml
+  // names its fields one by one and must not name this one.
+  application_answers: z.record(
+    z.string().regex(/^[a-z][a-z0-9_]{0,59}$/, 'use a snake_case question name'),
+    z.string().min(1).max(500).nullable(),
+  ).refine((answers) => Object.keys(answers).length <= 60, 'at most 60 answers').optional(),
 }).strict();   // a typo'd key on a merge silently stores nothing; say so instead
 
 export const getPreferences = async () => {
@@ -171,6 +181,11 @@ export const setPreferences = async (patch) => {
   // and a replace would silently drop the availability window this whole feature
   // is built around.
   const next = { ...current, ...patch, updated_at: new Date().toISOString() };
+  // Merged by question, or adding one answer would wipe the rest; null removes one.
+  if (patch.application_answers) {
+    next.application_answers = Object.fromEntries(Object.entries({ ...current.application_answers, ...patch.application_answers })
+      .filter(([, answer]) => answer !== null));
+  }
   await redis('SET', 'job:prefs', JSON.stringify(next));
   return { ...next, source: 'stored' };
 };
@@ -264,22 +279,41 @@ export const updateApplication = async ({ id, ...patch }) => {
 // agent pastes into career-ops.
 const cell = (value) => (value == null || value === '' ? '-' : String(value).replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' '));
 
-export const trackerTable = (rows) => [
+/** `first` is the ordinal of rows[0], so a later page carries on the numbering. */
+export const trackerTable = (rows, first = 1) => [
   '| # | Date | Company | Role | Score | Status | PDF | Report |',
   '| --- | --- | --- | --- | --- | --- | --- | --- |',
-  ...rows.map((row, index) => `| ${index + 1} | ${cell(row.created_at.slice(0, 10))} | ${cell(row.company)} | ${cell(row.role)} | ${cell(row.score)} | ${cell(row.status)} | ${cell(row.pdf_url)} | ${cell(row.report_url)} |`),
+  ...rows.map((row, index) => `| ${index + first} | ${cell(row.created_at.slice(0, 10))} | ${cell(row.company)} | ${cell(row.role)} | ${cell(row.score)} | ${cell(row.status)} | ${cell(row.pdf_url)} | ${cell(row.report_url)} |`),
 ].join('\n');
 
-export const listApplications = async ({ status, since } = {}) => {
+// One page at a time: at 1,744 rows the whole tracker, sent as rows and again as
+// the table, was 2.1 million characters, more than an agent can read at once.
+export const PAGE_DEFAULT = 50;
+export const PAGE_MAX = 200;
+
+export const listApplications = async ({ status, since, limit = PAGE_DEFAULT, offset = 0, include_table = false } = {}) => {
   // ponytail: one HGETALL reads the whole tracker. At ~450 bytes a row, 10,000
   // applications is 4.5 MB, inside Upstash's 10 MB request cap. Past that, split
   // to job:app:<id> plus a sorted-set index and pipeline the reads.
   const rows = pairs(await redis('HGETALL', 'job:applications'))
     .filter((row) => (!status || row.status === status) && (!since || row.created_at.slice(0, 10) >= since))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    // The id breaks ties: a hash comes back in no promised order, and two rows
+    // that swapped between calls would be repeated or skipped at a page edge.
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   // # is a render-time ordinal, not an identity: no counter key to drift from the
   // rows, and no numbering gap when a create loses the NX race.
-  return { count: rows.length, applications: rows, tracker_md: trackerTable(rows) };
+  const page = rows.slice(offset, offset + limit);
+  const next = offset + page.length;
+  return {
+    // Over every match, not the page, so a summary needs no further calls.
+    count: rows.length,
+    by_status: Object.fromEntries(APPLICATION_STATUSES
+      .map((name) => [name, rows.filter((row) => row.status === name).length]).filter(([, total]) => total)),
+    offset,
+    next_offset: page.length && next < rows.length ? next : null,
+    applications: page,
+    ...(include_table ? { tracker_md: trackerTable(page, offset + 1) } : {}),
+  };
 };
 
 // ── profile export ────────────────────────────────────────────────────────
@@ -426,13 +460,13 @@ export const profileGaps = (preferences) => {
 
 /**
  * career-ops' profile template carries a level per archetype. This is not a
- * judgement: a window that opens before the degree ends is an internship, and a
- * graduation date at all is the new-grad track. Both are true today, which is
- * why it is a list rather than a string.
+ * judgement: a window that closes, and opens before the degree ends, is an
+ * internship (an open-ended one is a job, whenever it starts), and a graduation
+ * date at all is the new-grad track. Both can hold, so it is a list.
  */
 export const seniorityLevels = (preferences) => [
   ...((preferences.availability_windows ?? []).some((window) =>
-    !preferences.graduation_date || window.start < preferences.graduation_date) ? ['internship'] : []),
+    window.end && (!preferences.graduation_date || window.start < preferences.graduation_date)) ? ['internship'] : []),
   ...(preferences.graduation_date ? ['new-grad'] : []),
 ];
 
@@ -485,8 +519,8 @@ export const profileYaml = (preferences) => toYaml({
   language: { output: 'en' },
   // Not a career-ops key. profile.yml has no schema and no validator there, and
   // the file is read verbatim as model context, so a clearly named block reaches
-  // the model and is inert to the tooling. This is how the winter internship
-  // window gets in front of career-ops at all.
+  // the model and is inert to the tooling. This is how the start date
+  // gets in front of career-ops at all.
   availability: {
     windows: preferences.availability_windows,
     graduation_date: preferences.graduation_date,
@@ -1003,13 +1037,13 @@ export const registerJobSearchTools = (server) => {
 
   server.registerTool('get_job_preferences', {
     title: 'Job preferences',
-    description: `${GATED}Target roles, locations, availability windows, graduation date and exclusions.`,
+    description: `${GATED}Target roles, locations, availability windows, graduation date, exclusions, work authorization, and application_answers: personal details application forms ask for. Give one of those answers only where a form asks that question; never put one in a résumé, cover letter or message, and never repeat them unprompted.`,
     inputSchema: z.object({}),
   }, guard(() => getPreferences(), true));
 
   server.registerTool('set_job_preferences', {
     title: 'Set job preferences',
-    description: `${GATED}Merge changes into the stored preferences. Supply only the keys you are changing; the rest are left alone. An unrecognised key is rejected rather than silently dropped. Setting work_authorization is what lets a job-search tool treat "no sponsorship" in a posting as a hard blocker; until it is set the repo asserts nothing and export_profile lists those keys under gaps.`,
+    description: `${GATED}Merge changes into the stored preferences. Supply only the keys you are changing; the rest are left alone. application_answers is merged question by question (snake_case names; null removes one). An unrecognised key is rejected rather than silently dropped. Setting work_authorization is what lets a job-search tool treat "no sponsorship" in a posting as a hard blocker; until it is set the repo asserts nothing and export_profile lists those keys under gaps.`,
     inputSchema: preferencesSchema,
   }, guard((patch) => setPreferences(patch), true));
 
@@ -1069,7 +1103,13 @@ export const registerJobSearchTools = (server) => {
 
   server.registerTool('list_applications', {
     title: 'The application tracker',
-    description: `${GATED}Every tracked application, oldest first, plus tracker_md — the career-ops table with columns # | Date | Company | Role | Score | Status | PDF | Report. Optional status and since (YYYY-MM-DD, on the created date) filters.`,
-    inputSchema: z.object({ status: statusSchema.optional(), since: isoDate.optional() }),
+    description: `${GATED}Tracked applications, oldest first, ${PAGE_DEFAULT} at a time. count and by_status cover every match, so a summary needs only one call; next_offset is the offset of the next page, null on the last. Filter with status and since (YYYY-MM-DD, on the created date). include_table adds tracker_md, the career-ops table of the same page, with columns # | Date | Company | Role | Score | Status | PDF | Report, numbered on from the page before.`,
+    inputSchema: z.object({
+      status: statusSchema.optional(),
+      since: isoDate.optional(),
+      limit: z.number().int().min(1).max(PAGE_MAX).optional(),
+      offset: z.number().int().min(0).optional(),
+      include_table: z.boolean().optional(),
+    }),
   }, guard(listApplications, true));
 };

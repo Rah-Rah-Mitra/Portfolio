@@ -1425,7 +1425,15 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   a second create. `jd_hash` comes from the NORMALIZED `jd_url` when there is one
   and from the text only otherwise: posting text is edited and re-scraped between
   runs, which grew a second row for a job already tracked, while the URL is the
-  identity the board itself uses. The tracker `#` is a render-time ordinal. Five stateful
+  identity the board itself uses. The tracker `#` is a render-time ordinal.
+  `list_applications` pages (50 a call, 200 at most, `next_offset`), counts every
+  match in `count`/`by_status`, and sends `tracker_md` only for `include_table`:
+  the whole tracker in one reply was 2.1 million characters (1,744 rows, Dec
+  2026). `application_answers` in `job:prefs`
+  holds the personal facts forms ask for: **the values never go in this public
+  repo**, only the two preferences tools return them, and `export_profile` leaves them
+  out even signed in. An availability window with no `end` is a job, never an internship
+  (`seniorityLevels`); the default is the résumés' own June 2027 start. Five stateful
   tools require Rahul: signed in at the private address (above), or on the open one
   `PORTFOLIO_JOB_TOKEN` (≥24 chars or they stay off), checked per call off
   `ctx.http.req` so a stale credential there never takes the open tools down. `export_profile` and `build_tailored_resume` stay open:

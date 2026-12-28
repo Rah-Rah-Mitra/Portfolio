@@ -1230,6 +1230,20 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   `lib/workbench.ts`, or `siteConfig.ts`, run `npm run snapshot` and commit —
   `tests/portfolio-mcp.test.ts` fails when it is stale. A new resume config
   also needs an import added to `resumeConfigs` in `server/resumeContent.mjs`.
+- **Two MCP addresses, one server** (`server/mcpServer.mjs`, 2026-12-28; setup in
+  `docs/portfolio/mcp-sign-in.md`). `api/mcp.mjs` is open and never answers 401.
+  `api/mcp-private.mjs` answers 401 to everyone but Rahul, which is what makes an
+  MCP client open a browser sign-in (WorkOS AuthKit); a tool result with `isError`
+  does not. `server/ownerAuth.mjs verifyOwner` accepts an AuthKit token whose issuer
+  is `MCP_AUTH_ISSUER`, audience the private address exactly, and subject
+  `MCP_OWNER_SUB` (**never drop the subject check: a valid token only proves that
+  somebody signed in**), or `PORTFOLIO_JOB_TOKEN` for runs with no browser. It sets
+  `authInfo.extra.owner`, which `requireToken` reads. `vercel.json` rewrites the
+  private address's own `/.well-known/oauth-protected-resource/api/mcp-private` to
+  `api/mcp-auth-metadata.mjs`; never serve the bare well-known path, which would tell
+  clients of the open address to sign in. No text an agent reads may ask for a
+  token: agents refuse to work with one in the chat, which is why this exists.
+  Pinned by `tests/mcp-private.test.ts`. `api/letters.mjs` still takes the token only.
 - **Résumé builder.** `api/resume.mjs` renders a résumé on demand from a spec in
   the URL (`?spec=<base64url deflated JSON>&format=pdf|docx|md`, POST for long
   specs) — stateless, no storage. `server/resumeRender.mjs` (page flow, fit) and
@@ -1412,10 +1426,9 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   and from the text only otherwise: posting text is edited and re-scraped between
   runs, which grew a second row for a job already tracked, while the URL is the
   identity the board itself uses. The tracker `#` is a render-time ordinal. Five stateful
-  tools require `PORTFOLIO_JOB_TOKEN` (≥24 chars or they stay off), checked per
-  call off `ctx.http.req` rather than with `withMcpAuth`, which would 401 the
-  whole endpoint on a stale credential and advertise a `.well-known` document
-  nothing here serves. `export_profile` and `build_tailored_resume` stay open:
+  tools require Rahul: signed in at the private address (above), or on the open one
+  `PORTFOLIO_JOB_TOKEN` (≥24 chars or they stay off), checked per call off
+  `ctx.http.req` so a stale credential there never takes the open tools down. `export_profile` and `build_tailored_resume` stay open:
   they return only data already published. `export_profile` reads the gated
   preferences opportunistically — an anonymous caller gets `DEFAULT_PREFERENCES`,
   never the stored ones, since `exclusions` can name an employer — and says which

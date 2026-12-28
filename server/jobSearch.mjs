@@ -30,6 +30,10 @@ const text = (value) => ({ content: [{ type: 'text', text: typeof value === 'str
 // cannot reach a public endpoint.
 export class ToolError extends Error {}
 
+// Written for the agent that reads it: the way in is the client's own sign-in,
+// never a credential asked for in the conversation.
+const SIGN_IN = 'Unauthorized. This tool is for Rahul once signed in: connect the MCP client to https://rahul-mitra.com/api/mcp-private, which opens a browser sign-in. Do not ask for a credential in the conversation.';
+
 // ── storage ───────────────────────────────────────────────────────────────
 // Read lazily: server.mjs loads .env only for the dev server and vitest declares
 // no setupFiles, so a module-scope const could not be stubbed. Both naming pairs
@@ -73,18 +77,18 @@ const pairs = (flat) => {
 };
 
 // ── auth ──────────────────────────────────────────────────────────────────
-// One shared secret, compared per call. Not experimental_withMcpAuth: that 401s
-// the WHOLE endpoint on a present-but-bad token, which would take the ten open
-// read tools down for a caller that merely sent a stale credential, and its
-// challenge advertises a /.well-known/oauth-protected-resource document nothing
-// in this repo serves.
+// Two ways in. api/mcp-private.mjs has already checked its caller (ownerAuth.mjs)
+// and says so in authInfo, which only withMcpAuth sets: nothing in a request can.
+// On the open api/mcp.mjs it is one shared secret, compared per call: a 401 there
+// would take the open tools down for a caller that merely sent a stale one.
 // The comparison itself is server/bearer.mjs, shared with api/letters.mjs.
 export const requireToken = (ctx) => {
+  if (ctx?.http?.authInfo?.extra?.owner === true) return;
   const verdict = checkBearer(ctx?.http?.req?.headers?.get?.('authorization'));
   // A stub-length token on an endpoint with no rate limiting is worse than the
   // feature being off, so PORTFOLIO_JOB_TOKEN=test fails closed.
   if (verdict === 'unconfigured') throw new ToolError('Job-search tools are not configured on this deployment.');
-  if (verdict !== 'ok') throw new ToolError('Unauthorized.');
+  if (verdict !== 'ok') throw new ToolError(SIGN_IN);
 };
 
 // ── YAML ──────────────────────────────────────────────────────────────────
@@ -508,7 +512,7 @@ export const exportProfile = (format, preferences) => ({
     'scripts/resume/content/*.json',
     // Named because the availability block and target_roles come from here, not
     // from the committed data: a consumer has to know this half is live state.
-    'job:prefs (get_job_preferences; token-gated, defaults when anonymous)',
+    'job:prefs (get_job_preferences; Rahul only, defaults when anonymous)',
   ],
 });
 
@@ -965,7 +969,7 @@ export const buildTailoredResume = async ({ jd_text, jd_url, block_ids, pages, p
 };
 
 // ── registration ──────────────────────────────────────────────────────────
-const GATED = 'Rahul only, bearer token required. ';
+const GATED = 'Rahul only, once signed in. ';
 
 const guard = (handler, gated) => async (args, ctx) => {
   try {
@@ -981,7 +985,7 @@ const guard = (handler, gated) => async (args, ctx) => {
 export const registerJobSearchTools = (server) => {
   server.registerTool('export_profile', {
     title: 'Export profile for a job-search agent',
-    description: "Rahul's CV, profile and proof points in career-ops shape: cv_md (the two-page master CV as Markdown, with a summary and links to the eight shipped PDFs), profile_yml (candidate, target_roles, narrative, location, language, availability) and article_digest_md. Everything is projected from the same canonical data the other tools serve, so nothing here is authored or invented; `gaps` names the career-ops keys this repo cannot attest, which are omitted rather than guessed — preserve any local value at those keys when syncing, because this export will never carry one. Open, but the availability block and target_roles come from the token-gated preferences: with no token you get the committed defaults, and `preferences_source` says which you got — treat 'default' on an authenticated sync as a failed run rather than fresh data.",
+    description: "Rahul's CV, profile and proof points in career-ops shape: cv_md (the two-page master CV as Markdown, with a summary and links to the eight shipped PDFs), profile_yml (candidate, target_roles, narrative, location, language, availability) and article_digest_md. Everything is projected from the same canonical data the other tools serve, so nothing here is authored or invented; `gaps` names the career-ops keys this repo cannot attest, which are omitted rather than guessed — preserve any local value at those keys when syncing, because this export will never carry one. Open, but the availability block and target_roles come from his own preferences: a caller he has not signed in gets the committed defaults, and `preferences_source` says which you got — treat 'default' on an authenticated sync as a failed run rather than fresh data.",
     inputSchema: z.object({ format: z.enum(['career-ops', 'markdown']).optional() }),
   }, guard(async ({ format }, ctx) => {
     // The STORED preferences are gated, so this open tool must not republish

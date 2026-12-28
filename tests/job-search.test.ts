@@ -136,7 +136,7 @@ describe('auth', () => {
     for (const name of GATED) {
       const result = await call(name, ARGS[name]);
       expect(result.isError, name).toBe(true);
-      expect(result.content[0].text, name).toBe('Unauthorized.');
+      expect(result.content[0].text, name).toMatch(/^Unauthorized\..*mcp-private/);
     }
     // The proof that auth runs before any I/O: a refusal must not reach Redis.
     expect(upstash.calls).toHaveLength(0);
@@ -145,7 +145,7 @@ describe('auth', () => {
   it('answers a wrong token and an absent token identically', async () => {
     const wrong = await call('list_applications', {}, 'b'.repeat(32));
     const absent = await call('list_applications', {});
-    expect(wrong.content[0].text).toBe('Unauthorized.');
+    expect(wrong.content[0].text).toMatch(/^Unauthorized\./);
     expect(absent.content[0].text).toBe(wrong.content[0].text);
   });
 

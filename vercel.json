@@ -1,5 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/.well-known/oauth-protected-resource/api/mcp-private",
+      "destination": "/api/mcp-auth-metadata"
+    }
+  ],
   "redirects": [
     {
       "source": "/certificates/blended-amazon-robotics-pbl-evaluation-2026.pdf",

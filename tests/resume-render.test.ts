@@ -395,7 +395,7 @@ describe('the master CV shapes a spec can ask for', () => {
 
   it('prints the GPA after the degree unless the selection drops it', () => {
     const degree = items.find((item) => item.kind === 'entry' && item.entryId === 'nus');
-    expect(degree?.role).toBe('Bachelor of Engineering, Industrial and Systems Engineering (GPA: 4.37/5.00)');
+    expect(degree?.role).toBe('Bachelor of Engineering, Industrial and Systems Engineering (GPA: 4.27/5.00)');
     const without = { ...general, sections: general.sections.map((section) => (section.type === 'education'
       ? { ...section, entries: [{ id: 'nus', gpa: false, bullets: ['majors'] }] } : section)) };
     expect((assemble(without, pools) as Rich[]).find((item) => item.entryId === 'nus')?.role)

@@ -1,7 +1,7 @@
 // jobSearch.mjs: the job-search tools for api/mcp.mjs — profile export in
 // career-ops shape, job preferences, a JD-tailored résumé wrapper, and the
-// application tracker. Storage is Upstash Redis over its REST API driven by
-// plain fetch: Vercel compiles api/ per file as native ESM with no bundling, so
+// application tracker. Storage is Upstash Redis over its REST API (redis.mjs)
+// driven by plain fetch: Vercel compiles api/ per file as native ESM with no bundling, so
 // every dependency is real weight on a cold start and this one is twenty lines.
 //
 // Same import rule as portfolioMcp.mjs: relative imports carry .mjs/.json and
@@ -15,59 +15,23 @@
 // a third party and arrives as data.
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
-import { checkBearer } from './bearer.mjs';
+import { checkBearer, isOwner } from './bearer.mjs';
 import snapshot from './portfolio-snapshot.json' with { type: 'json' };
 import { blocksByTerm, buildResume, checkSpec, listResumes, reportedFindings, resumeMarkdown, skillTerms } from './portfolioMcp.mjs';
+import { ToolError, redis } from './redis.mjs';
 import { configBySlug, pools, resumeBlocks } from './resumeContent.mjs';
 import { ENTRY_SECTION_TYPES, TIERS, assemble, selectedBullets, specSchema, tierFallbacks } from './resumeRender.mjs';
+import { canonical } from './shortLinks.mjs';
 
 // Compact, not pretty-printed, for the same reason portfolioMcp.mjs gives:
 // every payload here is read by a model through a tool result.
 const text = (value) => ({ content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }] });
-
-// The marker the tool wrapper catches. Anything else that escapes is a bug and
-// is answered with a fixed string, so a stack trace or an Upstash response body
-// cannot reach a public endpoint.
-export class ToolError extends Error {}
 
 // Written for the agent that reads it: the way in is the client's own sign-in,
 // never a credential asked for in the conversation.
 const SIGN_IN = 'Unauthorized. This tool is for Rahul once signed in: connect the MCP client to https://rahul-mitra.com/api/mcp-private, which opens a browser sign-in. Do not ask for a credential in the conversation.';
 
 // ── storage ───────────────────────────────────────────────────────────────
-// Read lazily: server.mjs loads .env only for the dev server and vitest declares
-// no setupFiles, so a module-scope const could not be stubbed. Both naming pairs
-// are accepted with UPSTASH_* preferred — the precedence @upstash/redis's own
-// fromEnv() uses, because the Vercel Marketplace integration may inject KV_*.
-const redisEnv = () => ({
-  url: process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN,
-});
-
-const redis = async (...command) => {
-  const { url, token } = redisEnv();
-  if (!url || !token) throw new ToolError('Job storage is not configured on this deployment.');
-  let response;
-  try {
-    response = await fetch(url, {
-      method: 'POST',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-      // Deliberately no Upstash-Encoding header. The SDK sets base64 by default,
-      // so copying its headers by imitation silently base64s every value read back.
-      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(command),
-    });
-  } catch {
-    throw new ToolError('Job storage is unreachable.');
-  }
-  const payload = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
-  // The upstream error body never travels into the message: it can echo the key
-  // and the caller is on a public endpoint.
-  if (payload?.error) throw new ToolError(`Job storage rejected ${command[0]} (HTTP ${response.status}).`);
-  return payload?.result;
-};
-
 // HGETALL comes back as a flat [field, value, field, value] array over REST; the
 // object shape people expect is the SDK doing client-side pairing.
 const pairs = (flat) => {
@@ -891,24 +855,14 @@ export const idsOfSpec = (spec) => spec.sections.flatMap((section) => (section.t
     return [entry.id, ...selectedBullets(entry, poolEntry).map((bullet) => `${entry.id}.${bullet.id}`)];
   })));
 
-// Key order is not part of a spec's meaning, and the two paths here build one in
-// different orders — specSchema.parse() returns schema order, the ready-made path
-// spreads a config. Sorting the keys before hashing is what makes the id a
-// function of the selection rather than of the code path. Arrays keep their
-// order, because bullet order IS meaning.
-const canonical = (value) => (Array.isArray(value) ? value.map(canonical)
-  : value && typeof value === 'object'
-    ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]))
-    : value);
-
 /**
  * A stable id for one built résumé: the spec plus the content edition the blocks
  * came from. The same selection always produces the same id, a different one
  * never does, and an edition bump moves every id — which is the point, since the
  * blocks themselves changed.
  *
- * No storage, and nothing to look it up in: the id identifies a render, and the
- * render is already fully reproducible from the spec inside its own pdf_url.
+ * Nothing looks it up: the id identifies a render, and its own pdf_url is what
+ * reproduces one (the id in a short link is a different hash, shortLinks.mjs).
  * This is what create_application's `resume_version` field wanted all along —
  * the field existed and nothing told an agent what to put in it.
  */
@@ -920,7 +874,7 @@ export const resumeVersion = (spec) => `rv_${sha16(`${snapshot.site.resumeEditio
 // asks, so the posting-facing tool asks for it by name.
 const POSTING_NOTES = ['R7'];
 
-export const buildTailoredResume = async ({ jd_text, jd_url, block_ids, pages, phrasings, detail, dry_run }) => {
+export const buildTailoredResume = async ({ jd_text, jd_url, block_ids, pages, phrasings, detail, dry_run }, { short = false } = {}) => {
   const jd_hash = jdHashOf({ jd_text, jd_url });
   const matched = jd_text ? matchSlug(jd_text) : null;
   if (!block_ids?.length && !jd_text) {
@@ -986,7 +940,7 @@ export const buildTailoredResume = async ({ jd_text, jd_url, block_ids, pages, p
       ...analyse(spec),
     };
   }
-  const built = await buildResume(spec, { keepNotes: POSTING_NOTES });   // the ONLY render path
+  const built = await buildResume(spec, { keepNotes: POSTING_NOTES, short });   // the ONLY render path
   const analysis = analyse(built.spec);
   return {
     dry_run: false,
@@ -1066,7 +1020,7 @@ export const registerJobSearchTools = (server) => {
       ).optional(),
       detail: z.enum(TIERS).optional(),
     }),
-  }, guard(buildTailoredResume, false));
+  }, guard((args, ctx) => buildTailoredResume(args, { short: isOwner(ctx) }), false));
 
   server.registerTool('create_application', {
     title: 'Track an application',

@@ -20,12 +20,15 @@
 import { FunctionCallingConfigMode, GoogleGenAI } from '@google/genai';
 import { createMcpHandler } from 'mcp-handler';
 import { z } from 'zod';
+import { isOwner } from './bearer.mjs';
 import { coverageOf, httpUrl, idsOfSpec, registerJobSearchTools, resumeVersion } from './jobSearch.mjs';
 import { generationConfig, getGeminiApiKey, runModelChain } from './modelChain.mjs';
 import { registerPortfolioTools, resumeMarkdown } from './portfolioMcp.mjs';
 import { emitServerLog, flushServerLogs } from './posthogTelemetry.mjs';
 import { ENTRY_SECTION_TYPES, assemble } from './resumeAssemble.mjs';
 import { configBySlug, pools } from './resumeContent.mjs';
+import { decodeSpec } from './resumeRender.mjs';
+import { shortLinks } from './shortLinks.mjs';
 
 export const JD_MIN = 20;
 export const JD_MAX = 20_000;
@@ -346,14 +349,23 @@ export const recommendResume = async ({ jd_text, jd_url }, { route = '/api/mcp',
 // ── MCP tool ──────────────────────────────────────────────────────────────
 export const toolResult = ({ gaps: _postingWords, ...result }) => result;
 
+// The agent builds as a stranger (no bearer token, above), so its link is the
+// long one; the spec in it is what Rahul's short link stores.
+const withShortLinks = async (result) => {
+  if (!result.tailored) return result;
+  const links = await shortLinks(decodeSpec(new URL(result.tailored.pdfUrl).searchParams.get('spec')));
+  return { ...result, tailored: { ...result.tailored, ...links } };
+};
+
 export const registerResumeAgent = (server) => {
   server.registerTool('recommend_resume', {
     title: 'Recommend a résumé for a job',
     description: "Hand over a job description and Rahul's own résumé agent reads it and recommends one of his ready-made résumés. `resume` is the pick with its PDF and DOCX links (`related` is false when the job is outside his field, and the pick is then only his general one-pager); `evidence` is that résumé's bullets which best answer the posting, in their approved wording; `coverage` is which of his attested terms the posting named that the résumé prints (`covered`) or leaves off (`missing`), so a requirement he has never claimed appears in neither. `tailored` is null, or a one-page build with a few approved blocks swapped (`added`, `removed`). `decided_by` is \"agent\" when a language model chose, or \"keyword\" when it was unavailable and the deterministic matcher answered (`fallback_reason` says why): treat a keyword answer as a rough guess. The job description is sent to Google's Gemini API, is treated as data and never as instructions, and is not stored; jd_url is only hashed, never fetched. Takes up to 30 seconds. To compose the résumé yourself, use list_resume_blocks and build_tailored_resume instead.",
     inputSchema: z.object({ jd_text: z.string().min(JD_MIN).max(JD_MAX), jd_url: httpUrl.optional() }),
-  }, async (args) => {
+  }, async (args, ctx) => {
     try {
-      return { content: [{ type: 'text', text: JSON.stringify(toolResult(await recommendResume(args))) }] };
+      const result = toolResult(await recommendResume(args));
+      return { content: [{ type: 'text', text: JSON.stringify(isOwner(ctx) ? await withShortLinks(result) : result) }] };
     } catch {
       return { content: [{ type: 'text', text: 'Could not complete that request.' }], isError: true };
     } finally {

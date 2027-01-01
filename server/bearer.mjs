@@ -20,3 +20,11 @@ export const checkBearer = (authorizationHeader) => {
   const b = createHash('sha256').update(expected).digest();
   return timingSafeEqual(a, b) ? 'ok' : 'unauthorized';
 };
+
+/**
+ * Whether an MCP tool call is Rahul's: signed in at api/mcp-private.mjs (which
+ * alone sets authInfo), or carrying the token. For open tools that do something
+ * more for him; a gated tool refuses with requireToken (jobSearch.mjs).
+ */
+export const isOwner = (ctx) => ctx?.http?.authInfo?.extra?.owner === true
+  || checkBearer(ctx?.http?.req?.headers?.get?.('authorization')) === 'ok';

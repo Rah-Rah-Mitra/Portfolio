@@ -1,10 +1,14 @@
 import { decodeSpec, renderResume, specSchema } from '../server/resumeRender.mjs';
 import { pools, profile } from '../server/resumeContent.mjs';
+import { parseLink, specOfLink } from '../server/shortLinks.mjs';
 
 // https://rahul-mitra.com/api/resume?spec=<base64url deflated JSON>&format=pdf|docx|md
+// https://rahul-mitra.com/r/<id>.pdf|docx|md   (vercel.json rewrites it here as ?link=)
 //
-// Stateless: the spec in the URL is the whole résumé, so a built document is
-// reproducible from its link with no storage behind it.
+// The first is stateless: the spec in the URL is the whole résumé, so a built
+// document is reproducible from its link with no storage behind it. The second is
+// the short form Rahul's own builds get, its spec stored under the id
+// (server/shortLinks.mjs). Both specs pass the same validation below.
 //
 // This endpoint is unauthenticated, so every field of a spec is something a
 // stranger can put on a document served under Rahul's name. Nothing here is
@@ -69,8 +73,28 @@ export const OPTIONS = () => new Response(null, {
   },
 });
 
+// The path is read as well as the rewrite's ?link=, because a platform may hand
+// a rewritten request over with its original URL.
+const linkOf = (url) => url.searchParams.get('link') ?? /^\/r\/([^/]+)$/.exec(url.pathname)?.[1] ?? null;
+
+const fromLink = async (value, url) => {
+  const link = parseLink(value);
+  const format = link?.format ?? formatOf(url);
+  if (!format) return fail('format must be pdf, docx or md');
+  let spec;
+  try {
+    spec = link && await specOfLink(link.id);
+  } catch {
+    return fail('This résumé link cannot be opened right now. Try again in a minute.', 503);
+  }
+  if (!spec) return fail('No résumé has this link.', 404);
+  return build(spec, format, url.searchParams.get('download') === '1');
+};
+
 export const GET = async (request) => {
   const url = new URL(request.url);
+  const link = linkOf(url);
+  if (link !== null) return fromLink(link, url);
   const format = formatOf(url);
   if (!format) return fail('format must be pdf, docx or md');
   let spec;

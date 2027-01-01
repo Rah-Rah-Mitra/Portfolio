@@ -4,6 +4,10 @@
     {
       "source": "/.well-known/oauth-protected-resource/api/mcp-private",
       "destination": "/api/mcp-auth-metadata"
+    },
+    {
+      "source": "/r/:link",
+      "destination": "/api/resume?link=:link"
     }
   ],
   "redirects": [

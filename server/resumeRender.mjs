@@ -657,7 +657,8 @@ export const renderResume = async (requested, pools, profile) => {
 // ── Spec encoding + validation ────────────────────────────────────────────
 // A spec is exactly a résumé config (scripts/resume/content/resumes/<slug>.json)
 // plus the optional depth/fit keys. It travels in the URL as deflated JSON so a
-// built résumé is fully reproducible from its link, with no server-side storage.
+// built résumé is fully reproducible from its long link, with no server-side
+// storage (the short links Rahul's builds get do store it: shortLinks.mjs).
 import { deflateSync, inflateSync } from 'node:zlib';
 import { z } from 'zod';
 

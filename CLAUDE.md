@@ -1100,6 +1100,7 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   ARTC" (his call, 2026-12-10: the full centre name overruns the line at every
   size and the Word build cannot wrap a heading); the site and MCP keep the full
   name).
+  Rebuilt in place again on 2027-01-01 for the GPA, 4.27/5.00 (education.json).
   `generated/` keeps the current + previous edition; older sets live in
   `public/resume/archive/`. Its eight PDFs were re-exported through Word
   (`export-pdf.ps1`) on 2026-11-13, replacing the LibreOffice export of 11-08
@@ -1246,7 +1247,16 @@ annotation text uses `--color-neutral-700` — pinned by axe scans in
   Pinned by `tests/mcp-private.test.ts`. `api/letters.mjs` still takes the token only.
 - **Résumé builder.** `api/resume.mjs` renders a résumé on demand from a spec in
   the URL (`?spec=<base64url deflated JSON>&format=pdf|docx|md`, POST for long
-  specs) — stateless, no storage. `server/resumeRender.mjs` (page flow, fit) and
+  specs) — stateless, no storage. **Short links** (2027-01-01): a build by Rahul
+  himself (`isOwner` in `server/bearer.mjs`: signed in, or the job token) returns
+  `https://rahul-mitra.com/r/<id>.pdf|docx` instead, about 38 characters against
+  750 to 1,080. `server/shortLinks.mjs` hashes the canonical spec to 8 characters
+  and stores it at `resume:link:<id>` in the tracker's Upstash database, no
+  expiry; `vercel.json` rewrites `/r/:link` to `api/resume.mjs`. Never store one
+  for an anonymous caller (the build tools are open and would fill that
+  database), and never delete those keys: the links are in sent applications.
+  Storage down or unset, a build falls back to the long link, which always works.
+  A short link renders today's content, as a long one does. `server/resumeRender.mjs` (page flow, fit) and
   `server/resumeStyles.mjs` (the two styles) are a JS port of `nus_style.py`
   and `harvard_style.py` on pdfkit's Standard-14 fonts (Helvetica for nus,
   metrically Arial; Times for harvard); its layout constants were calibrated

@@ -4,6 +4,7 @@
 // nothing here may import portfolioData.ts; regenerate
 // server/portfolio-snapshot.json with `npm run snapshot` after data changes.
 import { z } from 'zod';
+import { isOwner } from './bearer.mjs';
 import snapshot from './portfolio-snapshot.json' with { type: 'json' };
 import { configBySlug, pools, profile, resumeBlocks, resumeConfigs } from './resumeContent.mjs';
 import {
@@ -12,6 +13,7 @@ import {
 } from './resumeRender.mjs';
 import { checkResume, firstWord, framesIn, leadLemma, metricClasses, metricsIn, termsIn } from './resumeCheck.mjs';
 import { RESUME_GUIDE } from './resumeGuide.mjs';
+import { parseLink, shortLinks, specOfLink } from './shortLinks.mjs';
 
 export { resumeConfigs };
 
@@ -197,15 +199,17 @@ export const reportedFindings = (full, keepNotes = []) => ({
  * rides along unasked: the failure this exists to prevent is an agent building,
  * getting a URL and handing it over, and a check you have to remember to call is
  * one a hurried agent skips. Only errors and warnings travel here unless the
- * caller names a note rule; check_resume returns the notes too.
+ * caller names a note rule; check_resume returns the notes too. `short` stores
+ * the spec for a /r/ link (shortLinks.mjs), so pass it for Rahul's builds only.
  */
-export const buildResume = async (spec, { keepNotes = [] } = {}) => {
+export const buildResume = async (spec, { keepNotes = [], short = false } = {}) => {
   const result = await renderResume(spec, pools, profile);
   // The spec as built: auto-fit may have given bullets a shorter tier
   // (fitStrategy short-first), and every output below has to describe the
   // document the PDF is, links included.
   const built = result.spec ?? spec;
   const encoded = encodeSpec(built);
+  const links = short ? await shortLinks(built) : null;
   const full = checkSpec(built, result.fit);
   return {
     pages: result.pages,
@@ -215,8 +219,8 @@ export const buildResume = async (spec, { keepNotes = [] } = {}) => {
     // The spec as built, per-bullet tiers included: building it again gives
     // this document exactly.
     spec: built,
-    pdfUrl: abs(`/api/resume?spec=${encoded}`),
-    docxUrl: abs(`/api/resume?format=docx&spec=${encoded}`),
+    pdfUrl: links?.pdfUrl ?? abs(`/api/resume?spec=${encoded}`),
+    docxUrl: links?.docxUrl ?? abs(`/api/resume?format=docx&spec=${encoded}`),
     markdown: result.markdown,
   };
 };
@@ -455,9 +459,9 @@ export const registerPortfolioTools = (server) => {
     title: 'Build a résumé',
     description: 'Render a résumé from selected block ids and return PDF, DOCX and Markdown. It comes out in the NUS CDE style Rahul’s own CV uses unless you set style:"harvard". Content comes only from list_resume_blocks; bullet text cannot be supplied. Auto-fit adjusts typography within sanctioned limits and never drops what you chose; if it still overflows you get an overflow report to act on. The response also carries a check report naming repeated opening verbs, repeated sentence frames and over-long bullets, with the block ids to swap where a swap exists.',
     inputSchema: z.object({ spec: specSchema }),
-  }, async ({ spec }) => {
+  }, async ({ spec }, ctx) => {
     try {
-      const built = await buildResume(spec);
+      const built = await buildResume(spec, { short: isOwner(ctx) });
       return text(built);
     } catch (error) {
       return { ...text(error instanceof Error ? error.message : 'Could not build résumé'), isError: true };
@@ -466,7 +470,7 @@ export const registerPortfolioTools = (server) => {
 
   server.registerTool('check_resume', {
     title: 'Check a résumé',
-    description: 'Check a ready-made slug, or a résumé you built, for repeated opening verbs, a repeated sentence frame, hedging words, thin quantification and over-long bullets. Every finding names block ids, and where the menu holds a fix it names the swap rather than asking you to cut good material. Deterministic: the same selection always returns the same report. It reports counts, never a score, and it never rewrites text. Pass a slug, or the spec value out of a build_resume URL as encodedSpec.',
+    description: 'Check a ready-made slug, or a résumé you built, for repeated opening verbs, a repeated sentence frame, hedging words, thin quantification and over-long bullets. Every finding names block ids, and where the menu holds a fix it names the swap rather than asking you to cut good material. Deterministic: the same selection always returns the same report. It reports counts, never a score, and it never rewrites text. Pass a slug, or a build_resume link as encodedSpec: the short /r/ link, or the spec value out of a long one.',
     inputSchema: z.object({
       slug: z.enum(resumeConfigs.map((config) => config.slug)).optional(),
       encodedSpec: z.string().max(8000).optional(),
@@ -476,7 +480,10 @@ export const registerPortfolioTools = (server) => {
       return { ...text('Pass exactly one of slug or encodedSpec.'), isError: true };
     }
     try {
-      const requested = slug ? configBySlug(slug) : specSchema.parse(decodeSpec(encodedSpec));
+      const link = parseLink(encodedSpec);
+      const linked = link ? await specOfLink(link.id) : null;
+      if (link && !linked) throw new Error('No résumé has that short link.');
+      const requested = slug ? configBySlug(slug) : specSchema.parse(linked ?? decodeSpec(encodedSpec));
       const { fit, spec: built } = await renderResume(requested, pools, profile);
       const spec = built ?? requested;
       return text({ ...checkSpec(spec, fit), tierFallbacks: tierFallbacks(assemble(spec, pools)) });

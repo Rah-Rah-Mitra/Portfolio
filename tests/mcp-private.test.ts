@@ -80,6 +80,23 @@ describe('api/mcp-private', () => {
     }
   });
 
+  it('gives a signed-in build a short link, with no job token involved', async () => {
+    vi.stubEnv('PORTFOLIO_JOB_TOKEN', '');
+    const store = new Map<string, string>();
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL, init?: RequestInit) => {
+      if (String(url) === `${ISSUER}/oauth2/jwks`) return Response.json(jwks);
+      const [verb, key, value] = JSON.parse(String(init?.body)) as string[];
+      if (verb === 'GET') return Response.json({ result: store.get(key) ?? null });
+      if (store.has(key)) return Response.json({ result: null });
+      store.set(key, value);
+      return Response.json({ result: 'OK' });
+    }));
+    const build = { method: 'tools/call', params: { name: 'build_tailored_resume', arguments: { block_ids: ['stmicro-or.layout-agnostic', 'se-skills'] } } };
+    const built = JSON.parse((await read(await send(POST, build, await sign()))).content[0].text);
+    expect(built.pdf_url).toMatch(/^https:\/\/rahul-mitra\.com\/r\/[0-9a-v]{8}\.pdf$/);
+    expect(store.size).toBe(1);
+  });
+
   it('works signed in with no job token configured at all', async () => {
     vi.stubEnv('PORTFOLIO_JOB_TOKEN', '');
     expect((await read(await send(POST, callTool('get_job_preferences'), await sign()))).isError).toBeUndefined();
@@ -160,6 +177,6 @@ describe('sign-in metadata', () => {
 
   it('is routed at the private address only, never at the bare well-known path', () => {
     const { rewrites } = JSON.parse(readFileSync('vercel.json', 'utf8'));
-    expect(rewrites).toEqual([{ source: METADATA_PATH, destination: '/api/mcp-auth-metadata' }]);
+    expect(rewrites.filter(({ source }: { source: string }) => source.startsWith('/.well-known'))).toEqual([{ source: METADATA_PATH, destination: '/api/mcp-auth-metadata' }]);
   });
 });

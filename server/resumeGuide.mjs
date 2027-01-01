@@ -110,7 +110,10 @@ composing it yourself, which gives you the whole menu.
    \`amazon-vision.brief\` names Rahul's mentor on the Amazon Robotics brief,
    and may on any document. Its \`no-mentor\` phrasing is the same brief without
    that clause, a line shorter, for a page that needs the room.
-8. \`build_resume(spec)\`. You get PDF, DOCX and Markdown URLs plus a fit report.
+8. \`build_resume(spec)\`. You get PDF and DOCX links, the Markdown, and a fit
+   report. When Rahul is signed in the links are short, \`rahul-mitra.com/r/<id>.pdf\`,
+   and do not expire: put them in an application as they are. Anyone else gets a
+   long link that carries the whole spec and works the same.
 
 ## Layout, which you do not control
 
@@ -230,8 +233,8 @@ them; let auto-fit decide. Note \`detail\` defaults to \`standard\` when absent.
 ## Checking what you built
 
 \`build_resume\` returns a check report beside the fit report, and \`check_resume\`
-runs the same check on a slug or on the \`spec\` value out of a build URL without
-re-rendering. It reports counts, never a score: which opening verbs repeat, which
+runs the same check on a slug or on a build's link (a short \`/r/\` link, or the
+\`spec\` value out of a long one). It reports counts, never a score: which opening verbs repeat, which
 bullets share a sentence frame, which carry no measurable outcome, and any bullet
 over the line budget. Every finding names block ids.
 
